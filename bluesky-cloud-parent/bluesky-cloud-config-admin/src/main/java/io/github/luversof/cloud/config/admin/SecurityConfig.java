@@ -1,0 +1,50 @@
+package io.github.luversof.cloud.config.admin;
+
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * GitHub 로그인 + 허용 목록. 로그인했어도 {@code config-admin.allowed-github-logins} 에 없는 계정은 403.
+ *
+ * <p>설정을 바꾸고 복호화까지 하는 화면이라 정적 파일 · health 말고는 전부 막는다(actuator 포함).
+ */
+@Configuration(proxyBeanMethods = false)
+public class SecurityConfig {
+
+  @Bean
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http, @Value("${config-admin.allowed-github-logins}") List<String> allowed)
+      throws Exception {
+    var allowedLogins = Set.copyOf(allowed);
+    http.authorizeHttpRequests(requests ->
+            requests
+                .requestMatchers("/css/**", "/js/**", "/actuator/health/**")
+                .permitAll()
+                .anyRequest()
+                .access((authentication, context) ->
+                    new AuthorizationDecision(isAllowed(authentication.get(), allowedLogins))))
+        .oauth2Login(Customizer.withDefaults());
+    return http.build();
+  }
+
+  /** 반영 이력에 남기는 이름: GitHub login. */
+  static String loginOf(OAuth2User user) {
+    return user.getAttribute("login");
+  }
+
+  private static boolean isAllowed(Authentication authentication, Set<String> allowedLogins) {
+    return authentication != null
+        && authentication.getPrincipal() instanceof OAuth2User user
+        && allowedLogins.contains(loginOf(user));
+  }
+}

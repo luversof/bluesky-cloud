@@ -1,11 +1,11 @@
-DROP TABLE IF EXISTS "PROPERTIES";
+DROP TABLE IF EXISTS config_property;
 
-CREATE TABLE "PROPERTIES" (
-	"APPLICATION" VARCHAR(50) NOT NULL DEFAULT 'application',
-	"PROFILE" VARCHAR(50),
-	"LABEL" VARCHAR(50) NOT NULL DEFAULT 'master',
-	"KEY" VARCHAR(256) NOT NULL,
-	"VALUE" VARCHAR(1024) NOT NULL
+CREATE TABLE config_property (
+	application VARCHAR(50) NOT NULL DEFAULT 'application',
+	profile VARCHAR(50),
+	label VARCHAR(50) NOT NULL DEFAULT 'master',
+	property_key VARCHAR(256) NOT NULL,
+	property_value VARCHAR(1024) NOT NULL
 );
 
-CREATE INDEX UIX_PROPERTIES ON "PROPERTIES" ("APPLICATION", "PROFILE", "LABEL", "KEY");
+CREATE INDEX config_property_target_ix ON config_property (application, profile, label, property_key);

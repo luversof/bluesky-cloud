@@ -71,7 +71,7 @@ spring.cloud.config.server.git.default-label=develop
 **JDBC 설정 (jdbc profile)**:
 
 ```properties
-spring.cloud.config.server.jdbc.sql=SELECT `KEY`, `VALUE` from PROPERTIES where APPLICATION=? and PROFILE=? and LABEL=?
+spring.cloud.config.server.jdbc.sql=SELECT property_key, property_value FROM config_property WHERE application=? AND profile=? AND label=?
 ```
 
 **데이터베이스 연결**:

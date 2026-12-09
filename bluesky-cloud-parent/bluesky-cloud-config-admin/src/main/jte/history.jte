@@ -1,0 +1,30 @@
+@import io.github.luversof.cloud.config.admin.ConfigTarget
+@import io.github.luversof.cloud.config.admin.HistoryEntry
+@import java.util.List
+@param ConfigTarget target
+@param List<HistoryEntry> history
+@template._components.ui.layout(title = "반영 이력 · " + target.displayName(), content = @`
+	@template._components.ui.pageHeader(title = "반영 이력", description = "반영한 키의 전 · 후 값입니다. 최근 것이 위에 옵니다.",
+		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "반영 이력")`, actions = @`
+		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
+	`)
+	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
+		<table class="table table-sm" aria-label="반영 이력">
+			<thead><tr><th class="w-40">반영 시각</th><th class="w-32">반영한 사람</th><th>키</th><th>전</th><th>후</th></tr></thead>
+			<tbody>
+			@for(var entry : history)
+				<tr>
+					<td class="whitespace-nowrap tabular-nums">${entry.publishedAtText()}</td>
+					<td data-published-by>@if(entry.publishedBy() == null)<span class="hint">(없음)</span>@else${entry.publishedBy()}@endif</td>
+					<td><code class="mono font-medium">${entry.key()}</code></td>
+					<td>@template._components.ui.value(value = entry.beforeValue())</td>
+					<td>@template._components.ui.value(value = entry.afterValue())</td>
+				</tr>
+			@endfor
+			@if(history.isEmpty())
+				@template._components.ui.emptyState(message = "반영 이력이 없습니다.", colspan = 5)
+			@endif
+			</tbody>
+		</table>
+	`)
+`)

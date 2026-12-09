@@ -15,7 +15,10 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 ## 1. 저장과 편집
 
 - DB 가 설정 원본이다. `spring.sql.init.mode=always`(기동마다 `data.sql` 재적재)를 끈다. → [ADR-0001](../adr/0001-db-is-config-source-of-truth.md)
+- 테이블: 운영 값 `config_property`(Config Server 가 읽는다), 초안 `config_property_draft`, 반영 이력 `config_property_history`. 이름은 소문자 snake_case, 키 · 값 컬럼은 `property_key` · `property_value`(H2 예약어 `KEY` · `VALUE` 를 피한다).
+  - 2026-12-09 옛 `"PROPERTIES"`(대문자 · 따옴표)에서 이름을 바꿨다. 아직 옛 SQL 로 도는 Config Server 를 위해 같은 이름의 view `"PROPERTIES"` 를 남겨 두었다 - 새 Config Server 가 k8s 에 배포되면 `DROP VIEW "PROPERTIES";` 로 지운다.
 - 편집은 초안으로 저장한다. 반영 전에 바뀐 설정(diff)을 보여 주고 반영할지 묻는다. 반영할 때 이력을 남긴다.
+- 편집 화면은 대상의 전체 설정을 `key=value` 한 줄씩 textarea 하나로 고친다. 줄을 지우면 삭제다. 제출하면 운영 값과 다른 키만 초안에 남기고 바뀐 점 화면으로 간다. `{cipher}` · 역슬래시는 그대로 둔다(properties 이스케이프를 쓰지 않는다).
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 복호화는 지금처럼 Config Server 가 한다(`encrypt.keyStore` 설정 → 응답은 평문).
 
@@ -57,6 +60,15 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 ## 5. 인증
 
 - Config Admin 에만 붙인다. Config Admin 전용 GitHub OAuth App 을 등록하고 허용 사용자 목록으로 막는다.
+- OAuth App 은 환경마다 하나씩 둔다. client id · secret 은 `{cipher}` 로 암호화해 `application.properties` 의 프로파일 블록에 둔다(datasource 계정과 같은 방식, 한곳에서 관리).
+
+| 환경 | 프로파일 | 주소 | registration id(callback 끝) |
+|---|---|---|---|
+| k8s | `k8sdev` | `config-admin.cloud.bluesky.local` | `github` |
+| 로컬 개발 | `localdev` | `https://dev.bluesky.local:40103` | `github-local` |
+
+- 로컬 OAuth App 의 callback 은 https 다. 로컬은 `server.ssl.*` 로 HTTPS 인증서를 주고 띄운다(없으면 http 로 떠 로그인이 실패한다).
+- 허용 목록과 반영 이력은 GitHub `login` 으로 본다. 두 App 모두 같은 GitHub 계정 정보를 주므로 bluesky-project 처럼 provider 이름(`github-local` → `github`)을 맞출 필요가 없다.
 
 ## 범위 밖 / 따로 할 일
 

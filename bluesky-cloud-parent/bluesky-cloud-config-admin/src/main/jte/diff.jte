@@ -1,0 +1,40 @@
+@import io.github.luversof.cloud.config.admin.ConfigTarget
+@import io.github.luversof.cloud.config.admin.PropertyEntry
+@import java.util.List
+@param ConfigTarget target
+@param List<PropertyEntry> changes
+@param org.springframework.security.web.csrf.CsrfToken csrf
+@template._components.ui.layout(title = "바뀐 점 · " + target.displayName(), content = @`
+	@template._components.ui.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.",
+		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "바뀐 점")`, actions = @`
+		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
+	`)
+	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
+		<table class="table table-sm" aria-label="바뀐 점">
+			<thead><tr><th class="w-20">상태</th><th>키</th><th>전</th><th>후</th></tr></thead>
+			<tbody>
+			@for(var change : changes)
+				<tr>
+					<td>@template._components.ui.changeBadge(change = change.change())</td>
+					<td><code class="mono font-medium">${change.key()}</code></td>
+					<td>@template._components.ui.value(value = change.liveValue(), cssClass = change.liveValue() != null && change.newValue() != null ? "text-error line-through" : "")</td>
+					<td>@template._components.ui.value(value = change.newValue(), cssClass = "text-success")</td>
+				</tr>
+			@endfor
+			@if(changes.isEmpty())
+				@template._components.ui.emptyState(message = "반영할 변경이 없습니다.", colspan = 4)
+			@endif
+			</tbody>
+		</table>
+	`)
+	@if(!changes.isEmpty())
+		@template._components.ui.card(title = "반영할까요?", description = changes.size() + "개 키를 운영 값에 반영합니다. 앱은 다음 기동 또는 refresh 때 새 값을 받습니다.", content = @`
+			<form method="post" action="/publish" class="flex flex-wrap items-center gap-2">
+				@template._components.ui.targetFields(target = target)
+				@template._components.ui.csrf(csrf = csrf)
+				<button type="submit" class="btn btn-sm btn-primary">반영</button>
+				<button type="submit" class="btn btn-sm btn-ghost text-error" formaction="/discard">초안 버리기</button>
+			</form>
+		`)
+	@endif
+`)

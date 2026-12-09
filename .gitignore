@@ -242,3 +242,9 @@ logs/
 .claude/
 claude_session/
 .flattened-pom.xml
+
+# Tailwind build (src/main/frontend)
+node_modules/
+
+# JTE developmentMode output (localdev)
+jte-classes/

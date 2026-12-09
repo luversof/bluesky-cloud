@@ -1,4 +1,4 @@
-INSERT INTO "PROPERTIES" ("APPLICATION","PROFILE","LABEL","KEY","VALUE") VALUES
+INSERT INTO config_property (application, profile, label, property_key, property_value) VALUES
 	 ('application',NULL,'master','spring.jpa.database','mysql'),
 	 ('application',NULL,'master','spring.jpa.show-sql','true'),
 	 ('application',NULL,'master','spring.jpa.database-platform','org.hibernate.dialect.MariaDBDialect'),

@@ -1,0 +1,122 @@
+package io.github.luversof.cloud.config.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+/** 미리 컴파일된 화면 · 편집 → 반영 흐름 · 로그인 · 허용 목록 · CSRF 를 본다. */
+@SpringBootTest(args = "--spring.config.location=classpath:/test-application.properties")
+@AutoConfigureMockMvc
+class ConfigAdminWebTests {
+
+  private static final String TARGET = "application=web-test&profile=&label=master";
+
+  /** test-application.properties 의 허용 목록에 있는 계정. */
+  private static final RequestPostProcessor ALLOWED =
+      oauth2Login().attributes(attributes -> attributes.put("login", "allowed-user"));
+
+  @Autowired private MockMvc mvc;
+
+  @Autowired private JdbcClient jdbc;
+
+  @Test
+  void editDiffPublishHistory() throws Exception {
+    jdbc.sql(
+            "INSERT INTO config_property (application, label, property_key, property_value)"
+                + " VALUES ('web-test', 'master', 'greeting', 'hello')")
+        .update();
+
+    mvc.perform(get("/").with(ALLOWED)).andExpect(content().string(containsString("web-test")));
+    mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
+        .andExpect(content().string(containsString(">greeting=hello\n</textarea>")))
+        .andExpect(content().string(containsString("name=\"_csrf\"")));
+
+    mvc.perform(stage("greeting=hi\nbroken line").with(ALLOWED).with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")))
+        .andExpect(content().string(containsString("greeting=hi\nbroken line</textarea>")));
+
+    mvc.perform(stage("greeting=<b>hi</b>\n").with(ALLOWED).with(csrf()))
+        .andExpect(redirectedUrl("/diff?" + TARGET));
+
+    mvc.perform(get("/diff?" + TARGET).with(ALLOWED))
+        .andExpect(content().string(containsString("&lt;b&gt;hi&lt;/b&gt;")))
+        .andExpect(content().string(containsString("반영할까요?")))
+        .andExpect(content().string(not(containsString("<b>hi</b>"))));
+
+    mvc.perform(form(post("/publish"), "").with(ALLOWED).with(csrf()))
+        .andExpect(redirectedUrl("/history?" + TARGET));
+    assertThat(
+            jdbc.sql(
+                    "SELECT property_value FROM config_property WHERE application = 'web-test'"
+                        + " AND property_key = 'greeting'")
+                .query(String.class)
+                .single())
+        .isEqualTo("<b>hi</b>");
+    mvc.perform(get("/history?" + TARGET).with(ALLOWED))
+        .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")));
+  }
+
+  @Test
+  void anonymousIsSentToGithubLogin() throws Exception {
+    mvc.perform(get("/edit?" + TARGET))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/oauth2/authorization/github"));
+  }
+
+  @Test
+  void signedInButNotAllowedIsForbidden() throws Exception {
+    mvc.perform(get("/").with(oauth2Login().attributes(attributes -> attributes.put("login", "x"))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void postWithoutCsrfIsForbidden() throws Exception {
+    mvc.perform(stage("k=v").with(ALLOWED)).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void staticFilesNeedNoLogin() throws Exception {
+    mvc.perform(get("/css/main.css")).andExpect(status().isOk());
+  }
+
+  @Test
+  void blankApplicationIsBadRequest() throws Exception {
+    mvc.perform(get("/edit?application=").with(ALLOWED))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("application 을 입력하세요.")));
+  }
+
+  /** 대상 + 편집한 전체 설정을 보낸다. */
+  private static MockHttpServletRequestBuilder stage(String text) {
+    return post("/stage")
+        .param("application", "web-test")
+        .param("profile", "")
+        .param("label", "master")
+        .param("text", text);
+  }
+
+  /** 대상 + extra 를 form 으로 보낸다. */
+  private static MockHttpServletRequestBuilder form(
+      MockHttpServletRequestBuilder builder, String extra) {
+    return builder
+        .contentType("application/x-www-form-urlencoded")
+        .content(TARGET + extra.replace("<", "%3C").replace(">", "%3E").replace("/", "%2F"));
+  }
+}

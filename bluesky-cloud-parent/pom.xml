@@ -15,6 +15,7 @@
 		<module>bluesky-cloud-netflix-eureka-server</module>
 		<module>bluesky-cloud-gateway</module>
 		<module>bluesky-cloud-admin-server</module>
+		<module>bluesky-cloud-config-admin</module>
 	</modules>
 	<properties>
 		<docker.image.prefix>luversof</docker.image.prefix>

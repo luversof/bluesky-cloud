@@ -1,0 +1,105 @@
+package io.github.luversof.cloud.config.admin;
+
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+
+import jakarta.servlet.http.HttpServletResponse;
+
+/** 대상 목록 → 편집(초안) → 바뀐 점 확인 → 반영 → 이력. 대상은 매 요청 application · profile · label 로 받는다. */
+@Controller
+public class ConfigAdminController {
+
+  private final ConfigEditService service;
+
+  public ConfigAdminController(ConfigEditService service) {
+    this.service = service;
+  }
+
+  @GetMapping("/")
+  public String targets(Model model) {
+    model.addAttribute("targets", service.targets());
+    return "targets";
+  }
+
+  @GetMapping("/edit")
+  public String edit(@ModelAttribute ConfigTarget target, Model model) {
+    return editView(target, service.text(target), null, model);
+  }
+
+  /** 편집한 전체 설정을 초안으로 두고 바뀐 점을 보여 준다. 읽을 수 없는 글이면 고친 내용을 그대로 두고 편집 화면을 다시 낸다. */
+  @PostMapping("/stage")
+  public String stage(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam String text,
+      Model model,
+      HttpServletResponse response) {
+    try {
+      service.stageText(target, text);
+    } catch (IllegalArgumentException exception) {
+      response.setStatus(HttpStatus.BAD_REQUEST.value());
+      return editView(target, text, exception.getMessage(), model);
+    }
+    return redirect("/diff", target);
+  }
+
+  @PostMapping("/discard")
+  public String discard(@ModelAttribute ConfigTarget target) {
+    service.discard(target);
+    return redirect("/edit", target);
+  }
+
+  @GetMapping("/diff")
+  public String diff(@ModelAttribute ConfigTarget target, Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("changes", service.changes(target));
+    return "diff";
+  }
+
+  @PostMapping("/publish")
+  public String publish(
+      @ModelAttribute ConfigTarget target, @AuthenticationPrincipal OAuth2User user) {
+    service.publish(target, SecurityConfig.loginOf(user));
+    return redirect("/history", target);
+  }
+
+  @GetMapping("/history")
+  public String history(@ModelAttribute ConfigTarget target, Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("history", service.history(target));
+    return "history";
+  }
+
+  /** 입력 검사 실패(ConfigTarget 생성자에서 나면 BeanInstantiationException 으로 감싸진다). */
+  @ExceptionHandler({IllegalArgumentException.class, BeanInstantiationException.class})
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public String badRequest(Exception exception, Model model) {
+    var cause =
+        exception instanceof BeanInstantiationException wrapped && wrapped.getCause() != null
+            ? wrapped.getCause()
+            : exception;
+    model.addAttribute("message", cause.getMessage());
+    return "badRequest";
+  }
+
+  private String editView(ConfigTarget target, String text, String error, Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("text", text);
+    model.addAttribute("error", error);
+    model.addAttribute("changeCount", service.changes(target).size());
+    return "edit";
+  }
+
+  private static String redirect(String path, ConfigTarget target) {
+    return "redirect:" + path + "?" + target.query();
+  }
+}
