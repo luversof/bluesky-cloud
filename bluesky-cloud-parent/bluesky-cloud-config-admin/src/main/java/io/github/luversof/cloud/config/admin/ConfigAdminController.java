@@ -34,17 +34,21 @@ public class ConfigAdminController {
 
   private final CipherService cipherService;
 
+  private final ConfigDirectory directory;
+
   public ConfigAdminController(
       ConfigEditService service,
       RefreshService refreshService,
       BundleService bundleService,
       PreviewService previewService,
-      CipherService cipherService) {
+      CipherService cipherService,
+      ConfigDirectory directory) {
     this.service = service;
     this.refreshService = refreshService;
     this.bundleService = bundleService;
     this.previewService = previewService;
     this.cipherService = cipherService;
+    this.directory = directory;
   }
 
   /** 초안을 반영하면 bluesky-boot properties 가 어떻게 계산되는지. all 이 아니면 bluesky-boot.* 키만 보인다. */
@@ -61,11 +65,28 @@ public class ConfigAdminController {
     return "preview";
   }
 
+  /** 첫 화면: Application 마다 profile · 포함한 Bundle. */
   @GetMapping("/")
-  public String targets(Model model) {
-    model.addAttribute("targets", service.targets());
-    model.addAttribute("bundleNames", bundleService.bundleNames());
-    return "targets";
+  public String applications(Model model) {
+    model.addAttribute("directory", directory.load());
+    return "applications";
+  }
+
+  /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */
+  @GetMapping("/bundle-list")
+  public String bundleList(Model model) {
+    return bundleListView(null, null, model);
+  }
+
+  @PostMapping("/bundle-list")
+  public String defineBundle(@RequestParam String name, Model model, HttpServletResponse response) {
+    try {
+      bundleService.define(name);
+    } catch (IllegalArgumentException exception) {
+      response.setStatus(HttpStatus.BAD_REQUEST.value());
+      return bundleListView(name, exception.getMessage(), model);
+    }
+    return "redirect:/bundle-list";
   }
 
   /** 앱이 포함하는 Bundle 목록. profile · label 과 상관없이 앱 단위다. */
@@ -199,7 +220,15 @@ public class ConfigAdminController {
     model.addAttribute("target", target);
     model.addAttribute("text", text);
     model.addAttribute("error", error);
+    model.addAttribute("available", bundleService.definitions());
     return "bundles";
+  }
+
+  private String bundleListView(String name, String error, Model model) {
+    model.addAttribute("directory", directory.load());
+    model.addAttribute("name", name);
+    model.addAttribute("error", error);
+    return "bundleList";
   }
 
   private static String redirect(String path, ConfigTarget target) {

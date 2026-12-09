@@ -52,6 +52,8 @@ class PreviewServiceTests {
     jdbc = JdbcClient.create(database);
     editService = new ConfigEditService(jdbc);
     var bundleService = new BundleService(jdbc);
+    bundleService.define("bundle-a");
+    bundleService.define("bundle-b");
     bundleService.save("my-app", "bundle-a\nbundle-b");
     for (var application : List.of("application", "bundle-a", "bundle-b", "my-app")) {
       live(application, null, "who", application);

@@ -97,6 +97,13 @@ class ConfigAdminWebTests {
                 .with(csrf()))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("넣을 수 없습니다")));
+    for (var name : new String[] {"shared-one", "shared-two"}) {
+      mvc.perform(post("/bundle-list").param("name", name).with(ALLOWED).with(csrf()))
+          .andExpect(redirectedUrl("/bundle-list"));
+    }
+    mvc.perform(post("/bundle-list").param("name", "shared-one").with(ALLOWED).with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("이미 있는 Bundle")));
     mvc.perform(
             post("/bundles")
                 .param("application", "web-bundle-app")
@@ -108,6 +115,14 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString(">shared-one\nshared-two</textarea>")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
         .andExpect(content().string(containsString("shared-one → shared-two")));
+    // 첫 화면은 앱 줄에 Bundle 을 적용 순서로, Bundle 화면은 Bundle 마다 포함한 앱을 보인다. 왼쪽 메뉴는 Bundle 을 따로 묶는다
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(content().string(containsString("data-application=\"web-bundle-app\"")))
+        .andExpect(content().string(containsString(">shared-one</a>")))
+        .andExpect(content().string(not(containsString("data-application=\"shared-one\""))));
+    mvc.perform(get("/bundle-list").with(ALLOWED))
+        .andExpect(content().string(containsString("data-bundle=\"shared-two\"")))
+        .andExpect(content().string(containsString("title=\"web-bundle-app 의 Bundle 설정\"")));
   }
 
   @Test

@@ -21,3 +21,9 @@ CREATE TABLE IF NOT EXISTS config_property_history (
 	published_at TIMESTAMP WITH TIME ZONE NOT NULL,
 	published_by VARCHAR(100)
 );
+
+-- Names declared as Bundles, so a Bundle exists before any application includes it.
+-- A Bundle's values are config_property rows whose application is the Bundle's name.
+CREATE TABLE IF NOT EXISTS config_bundle_definition (
+	bundle VARCHAR(50) NOT NULL PRIMARY KEY
+);

@@ -40,7 +40,8 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 - 구현: 기존 `JdbcEnvironmentRepository` 를 감싸는 `EnvironmentRepository`(`BundleEnvironmentRepository`). 앱 이름 앞에 Bundle 을 순서대로 끼워(`a,b,bluesky-project`) 넘기면 JDBC 저장소가 위 표 순서로 펼친다.
 - 테이블 `config_bundle(application, bundle, position)`. Bundle 의 값은 application 이 Bundle 이름인 `config_property` 행이라 편집·초안·반영은 앱과 똑같다. Bundle 포함 관계는 profile · label 과 상관없이 앱 단위다.
-- Config Admin 은 앱 편집 화면의 "Bundle" 에서 한 줄에 하나씩 고친다. 저장하면 곧바로 쓰인다(초안·이력 없음) - 그 뒤 refresh 화면으로 간다. 자기 자신 · `application` · 중복 · Bundle 을 가진 앱을 Bundle 로 넣기 · Bundle 로 쓰이는 앱에 Bundle 넣기는 거절한다.
+- Bundle 은 Config Admin 의 "Bundle" 화면에서 이름부터 정의한다(`config_bundle_definition`, Config Admin 테이블 - config server 는 읽지 않는다). 아직 아무 앱도 포함하지 않은 Bundle 도 남고, 이름 목록이 Application 과 Bundle 로 나뉜다.
+- 앱에 넣는 것은 Application 목록의 "Bundle 설정"(앱 단위, 한 줄에 하나)에서 한다. 저장하면 곧바로 쓰인다(초안·이력 없음) - 그 뒤 refresh 화면으로 간다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름은 Bundle 로 정의하지 못한다.
 - 클라이언트 쪽 우선순위(Config Server 값이 앱 로컬 설정보다 우선)는 바꾸지 않는다.
 
 ## 3. Refresh
@@ -87,4 +88,6 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 ## 범위 밖 / 따로 할 일
 
 - **Config Server 평문 노출**: `http://localhost:30101/bluesky-project/k8sdev` 가 인증 없이 OAuth client-secret·DB 비밀번호를 평문으로 내려준다(2026-12-09 확인). 별도 과제.
+  - 방향(2026-12-10 사용자): `{cipher}` 대신 bluesky-crypto 로 암호화한 값을 저장하고 config server 는 그대로 내려준다. 복호화는 각 앱이 한다.
+- **화면**: 앱을 열면 받는 상위 설정(공통 설정 · Bundle)을 출처별로 따로 보이고, 합쳐진 전체 properties 를 보이는 화면(다음 작업).
 - bluesky-boot `blueskyRefresh` 응답 수정(3절).

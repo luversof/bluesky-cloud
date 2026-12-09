@@ -18,6 +18,11 @@
 	.hint { font-size: 0.75rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
 	/* 설정 키 · 값: 고정폭, 긴 값은 칸 안에서 줄바꿈 */
 	.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
+	/* 상단 주 메뉴 · 왼쪽 이름 목록: 지금 것은 aria-current 로 눌린 모양 */
+	.top-nav-link, .side-link { display: block; border-radius: var(--radius-field, 0.25rem); padding: 0.25rem 0.625rem; }
+	.side-link { overflow-wrap: anywhere; }
+	.top-nav-link:hover, .side-link:hover { background-color: var(--color-base-200); }
+	.top-nav-link[aria-current], .side-link[aria-current] { background-color: var(--color-base-300); font-weight: 600; }
 	/* 테마 단추: 지금 테마의 반대 아이콘만 보인다 */
 	[data-theme="dark"] .theme-icon-light, html:not([data-theme="dark"]) .theme-icon-dark { display: none; }
 }
