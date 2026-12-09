@@ -11,26 +11,29 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var lineCount = text.isEmpty() ? 0 : text.split("\n").length;}
 @template._components.ui.layout(title = target.displayName(), content = @`
-	@template._components.ui.pageHeader(title = target.displayName(), description = "한 줄에 key=value 하나씩 고칩니다. 줄을 지우면 그 키를 삭제합니다. 미리보기에서 바뀐 점을 확인한 뒤 반영합니다.",
+	@template._components.ui.pageHeader(title = target.displayName(), heading = @`
+		<form method="get" action="/edit" class="flex flex-wrap items-center gap-x-1.5 gap-y-1" data-target-picker>
+			<input type="hidden" name="application" value="${target.application()}">
+			<span>${target.application()}</span><span class="hint text-base">/</span>
+			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="profile" aria-label="profile" data-new-prompt="새 profile 이름">
+				<option value="" selected="${target.profile() == null}">(profile 없음)</option>
+				@for(var profile : profiles)<option value="${profile}" selected="${profile.equals(target.profile())}">${profile}</option>@endfor
+				<option value="" data-new>+ 새 profile…</option>
+			</select>
+			<span class="hint text-base">/</span>
+			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="label" aria-label="label" data-new-prompt="새 label 이름">
+				@for(var label : labels)<option value="${label}" selected="${label.equals(target.label())}">${label}</option>@endfor
+				<option value="" data-new>+ 새 label…</option>
+			</select>
+			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
+		</form>
+	`, description = "한 줄에 key=value 하나씩 고칩니다. 줄을 지우면 그 키를 삭제합니다. 미리보기에서 바뀐 점을 확인한 뒤 반영합니다.",
 		breadcrumb = @`@template._components.ui.breadcrumb(target = target)`, actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
 		@if(decrypted == null)<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">암호문만 보기</a>@endif
 		<a class="btn btn-sm btn-ghost" href="/bundles?${target.query()}">Bundle (${bundles.size()})</a>
 		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 	`)
-	<form method="get" action="/edit" class="flex flex-wrap items-end gap-3 mb-4" aria-label="profile · label 고르기">
-		<input type="hidden" name="application" value="${target.application()}">
-		<label class="grid gap-1 text-sm">profile
-			<input class="input input-sm mono w-48" name="profile" value="${target.profile()}" list="profile-options" placeholder="(profile 없음)" autocomplete="off">
-		</label>
-		<datalist id="profile-options">@for(var profile : profiles)<option value="${profile}"></option>@endfor</datalist>
-		<label class="grid gap-1 text-sm">label
-			<input class="input input-sm mono w-40" name="label" value="${target.label()}" list="label-options" placeholder="${ConfigTarget.DEFAULT_LABEL}" autocomplete="off">
-		</label>
-		<datalist id="label-options">@for(var label : labels)<option value="${label}"></option>@endfor</datalist>
-		<button type="submit" class="btn btn-sm">열기</button>
-		<span class="hint">profile 을 비우면 profile 없는 설정입니다. 목록에 없는 이름을 적으면 새로 만듭니다.</span>
-	</form>
 	@if(error != null)
 		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
 	@endif

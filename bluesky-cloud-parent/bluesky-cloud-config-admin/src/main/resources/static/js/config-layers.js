@@ -1,5 +1,25 @@
 // 편집 화면: 같은 키를 아래 출처가 덮으면 위 줄에 "가려짐 ← 출처" 를 달고, textarea 에서 위 값을 덮는 줄에 색을 칠한다.
 (() => {
+	// 제목의 profile · label: 고르면 바로 연다. "+ 새 …" 는 이름을 묻고, 취소하면 원래 값으로 돌린다
+	const picker = document.querySelector("[data-target-picker]");
+	if (picker) {
+		for (const select of picker.querySelectorAll("select")) {
+			const before = select.selectedIndex;
+			select.addEventListener("change", () => {
+				const option = select.selectedOptions[0];
+				if (option.hasAttribute("data-new")) {
+					const name = prompt(select.dataset.newPrompt)?.trim();
+					if (!name) {
+						select.selectedIndex = before;
+						return;
+					}
+					option.value = name;
+				}
+				picker.submit();
+			});
+		}
+	}
+
 	const textarea = document.querySelector("[data-target-text]");
 	const backdrop = document.querySelector("[data-target-backdrop]");
 	if (!textarea || !backdrop) return;

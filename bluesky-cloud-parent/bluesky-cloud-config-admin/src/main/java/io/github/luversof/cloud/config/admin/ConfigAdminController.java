@@ -2,6 +2,7 @@ package io.github.luversof.cloud.config.admin;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.springframework.beans.BeanInstantiationException;
 import org.springframework.http.HttpStatus;
@@ -213,7 +214,10 @@ public class ConfigAdminController {
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("bundles", bundleService.bundles(target.application()));
     model.addAttribute("layers", previewService.layers(target));
-    var targets = service.targets().stream().map(TargetSummary::target).toList();
+    // 지금 대상은 아직 저장 전인 새 profile · label 이어도 고르기 목록에 있어야 한다
+    var targets =
+        Stream.concat(service.targets().stream().map(TargetSummary::target), Stream.of(target))
+            .toList();
     model.addAttribute(
         "profiles",
         targets.stream()
