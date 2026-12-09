@@ -66,11 +66,10 @@ public class ConfigAdminController {
     return "preview";
   }
 
-  /** 첫 화면: Application 마다 profile · 포함한 Bundle. */
+  /** 첫 화면: 공통 설정 편집. 다른 대상은 편집 제목의 셀렉트로 고른다. */
   @GetMapping("/")
-  public String applications(Model model) {
-    model.addAttribute("directory", directory.load());
-    return "applications";
+  public String home() {
+    return "redirect:/edit?application=" + ConfigDirectory.COMMON;
   }
 
   /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */
@@ -214,6 +213,7 @@ public class ConfigAdminController {
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("bundles", bundleService.bundles(target.application()));
     model.addAttribute("layers", previewService.layers(target));
+    model.addAttribute("directory", directory.load());
     // 지금 대상은 아직 저장 전인 새 profile · label 이어도 고르기 목록에 있어야 한다
     var targets =
         Stream.concat(service.targets().stream().map(TargetSummary::target), Stream.of(target))

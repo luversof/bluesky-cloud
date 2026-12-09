@@ -49,7 +49,9 @@ class ConfigAdminWebTests {
                 + " VALUES ('web-test', 'master', 'greeting', 'hello')")
         .update();
 
-    mvc.perform(get("/").with(ALLOWED)).andExpect(content().string(containsString("web-test")));
+    mvc.perform(get("/").with(ALLOWED)).andExpect(redirectedUrl("/edit?application=application"));
+    mvc.perform(get("/edit?application=application").with(ALLOWED))
+        .andExpect(content().string(containsString(">web-test</option>")));
     mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
         .andExpect(content().string(containsString(">greeting=hello\n</textarea>")))
         .andExpect(content().string(containsString("name=\"_csrf\"")));
@@ -123,11 +125,18 @@ class ConfigAdminWebTests {
                         "data-layer=\"shared-one\"",
                         "data-layer=\"shared-two\"",
                         "data-target-text")));
-    // 첫 화면은 앱 줄에 Bundle 을 적용 순서로, Bundle 화면은 Bundle 마다 포함한 앱을 보인다. 왼쪽 메뉴는 Bundle 을 따로 묶는다
-    mvc.perform(get("/").with(ALLOWED))
-        .andExpect(content().string(containsString("data-application=\"web-bundle-app\"")))
-        .andExpect(content().string(containsString(">shared-one</a>")))
-        .andExpect(content().string(not(containsString("data-application=\"shared-one\""))));
+    // 편집 제목의 application 셀렉트는 공통 설정 · Bundle · Application 으로 묶는다. Bundle 화면은 Bundle 마다 포함한 앱을 보인다
+    mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(
+                        "label=\"공통 설정\"",
+                        "label=\"Bundle\"",
+                        ">shared-one</option>",
+                        "label=\"Application\"",
+                        ">web-bundle-app</option>",
+                        "data-new")));
     mvc.perform(get("/bundle-list").with(ALLOWED))
         .andExpect(content().string(containsString("data-bundle=\"shared-two\"")))
         .andExpect(content().string(containsString("title=\"web-bundle-app 의 Bundle 설정\"")));

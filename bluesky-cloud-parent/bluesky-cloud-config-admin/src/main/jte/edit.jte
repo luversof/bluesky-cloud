@@ -5,6 +5,7 @@
 @param int changeCount
 @param java.util.List<String> bundles
 @param java.util.List<io.github.luversof.cloud.config.admin.PreviewService.Layer> layers
+@param io.github.luversof.cloud.config.admin.ConfigDirectory.View directory
 @param java.util.List<String> profiles
 @param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
@@ -13,8 +14,17 @@
 @template._components.ui.layout(title = target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = target.displayName(), heading = @`
 		<form method="get" action="/edit" class="flex flex-wrap items-center gap-x-1.5 gap-y-1" data-target-picker>
-			<input type="hidden" name="application" value="${target.application()}">
-			<span>${target.application()}</span><span class="hint text-base">/</span>
+			!{var app = target.application(); var known = app.equals(directory.common().name()) || directory.isBundle(app) || directory.applications().stream().anyMatch(entry -> entry.name().equals(app));}
+			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="application" aria-label="application" data-new-prompt="새 application 이름">
+				<optgroup label="공통 설정"><option value="${directory.common().name()}" selected="${app.equals(directory.common().name())}">${directory.common().name()}</option></optgroup>
+				<optgroup label="Bundle">@for(var entry : directory.bundles())<option value="${entry.name()}" selected="${app.equals(entry.name())}">${entry.name()}</option>@endfor</optgroup>
+				<optgroup label="Application">
+					@for(var entry : directory.applications())<option value="${entry.name()}" selected="${app.equals(entry.name())}">${entry.name()}</option>@endfor
+					@if(!known)<option value="${app}" selected>${app}</option>@endif
+				</optgroup>
+				<option value="" data-new>+ 새 application…</option>
+			</select>
+			<span class="hint text-base">/</span>
 			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="profile" aria-label="profile" data-new-prompt="새 profile 이름">
 				<option value="" selected="${target.profile() == null}">(profile 없음)</option>
 				@for(var profile : profiles)<option value="${profile}" selected="${profile.equals(target.profile())}">${profile}</option>@endfor
@@ -28,7 +38,7 @@
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
 		</form>
 	`, description = "한 줄에 key=value 하나씩 고칩니다. 줄을 지우면 그 키를 삭제합니다. 미리보기에서 바뀐 점을 확인한 뒤 반영합니다.",
-		breadcrumb = @`@template._components.ui.breadcrumb(target = target)`, actions = @`
+		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
 		@if(decrypted == null)<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">암호문만 보기</a>@endif
 		<a class="btn btn-sm btn-ghost" href="/bundles?${target.query()}">Bundle (${bundles.size()})</a>
