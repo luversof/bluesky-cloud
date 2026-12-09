@@ -1,0 +1,122 @@
+package io.github.luversof.cloud.config.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.cloud.client.DefaultServiceInstance;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
+
+import com.sun.net.httpserver.HttpServer;
+
+import io.github.luversof.cloud.config.admin.RefreshService.Mode;
+
+/** 진짜 HTTP 서버 하나를 앱 인스턴스로 띄워 보낸 요청과 결과를 본다. */
+class RefreshServiceTests {
+
+  private HttpServer app;
+
+  private final List<String> received = new CopyOnWriteArrayList<>();
+
+  private RefreshService service;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    app = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    app.createContext(
+        "/actuator/",
+        exchange -> {
+          received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+          var body = "[\"b.key\",\"a.key\"]".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    app.start();
+    var up = "http://127.0.0.1:" + app.getAddress().getPort();
+    service =
+        new RefreshService(
+            discovery(
+                Map.of(
+                    "board-service",
+                    List.of(instance("board-service", "board-1", up)),
+                    "gate-service",
+                    List.of(
+                        instance("gate-service", "gate-1", up + "/"),
+                        // nothing listens on port 1
+                        instance("gate-service", "gate-2", "http://127.0.0.1:1")))));
+  }
+
+  @AfterEach
+  void tearDown() {
+    app.stop(0);
+  }
+
+  @Test
+  void listsInstancesSortedWithoutTrailingSlash() {
+    assertThat(service.instances())
+        .extracting(RefreshService.Instance::key)
+        .containsExactly("board-service/board-1", "gate-service/gate-1", "gate-service/gate-2");
+    assertThat(service.instances().get(1).uri()).doesNotEndWith("/");
+  }
+
+  @Test
+  void sendsToChosenInstancesAndReportsEachResult() {
+    var results =
+        service.send(
+            Set.of("board-service/board-1", "gate-service/gate-2", "evil/http://attacker"),
+            Mode.BLUESKY);
+
+    assertThat(received).containsExactly("POST /actuator/blueskyRefresh");
+    assertThat(results).hasSize(2);
+    assertThat(results.get(0).ok()).isTrue();
+    assertThat(results.get(0).changedKeys()).containsExactly("a.key", "b.key");
+    assertThat(results.get(1).ok()).as("연결이 안 되는 인스턴스는 실패로 남고 나머지를 막지 않는다").isFalse();
+  }
+
+  @Test
+  void refreshModeCallsRefreshEndpoint() {
+    service.send(Set.of("gate-service/gate-1"), Mode.REFRESH);
+
+    assertThat(received).containsExactly("POST /actuator/refresh");
+  }
+
+  private static ServiceInstance instance(String serviceId, String instanceId, String uri) {
+    var parsed = URI.create(uri);
+    var instance =
+        new DefaultServiceInstance(
+            instanceId, serviceId, parsed.getHost(), parsed.getPort(), false);
+    instance.setUri(parsed);
+    return instance;
+  }
+
+  private static DiscoveryClient discovery(Map<String, List<ServiceInstance>> services) {
+    return new DiscoveryClient() {
+      @Override
+      public String description() {
+        return "test";
+      }
+
+      @Override
+      public List<ServiceInstance> getInstances(String serviceId) {
+        return services.getOrDefault(serviceId, List.of());
+      }
+
+      @Override
+      public List<String> getServices() {
+        return List.copyOf(services.keySet());
+      }
+    };
+  }
+}

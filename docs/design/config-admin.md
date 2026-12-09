@@ -44,6 +44,8 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 - Refresh 와 Bluesky Refresh 를 따로 둔다. bluesky-boot 모듈 설정만 바뀌었으면 Bluesky Refresh 를 쓰라고 화면에서 안내한다.
 - Config Admin 이 `DiscoveryClient` 로 인스턴스 목록을 받아 `/actuator/refresh` 또는 `/actuator/blueskyRefresh` 를 직접 POST 한다. 대상은 앱 전체 또는 인스턴스 하나. 인스턴스별 결과를 보여 준다. → [ADR-0003](../adr/0003-refresh-via-discovery-client-not-bus.md)
+- 반영하면 refresh 화면으로 간다. Eureka 에 올라온 인스턴스 전체를 보여 주고 처음엔 전부 골라 둔다(앱마다 어느 config name 을 받는지 Eureka 로는 알 수 없다 - 지금은 bluesky 앱이 모두 `bluesky-project` · `application` 을 받는다). 보낼 주소는 폼이 아니라 DiscoveryClient 에서 다시 찾는다.
+- 인스턴스 주소는 pod IP 라 클러스터 안에서만 닿는다. 로컬(localdev)에서 띄운 Config Admin 은 목록은 보이지만 보내면 실패한다 - 실제 발송은 k8s 에 배포된 Config Admin 에서.
 - 지금은 Eureka 구현체. brick 쪽은 그쪽 config server 에서 Kubernetes 구현체 등으로 따로 푼다(이번 범위 밖).
 - 선행 작업(bluesky-boot): `BlueskyPropertiesRefresher` 가 바뀐 키를 늘 빈 Set 으로 돌려준다. 실제 바뀐 키를 돌려주도록 고친다.
 

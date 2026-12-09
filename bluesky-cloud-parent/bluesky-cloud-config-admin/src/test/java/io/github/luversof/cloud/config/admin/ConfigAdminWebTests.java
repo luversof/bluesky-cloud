@@ -61,7 +61,15 @@ class ConfigAdminWebTests {
         .andExpect(content().string(not(containsString("<b>hi</b>"))));
 
     mvc.perform(form(post("/publish"), "").with(ALLOWED).with(csrf()))
-        .andExpect(redirectedUrl("/history?" + TARGET));
+        .andExpect(redirectedUrl("/refresh?" + TARGET));
+    mvc.perform(get("/refresh?" + TARGET).with(ALLOWED))
+        .andExpect(content().string(containsString("value=\"web-test-service/web-test-1\"")));
+    mvc.perform(
+            form(post("/refresh"), "&mode=REFRESH&instance=web-test-service%2Fweb-test-1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("실패 1곳")));
     assertThat(
             jdbc.sql(
                     "SELECT property_value FROM config_property WHERE application = 'web-test'"

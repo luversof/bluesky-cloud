@@ -1,5 +1,8 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.util.List;
+import java.util.Set;
+
 import org.springframework.beans.BeanInstantiationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,14 +18,19 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 
 import jakarta.servlet.http.HttpServletResponse;
 
-/** 대상 목록 → 편집(초안) → 바뀐 점 확인 → 반영 → 이력. 대상은 매 요청 application · profile · label 로 받는다. */
+/**
+ * 대상 목록 → 편집(초안) → 바뀐 점 확인 → 반영 → refresh 보내기 → 이력. 대상은 매 요청 application · profile · label 로 받는다.
+ */
 @Controller
 public class ConfigAdminController {
 
   private final ConfigEditService service;
 
-  public ConfigAdminController(ConfigEditService service) {
+  private final RefreshService refreshService;
+
+  public ConfigAdminController(ConfigEditService service, RefreshService refreshService) {
     this.service = service;
+    this.refreshService = refreshService;
   }
 
   @GetMapping("/")
@@ -69,7 +77,23 @@ public class ConfigAdminController {
   public String publish(
       @ModelAttribute ConfigTarget target, @AuthenticationPrincipal OAuth2User user) {
     service.publish(target, SecurityConfig.loginOf(user));
-    return redirect("/history", target);
+    return redirect("/refresh", target);
+  }
+
+  /** 반영한 값을 앱에 알릴 인스턴스 고르기. */
+  @GetMapping("/refresh")
+  public String refresh(@ModelAttribute ConfigTarget target, Model model) {
+    return refreshView(target, null, RefreshService.Mode.REFRESH, model);
+  }
+
+  @PostMapping("/refresh")
+  public String sendRefresh(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam RefreshService.Mode mode,
+      Model model) {
+    var results = refreshService.send(instances == null ? Set.of() : instances, mode);
+    return refreshView(target, results, mode, model);
   }
 
   @GetMapping("/history")
@@ -89,6 +113,18 @@ public class ConfigAdminController {
             : exception;
     model.addAttribute("message", cause.getMessage());
     return "badRequest";
+  }
+
+  private String refreshView(
+      ConfigTarget target,
+      List<RefreshService.Result> results,
+      RefreshService.Mode mode,
+      Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("instances", refreshService.instances());
+    model.addAttribute("results", results);
+    model.addAttribute("mode", mode);
+    return "refresh";
   }
 
   private String editView(ConfigTarget target, String text, String error, Model model) {

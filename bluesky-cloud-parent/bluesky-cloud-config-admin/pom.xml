@@ -14,6 +14,11 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter</artifactId>
 		</dependency>
+		<!-- DiscoveryClient: finds the instances to send refresh to (docs/adr/0003) -->
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+		</dependency>
 		<!-- (e) spring-cloud -->
 
 		<!-- (s) spring-boot -->
