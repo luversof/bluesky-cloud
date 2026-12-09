@@ -32,8 +32,8 @@
 			<a href="/" class="font-semibold">Config Admin</a>
 			@if(directory != null)
 				<span class="flex items-center gap-1 text-sm">
-					<a href="/" class="top-nav-link" aria-current="${bundleSection ? null : "page"}">Application</a>
 					<a href="/bundle-list" class="top-nav-link" aria-current="${bundleSection ? "page" : null}">Bundle</a>
+					<a href="/" class="top-nav-link" aria-current="${bundleSection ? null : "page"}">Application</a>
 				</span>
 			@endif
 			<span class="ml-auto flex items-center gap-2 text-sm">
@@ -61,14 +61,7 @@
 						<h2 class="hint mb-1">공통 설정</h2>
 						@template._components.ui.sideLink(name = directory.common().name(), current = current)
 					</div>
-					<div>
-						<h2 class="hint mb-1">Application</h2>
-						<ul class="grid gap-0.5">
-							@for(var entry : directory.applications())
-								<li>@template._components.ui.sideLink(name = entry.name(), current = current)</li>
-							@endfor
-						</ul>
-					</div>
+					<%-- 받는 순서(아래가 이김)대로: 공통 설정 → Bundle → Application --%>
 					<div>
 						<h2 class="hint mb-1">Bundle</h2>
 						<ul class="grid gap-0.5">
@@ -76,6 +69,14 @@
 								<li>@template._components.ui.sideLink(name = entry.name(), current = current)</li>
 							@endfor
 							@if(directory.bundles().isEmpty())<li class="hint">없음</li>@endif
+						</ul>
+					</div>
+					<div>
+						<h2 class="hint mb-1">Application</h2>
+						<ul class="grid gap-0.5">
+							@for(var entry : directory.applications())
+								<li>@template._components.ui.sideLink(name = entry.name(), current = current)</li>
+							@endfor
 						</ul>
 					</div>
 				</nav>
