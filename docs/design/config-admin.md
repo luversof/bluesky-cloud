@@ -63,7 +63,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 처음엔 최신 버전 runner 하나로 시작한다.
 - 구현(`bluesky-boot-preview-runner/`): 요청마다 `WebApplicationContextRunner` 로 Spring Boot · bluesky-boot auto-configuration 을 앱과 같은 조건 평가로 올린다. Spring Cloud 것과 bluesky refresh endpoint 는 뺀다(Eureka 에 등록하지 않게). spring.factories 의 initializer · `ProfileEnvironmentPostProcessor` 는 직접 적용한다. bluesky-boot 가 context 를 static holder 에 두므로 한 번에 하나씩 계산한다.
 - Config Admin 은 바뀐 점 화면의 "미리보기" 에서 부른다. 설정은 config server 를 거치지 않고 DB 에서 같은 순서(Bundle 포함)로 합쳐 보낸다 - `{cipher}` 를 풀지 않으므로 평문 비밀값이 Runner 로 가지 않는다. 초안 반영 값과 운영 값으로 두 번 계산해 달라진 빈에 "바뀜" 을 붙이고, context 가 뜨지 못하면 원인을 보여 준다.
-- 로컬은 discovery 대신 `spring.cloud.discovery.client.simple` 로 `http://localhost:40104` 의 Runner(localdev)를 쓴다. k8s 서비스 이름은 `bluesky-boot-preview-service`(Eureka appname 규칙).
+- 로컬은 discovery 대신 `spring.cloud.discovery.client.simple` 로 `http://localhost:40106` 의 Runner(localdev)를 쓴다. k8s 서비스 이름은 `bluesky-boot-preview-service`(Eureka appname 규칙).
 
 ## 5. 인증
 
@@ -78,8 +78,13 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 로컬 OAuth App 의 callback 은 https 다. 로컬은 `server.ssl.*` 로 HTTPS 인증서를 주고 띄운다(없으면 http 로 떠 로그인이 실패한다).
 - 허용 목록과 반영 이력은 GitHub `login` 으로 본다. 두 App 모두 같은 GitHub 계정 정보를 주므로 bluesky-project 처럼 provider 이름(`github-local` → `github`)을 맞출 필요가 없다.
 
+## 6. 배포
+
+- ArgoCD 앱 `bluesky-cloud-config-admin`(NodePort 30105, ingress `config-admin.cloud.bluesky.local`, https 로 돌림) · `bluesky-boot-preview`(30106, Eureka 이름 `bluesky-boot-preview-service`). 둘 다 `buildInfo-bluesky-cloud` 의 빌드 번호를 쓴다(bluesky-argocd-applications).
+- CI(`bluesky-cloud ci develop`)는 `bluesky-cloud-parent/pom.xml` 만 빌드한다. Runner 는 `k8s-ci` 프로파일에서만 그 reactor 에 module 로 묶여 같은 빌드 번호로 이미지가 나온다(상속은 하지 않는다).
+- 순서: 두 repo push → `bluesky-cloud ci develop` 실행 → manifest 갱신 잡이 이어져 ArgoCD 반영 → 새 Config Server 가 뜬 것을 보고 `DROP VIEW "PROPERTIES";`.
+
 ## 범위 밖 / 따로 할 일
 
 - **Config Server 평문 노출**: `http://localhost:30101/bluesky-project/k8sdev` 가 인증 없이 OAuth client-secret·DB 비밀번호를 평문으로 내려준다(2026-12-09 확인). 별도 과제.
 - bluesky-boot `blueskyRefresh` 응답 수정(3절).
-- `bluesky-boot-dependencies` BOM 이 Spring Boot 의존성까지 관리하는지 미확인(runner 빌드 전 확인).

@@ -60,6 +60,11 @@
 		</profile>
 		<profile>
 			<id>k8s-ci</id>
+			<!-- CI builds this pom only: aggregate the runner here so its image gets the same build number.
+			     It does not inherit this parent (own bluesky-boot version, docs/adr/0002). -->
+			<modules>
+				<module>../bluesky-boot-preview-runner</module>
+			</modules>
 			<repositories>
 				<repository>
 					<id>reposilite-public</id>

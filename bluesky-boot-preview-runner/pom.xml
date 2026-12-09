@@ -109,6 +109,57 @@
 			</plugin>
 		</plugins>
 	</build>
+	<profiles>
+		<!-- same image build as the bluesky-cloud modules (jib settings of bluesky-boot-dependencies) -->
+		<profile>
+			<id>k8s-ci</id>
+			<properties>
+				<build.image>zot-service:5000/luversof</build.image>
+				<build.number>LOCAL_BUILD</build.number>
+			</properties>
+			<repositories>
+				<repository>
+					<id>reposilite-public</id>
+					<url>http://reposilite-service:8080/public/</url>
+					<snapshots>
+						<enabled>true</enabled>
+						<updatePolicy>always</updatePolicy>
+					</snapshots>
+				</repository>
+			</repositories>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>com.google.cloud.tools</groupId>
+						<artifactId>jib-maven-plugin</artifactId>
+						<version>3.5.2</version>
+						<executions>
+							<execution>
+								<phase>package</phase>
+								<goals>
+									<goal>build</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<container>
+								<creationTime>USE_CURRENT_TIMESTAMP</creationTime>
+							</container>
+							<from>
+								<image>eclipse-temurin:25-jre-alpine</image>
+							</from>
+							<to>
+								<image>${build.image}/${project.artifactId}</image>
+								<tags>
+									<tag>${project.version}.${build.number}</tag>
+								</tags>
+							</to>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 	<repositories>
 		<repository>
 			<id>central-portal-snapshots</id>
