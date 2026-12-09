@@ -212,6 +212,18 @@ public class ConfigAdminController {
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("bundles", bundleService.bundles(target.application()));
+    model.addAttribute("layers", previewService.layers(target));
+    var targets = service.targets().stream().map(TargetSummary::target).toList();
+    model.addAttribute(
+        "profiles",
+        targets.stream()
+            .map(ConfigTarget::profile)
+            .filter(p -> p != null)
+            .distinct()
+            .sorted()
+            .toList());
+    model.addAttribute(
+        "labels", targets.stream().map(ConfigTarget::label).distinct().sorted().toList());
     model.addAttribute("decrypted", null);
     return "edit";
   }

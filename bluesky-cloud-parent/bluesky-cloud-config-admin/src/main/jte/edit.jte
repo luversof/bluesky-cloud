@@ -4,6 +4,9 @@
 @param String error
 @param int changeCount
 @param java.util.List<String> bundles
+@param java.util.List<io.github.luversof.cloud.config.admin.PreviewService.Layer> layers
+@param java.util.List<String> profiles
+@param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var lineCount = text.isEmpty() ? 0 : text.split("\n").length;}
@@ -15,24 +18,54 @@
 		<a class="btn btn-sm btn-ghost" href="/bundles?${target.query()}">Bundle (${bundles.size()})</a>
 		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 	`)
-	@if(!bundles.isEmpty())
-		<p class="hint mb-3">함께 받는 Bundle(뒤가 이김): <span class="mono">${String.join(" → ", bundles)}</span>. 여기 값은 모든 Bundle 을 이깁니다.</p>
-	@endif
+	<form method="get" action="/edit" class="flex flex-wrap items-end gap-3 mb-4" aria-label="profile · label 고르기">
+		<input type="hidden" name="application" value="${target.application()}">
+		<label class="grid gap-1 text-sm">profile
+			<input class="input input-sm mono w-48" name="profile" value="${target.profile()}" list="profile-options" placeholder="(profile 없음)" autocomplete="off">
+		</label>
+		<datalist id="profile-options">@for(var profile : profiles)<option value="${profile}"></option>@endfor</datalist>
+		<label class="grid gap-1 text-sm">label
+			<input class="input input-sm mono w-40" name="label" value="${target.label()}" list="label-options" placeholder="${ConfigTarget.DEFAULT_LABEL}" autocomplete="off">
+		</label>
+		<datalist id="label-options">@for(var label : labels)<option value="${label}"></option>@endfor</datalist>
+		<button type="submit" class="btn btn-sm">열기</button>
+		<span class="hint">profile 을 비우면 profile 없는 설정입니다. 목록에 없는 이름을 적으면 새로 만듭니다.</span>
+	</form>
 	@if(error != null)
 		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
 	@endif
+	<p class="hint mb-2">아래 순서로 읽어 합칩니다. 같은 키는 아래쪽 값이 이깁니다. 위 출처는 이 화면에서 고치지 않습니다 - 이름을 누르면 그 출처를 엽니다.</p>
+	<div class="grid gap-2 mb-3" data-layers>
+		@for(var item : gg.jte.support.ForSupport.of(layers))
+			!{var layer = item.get(); var source = layer.source();}
+			<details class="config-layer card card-border bg-base-100" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
+				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+					<span class="hint">${item.getIndex() + 1}</span>
+					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
+					<span class="hint">키 ${layer.values().size()}</span>
+					<span class="badge badge-sm badge-ghost empty:hidden" data-hidden-count></span>
+				</summary>
+				<pre class="config-lines mono px-3 pb-3" aria-label="${source.displayName()} 운영 값">@for(var entry : new java.util.TreeMap<>(layer.values()).entrySet())<span data-key="${entry.getKey()}">${entry.getKey()}=${entry.getValue()}</span>@endfor@if(layer.values().isEmpty())<span class="hint">값 없음</span>@endif</pre>
+			</details>
+		@endfor
+	</div>
 	@template._components.ui.card(content = @`
+		<p class="text-sm mb-2"><span class="hint">${layers.size() + 1}</span> <span class="mono font-semibold">${target.application()}${target.profile() == null ? "" : "-" + target.profile()}</span> <span class="hint">- 이 화면에서 고치는 출처, 위 출처를 모두 이깁니다. 위 값을 덮어쓰는 줄은 색으로 표시합니다.</span></p>
 		<form method="post" action="/stage" class="flex flex-col gap-3">
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
-			<textarea class="textarea mono w-full leading-relaxed" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
-				spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정">${text}</textarea>
+			<div class="relative">
+				<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
+				<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
+					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-target-text>${text}</textarea>
+			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="hint">빈 줄과 # 으로 시작하는 줄은 건너뜁니다. {cipher} 값은 그대로 둡니다.</span>
 				<button type="submit" class="btn btn-sm btn-primary ml-auto">바뀐 점 미리보기</button>
 			</div>
 		</form>
 	`)
+	<script src="/js/config-layers.js"></script>
 	@if(decrypted != null)
 		@template._components.ui.card(title = "복호화한 값", description = "{cipher} 값을 config server 와 같은 keystore 로 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다.", cssClass = "mt-4 overflow-x-auto", content = @`
 			<table class="table table-sm" aria-label="복호화한 값">

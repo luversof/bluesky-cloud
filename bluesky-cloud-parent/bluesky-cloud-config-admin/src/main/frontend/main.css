@@ -23,6 +23,12 @@
 	.side-link { overflow-wrap: anywhere; }
 	.top-nav-link:hover, .side-link:hover { background-color: var(--color-base-200); }
 	.top-nav-link[aria-current], .side-link[aria-current] { background-color: var(--color-base-300); font-weight: 600; }
-	/* 테마 단추: 지금 테마의 반대 아이콘만 보인다 */
+	/* 편집 화면의 위 출처: 한 줄에 키 하나, 아래 출처가 덮은 줄은 지우고 누가 덮었는지 단다 */
+	.config-lines { display: grid; overflow-x: auto; white-space: pre; }
+	.config-lines [data-shadowed] { text-decoration: line-through; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+	.config-lines [data-shadowed]::after, .config-override::after { content: "  " attr(data-by); text-decoration: none; display: inline-block; font-family: var(--font-sans, sans-serif); font-size: 0.75rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
+	/* 편집 textarea 뒤에 같은 글을 투명하게 깔고, 위 값을 덮는 줄만 칠한다 */
+	.config-backdrop { position: absolute; inset: 0; margin: 0; overflow: hidden; white-space: pre; color: transparent; border-style: solid; border-color: transparent; pointer-events: none; }
+	.config-override { background-color: color-mix(in oklab, var(--color-warning) 30%, transparent); }	/* 테마 단추: 지금 테마의 반대 아이콘만 보인다 */
 	[data-theme="dark"] .theme-icon-light, html:not([data-theme="dark"]) .theme-icon-dark { display: none; }
 }

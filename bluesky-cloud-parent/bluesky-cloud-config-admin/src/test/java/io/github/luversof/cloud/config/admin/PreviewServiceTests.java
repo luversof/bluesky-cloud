@@ -120,6 +120,21 @@ class PreviewServiceTests {
   }
 
   @Test
+  void layersListOtherSourcesLowestFirstWithoutTheTarget() {
+    assertThat(service.layers(APP_K8S))
+        .extracting(layer -> layer.source().application() + "/" + layer.source().profileKey())
+        .containsExactly(
+            "application/",
+            "bundle-a/",
+            "bundle-b/",
+            "my-app/",
+            "application/k8sdev",
+            "bundle-a/k8sdev",
+            "bundle-b/k8sdev");
+    assertThat(service.layers(new ConfigTarget("application", null, null))).isEmpty();
+  }
+
+  @Test
   void laterBundleWinsOverEarlier() {
     jdbc.sql("DELETE FROM config_property WHERE application = 'my-app'").update();
 

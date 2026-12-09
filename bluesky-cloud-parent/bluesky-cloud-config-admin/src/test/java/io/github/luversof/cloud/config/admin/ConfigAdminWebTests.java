@@ -3,6 +3,7 @@ package io.github.luversof.cloud.config.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -114,7 +115,14 @@ class ConfigAdminWebTests {
     mvc.perform(get("/bundles?application=web-bundle-app").with(ALLOWED))
         .andExpect(content().string(containsString(">shared-one\nshared-two</textarea>")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
-        .andExpect(content().string(containsString("shared-one → shared-two")));
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(
+                        "data-layer=\"application\"",
+                        "data-layer=\"shared-one\"",
+                        "data-layer=\"shared-two\"",
+                        "data-target-text")));
     // 첫 화면은 앱 줄에 Bundle 을 적용 순서로, Bundle 화면은 Bundle 마다 포함한 앱을 보인다. 왼쪽 메뉴는 Bundle 을 따로 묶는다
     mvc.perform(get("/").with(ALLOWED))
         .andExpect(content().string(containsString("data-application=\"web-bundle-app\"")))

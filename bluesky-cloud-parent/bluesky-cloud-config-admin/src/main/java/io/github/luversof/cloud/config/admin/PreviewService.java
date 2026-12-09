@@ -3,7 +3,6 @@ package io.github.luversof.cloud.config.admin;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -128,32 +127,42 @@ public class PreviewService {
     return new Result(runner, draft.error(), live.error(), draft.environment(), beans);
   }
 
+  /** 대상 아래에 깔리는 출처 하나와 그 운영 값. */
+  public record Layer(ConfigTarget source, Map<String, String> values) {}
+
   /**
-   * config server 와 같은 순서로 합친다: 앱 + profile, Bundle + profile(뒤가 이김), application + profile, 앱,
-   * Bundle, application. 대상 자리에는 targetValues 를 쓴다.
+   * 대상이 받는 다른 출처를 config server 가 합치는 순서로(뒤가 이김): application, Bundle(뒤가 이김), 앱, 그다음 profile 이 붙은
+   * 같은 순서. 대상 자신은 빠지고, 대상은 언제나 이들 모두를 이긴다.
    */
-  Map<String, String> merged(ConfigTarget target, Map<String, String> targetValues) {
-    var bundles = new ArrayList<>(bundleService.bundles(target.application()));
-    Collections.reverse(bundles);
+  public List<Layer> layers(ConfigTarget target) {
     var applications = new LinkedHashSet<String>();
-    applications.add(target.application());
-    applications.addAll(bundles);
     applications.add("application");
+    applications.addAll(bundleService.bundles(target.application()));
+    applications.add(target.application());
 
     var profiles = new ArrayList<String>();
+    profiles.add(null);
     if (target.profile() != null) {
       profiles.add(target.profile());
     }
-    profiles.add(null);
 
-    var merged = new LinkedHashMap<String, String>();
+    var layers = new ArrayList<Layer>();
     for (var profile : profiles) {
       for (var application : applications) {
         var source = new ConfigTarget(application, profile, target.label());
-        var values = source.equals(target) ? targetValues : editService.live(source);
-        values.forEach(merged::putIfAbsent);
+        if (!source.equals(target)) {
+          layers.add(new Layer(source, editService.live(source)));
+        }
       }
     }
+    return layers;
+  }
+
+  /** config server 와 같은 순서로 합친다. 대상 자리에는 targetValues 를 쓴다. */
+  Map<String, String> merged(ConfigTarget target, Map<String, String> targetValues) {
+    var merged = new LinkedHashMap<String, String>();
+    layers(target).forEach(layer -> merged.putAll(layer.values()));
+    merged.putAll(targetValues);
     return merged;
   }
 
