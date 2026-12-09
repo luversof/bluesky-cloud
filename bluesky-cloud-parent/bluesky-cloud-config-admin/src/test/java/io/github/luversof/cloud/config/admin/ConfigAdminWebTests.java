@@ -13,9 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -34,6 +36,10 @@ class ConfigAdminWebTests {
   @Autowired private MockMvc mvc;
 
   @Autowired private JdbcClient jdbc;
+
+  @Autowired
+  @Qualifier("textEncryptor")
+  private TextEncryptor textEncryptor;
 
   @Test
   void editDiffPublishHistory() throws Exception {
@@ -102,6 +108,24 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString(">shared-one\nshared-two</textarea>")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
         .andExpect(content().string(containsString("shared-one → shared-two")));
+  }
+
+  @Test
+  void decryptShowsPlainValueOutsideTheTextarea() throws Exception {
+    jdbc.sql(
+            "INSERT INTO config_property (application, label, property_key, property_value)"
+                + " VALUES ('web-cipher', 'master', 'db.password', ?), ('web-cipher', 'master',"
+                + " 'broken', '{cipher}not-a-cipher')")
+        .params("{cipher}" + textEncryptor.encrypt("s3cret"))
+        .update();
+
+    mvc.perform(get("/edit?application=web-cipher").with(ALLOWED))
+        .andExpect(content().string(not(containsString("s3cret"))));
+    mvc.perform(get("/edit?application=web-cipher&decrypt=true").with(ALLOWED))
+        .andExpect(
+            content().string(containsString("<code class=\"mono\" data-decrypted>s3cret</code>")))
+        .andExpect(content().string(containsString("풀 수 없음")))
+        .andExpect(content().string(not(containsString("db.password=s3cret"))));
   }
 
   @Test

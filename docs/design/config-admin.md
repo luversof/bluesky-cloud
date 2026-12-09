@@ -20,6 +20,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 편집은 초안으로 저장한다. 반영 전에 바뀐 설정(diff)을 보여 주고 반영할지 묻는다. 반영할 때 이력을 남긴다.
 - 편집 화면은 대상의 전체 설정을 `key=value` 한 줄씩 textarea 하나로 고친다. 줄을 지우면 삭제다. 제출하면 운영 값과 다른 키만 초안에 남기고 바뀐 점 화면으로 간다. `{cipher}` · 역슬래시는 그대로 둔다(properties 이스케이프를 쓰지 않는다).
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
+- 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
 - 복호화는 지금처럼 Config Server 가 한다(`encrypt.keyStore` 설정 → 응답은 평문).
 
 ## 2. Bundle

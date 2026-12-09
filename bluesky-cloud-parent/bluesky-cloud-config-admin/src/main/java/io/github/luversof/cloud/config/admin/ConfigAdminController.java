@@ -32,15 +32,19 @@ public class ConfigAdminController {
 
   private final PreviewService previewService;
 
+  private final CipherService cipherService;
+
   public ConfigAdminController(
       ConfigEditService service,
       RefreshService refreshService,
       BundleService bundleService,
-      PreviewService previewService) {
+      PreviewService previewService,
+      CipherService cipherService) {
     this.service = service;
     this.refreshService = refreshService;
     this.bundleService = bundleService;
     this.previewService = previewService;
+    this.cipherService = cipherService;
   }
 
   /** 초안을 반영하면 bluesky-boot properties 가 어떻게 계산되는지. all 이 아니면 bluesky-boot.* 키만 보인다. */
@@ -86,9 +90,16 @@ public class ConfigAdminController {
     return redirect("/refresh", target);
   }
 
+  /** decrypt 면 {cipher} 값을 풀어 textarea 밖에 읽기 전용으로 보인다(textarea 는 늘 암호문). */
   @GetMapping("/edit")
-  public String edit(@ModelAttribute ConfigTarget target, Model model) {
-    return editView(target, service.text(target), null, model);
+  public String edit(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(defaultValue = "false") boolean decrypt,
+      Model model) {
+    var view = editView(target, service.text(target), null, model);
+    model.addAttribute(
+        "decrypted", decrypt ? cipherService.decrypt(service.afterPublish(target)) : null);
+    return view;
   }
 
   /** 편집한 전체 설정을 초안으로 두고 바뀐 점을 보여 준다. 읽을 수 없는 글이면 고친 내용을 그대로 두고 편집 화면을 다시 낸다. */
@@ -180,6 +191,7 @@ public class ConfigAdminController {
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("bundles", bundleService.bundles(target.application()));
+    model.addAttribute("decrypted", null);
     return "edit";
   }
 
