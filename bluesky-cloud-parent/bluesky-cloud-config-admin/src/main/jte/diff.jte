@@ -7,6 +7,7 @@
 @template._components.ui.layout(title = "바뀐 점 · " + target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.",
 		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "바뀐 점")`, actions = @`
+		<a class="btn btn-sm" href="/preview?${target.query()}">미리보기</a>
 		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
 	`)
 	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`

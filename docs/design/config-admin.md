@@ -60,6 +60,9 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 배포 이름은 `bluesky-boot-preview-<버전 점을 하이픈으로>`(예 `bluesky-boot-preview-4-2-0`, k8s Service 이름엔 점을 못 쓴다).
 - Runner 는 서비스 이름 `bluesky-boot-preview` 로 discovery 에 등록하고 metadata `bluesky-boot-version` 에 원래 버전을 싣는다. Config Admin 은 이 목록을 보여 주고 사용자가 고른다(기본값 최신).
 - 처음엔 최신 버전 runner 하나로 시작한다.
+- 구현(`bluesky-boot-preview-runner/`): 요청마다 `WebApplicationContextRunner` 로 Spring Boot · bluesky-boot auto-configuration 을 앱과 같은 조건 평가로 올린다. Spring Cloud 것과 bluesky refresh endpoint 는 뺀다(Eureka 에 등록하지 않게). spring.factories 의 initializer · `ProfileEnvironmentPostProcessor` 는 직접 적용한다. bluesky-boot 가 context 를 static holder 에 두므로 한 번에 하나씩 계산한다.
+- Config Admin 은 바뀐 점 화면의 "미리보기" 에서 부른다. 설정은 config server 를 거치지 않고 DB 에서 같은 순서(Bundle 포함)로 합쳐 보낸다 - `{cipher}` 를 풀지 않으므로 평문 비밀값이 Runner 로 가지 않는다. 초안 반영 값과 운영 값으로 두 번 계산해 달라진 빈에 "바뀜" 을 붙이고, context 가 뜨지 못하면 원인을 보여 준다.
+- 로컬은 discovery 대신 `spring.cloud.discovery.client.simple` 로 `http://localhost:40104` 의 Runner(localdev)를 쓴다. k8s 서비스 이름은 `bluesky-boot-preview-service`(Eureka appname 규칙).
 
 ## 5. 인증
 

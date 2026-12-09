@@ -105,6 +105,13 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void previewWithoutRunnerSaysSo() throws Exception {
+    mvc.perform(get("/preview?" + TARGET).with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Preview Runner 가 discovery 에 없습니다.")));
+  }
+
+  @Test
   void anonymousIsSentToGithubLogin() throws Exception {
     mvc.perform(get("/edit?" + TARGET))
         .andExpect(status().is3xxRedirection())

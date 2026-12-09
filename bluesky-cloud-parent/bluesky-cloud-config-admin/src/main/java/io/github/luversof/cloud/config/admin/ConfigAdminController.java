@@ -30,11 +30,31 @@ public class ConfigAdminController {
 
   private final BundleService bundleService;
 
+  private final PreviewService previewService;
+
   public ConfigAdminController(
-      ConfigEditService service, RefreshService refreshService, BundleService bundleService) {
+      ConfigEditService service,
+      RefreshService refreshService,
+      BundleService bundleService,
+      PreviewService previewService) {
     this.service = service;
     this.refreshService = refreshService;
     this.bundleService = bundleService;
+    this.previewService = previewService;
+  }
+
+  /** 초안을 반영하면 bluesky-boot properties 가 어떻게 계산되는지. all 이 아니면 bluesky-boot.* 키만 보인다. */
+  @GetMapping("/preview")
+  public String preview(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(required = false) String runner,
+      @RequestParam(defaultValue = "false") boolean all,
+      Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("runners", previewService.runners());
+    model.addAttribute("result", previewService.preview(target, runner));
+    model.addAttribute("all", all);
+    return "preview";
   }
 
   @GetMapping("/")

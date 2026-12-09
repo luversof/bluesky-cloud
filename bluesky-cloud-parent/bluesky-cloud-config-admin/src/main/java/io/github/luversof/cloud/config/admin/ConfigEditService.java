@@ -229,6 +229,22 @@ public class ConfigEditService {
   }
 
   /** 키 → 값. 초안 테이블에선 null 값(삭제)도 키로 남는다. */
+  /** 지금 운영 값. */
+  public Map<String, String> live(ConfigTarget target) {
+    return values("config_property", target);
+  }
+
+  /** 초안을 반영하면 남을 값. */
+  public Map<String, String> afterPublish(ConfigTarget target) {
+    var result = new HashMap<String, String>();
+    for (var entry : entries(target)) {
+      if (entry.newValue() != null) {
+        result.put(entry.key(), entry.newValue());
+      }
+    }
+    return result;
+  }
+
   private Map<String, String> values(String table, ConfigTarget target) {
     var result = new HashMap<String, String>();
     params(jdbc.sql("SELECT property_key, property_value FROM " + table + WHERE_TARGET), target)
