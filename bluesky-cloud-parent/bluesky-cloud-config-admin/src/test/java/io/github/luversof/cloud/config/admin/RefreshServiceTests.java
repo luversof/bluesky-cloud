@@ -72,6 +72,34 @@ class RefreshServiceTests {
   }
 
   @Test
+  void findsEurekaInstancesByVipWhenAppnameHasServiceSuffix() {
+    // Eureka: getServices() gives the appname, getInstances() only answers to the VIP
+    var eureka =
+        discovery(
+            Map.of("board", List.of(instance("board-service", "board-1", "http://127.0.0.1:1"))));
+    var listed =
+        new DiscoveryClient() {
+          @Override
+          public String description() {
+            return "eureka-like";
+          }
+
+          @Override
+          public List<ServiceInstance> getInstances(String serviceId) {
+            return eureka.getInstances(serviceId);
+          }
+
+          @Override
+          public List<String> getServices() {
+            return List.of("board-service");
+          }
+        };
+    assertThat(new RefreshService(listed).instances())
+        .extracting(RefreshService.Instance::key)
+        .containsExactly("board-service/board-1");
+  }
+
+  @Test
   void sendsToChosenInstancesAndReportsEachResult() {
     var results =
         service.send(

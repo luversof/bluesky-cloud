@@ -75,11 +75,25 @@ public class RefreshService {
   /** 지금 등록된 인스턴스 전부(서비스 · 인스턴스 순). */
   public List<Instance> instances() {
     return discoveryClient.getServices().stream()
-        .flatMap(serviceId -> discoveryClient.getInstances(serviceId).stream())
+        .flatMap(serviceId -> instancesOf(discoveryClient, serviceId).stream())
         .map(RefreshService::toInstance)
         .distinct()
         .sorted(Comparator.comparing(Instance::serviceId).thenComparing(Instance::instanceId))
         .toList();
+  }
+
+  /**
+   * Eureka 는 {@code getServices()} 에 appname({@code <앱>-service}, bootstrap 규칙)을 주지만 {@code
+   * getInstances()} 는 VIP({@code spring.application.name})로 찾는다. 이름으로 비면 {@code -service} 를 뗀 VIP 로
+   * 한 번 더 찾는다.
+   */
+  static List<ServiceInstance> instancesOf(DiscoveryClient discoveryClient, String serviceId) {
+    var found = discoveryClient.getInstances(serviceId);
+    if (!found.isEmpty() || !serviceId.endsWith("-service")) {
+      return found;
+    }
+    return discoveryClient.getInstances(
+        serviceId.substring(0, serviceId.length() - "-service".length()));
   }
 
   /**

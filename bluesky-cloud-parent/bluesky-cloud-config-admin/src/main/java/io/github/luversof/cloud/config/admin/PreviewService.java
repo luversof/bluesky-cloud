@@ -85,7 +85,7 @@ public class PreviewService {
 
   /** 버전 높은 순. */
   public List<Runner> runners() {
-    return discoveryClient.getInstances(serviceId).stream()
+    return RefreshService.instancesOf(discoveryClient, serviceId).stream()
         .map(PreviewService::toRunner)
         .sorted(Comparator.comparing(Runner::version, Comparator.reverseOrder()))
         .toList();
