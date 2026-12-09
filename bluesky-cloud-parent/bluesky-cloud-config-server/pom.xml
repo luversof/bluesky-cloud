@@ -67,6 +67,19 @@
 		</dependency>
 		<!-- (e) micrometer traces -->
 
+		<!-- (s) test -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- (e) test -->
+
 	</dependencies>
 	<build>
 		<plugins>

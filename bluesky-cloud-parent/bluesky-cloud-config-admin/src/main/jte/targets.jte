@@ -1,6 +1,7 @@
 @import io.github.luversof.cloud.config.admin.TargetSummary
 @import java.util.List
 @param List<TargetSummary> targets
+@param java.util.Set<String> bundleNames
 @template._components.ui.layout(title = "설정 대상", content = @`
 	@template._components.ui.pageHeader(title = "설정 대상", description = "config server 가 내려주는 application · profile · label 묶음입니다.")
 	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
@@ -9,7 +10,7 @@
 			<tbody>
 			@for(var summary : targets)
 				<tr>
-					<td><a class="link font-medium" href="/edit?${summary.target().query()}">${summary.target().application()}</a></td>
+					<td><a class="link font-medium" href="/edit?${summary.target().query()}">${summary.target().application()}</a>@if(bundleNames.contains(summary.target().application())) <span class="badge badge-sm badge-ghost">Bundle</span>@endif</td>
 					<td>@if(summary.target().profile() == null)<span class="hint">(없음)</span>@else<span class="badge badge-sm badge-outline">${summary.target().profile()}</span>@endif</td>
 					<td class="mono">${summary.target().label()}</td>
 					<td class="text-right tabular-nums">${summary.liveCount()}</td>

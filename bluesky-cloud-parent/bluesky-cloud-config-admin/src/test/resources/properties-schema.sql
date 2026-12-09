@@ -6,3 +6,11 @@ CREATE TABLE IF NOT EXISTS config_property (
 	property_key VARCHAR(256) NOT NULL,
 	property_value VARCHAR(1024) NOT NULL
 );
+
+-- Copy of the config server's config_bundle table.
+CREATE TABLE IF NOT EXISTS config_bundle (
+	application VARCHAR(50) NOT NULL,
+	bundle VARCHAR(50) NOT NULL,
+	position INT NOT NULL,
+	PRIMARY KEY (application, bundle)
+);

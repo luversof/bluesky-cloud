@@ -82,6 +82,29 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void bundlesAreSavedAndShown() throws Exception {
+    mvc.perform(
+            post("/bundles")
+                .param("application", "web-bundle-app")
+                .param("text", "web-bundle-app")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("넣을 수 없습니다")));
+    mvc.perform(
+            post("/bundles")
+                .param("application", "web-bundle-app")
+                .param("text", "shared-one\nshared-two")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(redirectedUrl("/refresh?application=web-bundle-app&profile=&label=master"));
+    mvc.perform(get("/bundles?application=web-bundle-app").with(ALLOWED))
+        .andExpect(content().string(containsString(">shared-one\nshared-two</textarea>")));
+    mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
+        .andExpect(content().string(containsString("shared-one → shared-two")));
+  }
+
+  @Test
   void anonymousIsSentToGithubLogin() throws Exception {
     mvc.perform(get("/edit?" + TARGET))
         .andExpect(status().is3xxRedirection())

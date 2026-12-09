@@ -28,15 +28,42 @@ public class ConfigAdminController {
 
   private final RefreshService refreshService;
 
-  public ConfigAdminController(ConfigEditService service, RefreshService refreshService) {
+  private final BundleService bundleService;
+
+  public ConfigAdminController(
+      ConfigEditService service, RefreshService refreshService, BundleService bundleService) {
     this.service = service;
     this.refreshService = refreshService;
+    this.bundleService = bundleService;
   }
 
   @GetMapping("/")
   public String targets(Model model) {
     model.addAttribute("targets", service.targets());
+    model.addAttribute("bundleNames", bundleService.bundleNames());
     return "targets";
+  }
+
+  /** 앱이 포함하는 Bundle 목록. profile · label 과 상관없이 앱 단위다. */
+  @GetMapping("/bundles")
+  public String bundles(@ModelAttribute ConfigTarget target, Model model) {
+    return bundlesView(
+        target, String.join("\n", bundleService.bundles(target.application())), null, model);
+  }
+
+  @PostMapping("/bundles")
+  public String saveBundles(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam String text,
+      Model model,
+      HttpServletResponse response) {
+    try {
+      bundleService.save(target.application(), text);
+    } catch (IllegalArgumentException exception) {
+      response.setStatus(HttpStatus.BAD_REQUEST.value());
+      return bundlesView(target, text, exception.getMessage(), model);
+    }
+    return redirect("/refresh", target);
   }
 
   @GetMapping("/edit")
@@ -132,7 +159,15 @@ public class ConfigAdminController {
     model.addAttribute("text", text);
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
+    model.addAttribute("bundles", bundleService.bundles(target.application()));
     return "edit";
+  }
+
+  private String bundlesView(ConfigTarget target, String text, String error, Model model) {
+    model.addAttribute("target", target);
+    model.addAttribute("text", text);
+    model.addAttribute("error", error);
+    return "bundles";
   }
 
   private static String redirect(String path, ConfigTarget target) {
