@@ -13,9 +13,9 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
 	@if(target == null)
-		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 올라와 있는 인스턴스입니다. 골라서 refresh(blueskyRefresh 등)를 요청하면 앱이 반영된 설정을 다시 읽습니다.")
+		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 설정을 바꾼 뒤 여기서 refresh 를 요청하면, 앱이 재시작 없이 새 설정을 읽어 들입니다.")
 	@else
-		@template._components.ui.pageHeader(title = "refresh 요청", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 요청합니다.",
+		@template._components.ui.pageHeader(title = "refresh 요청", description = "반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 이 설정을 쓰는 인스턴스를 골라 refresh 를 요청하세요.",
 			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "refresh"), actions = @`
 			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 		`)
@@ -24,7 +24,7 @@
 	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
 	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
-	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 여러 개 고릅니다."}</p>
+	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"지금 Eureka 에 등록된 서비스 " + services.size() + "개 · 인스턴스 " + instances.size() + "개. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다."}</p>
 		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
@@ -34,20 +34,20 @@
 			</div>
 			@if(instances.isEmpty())<p class="hint">등록된 인스턴스가 없습니다.</p>@endif
 			<div class="flex flex-wrap items-center gap-3">
-				@template._components.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
+				@template._components.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", label = "refresh 종류 도움말")
 				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor
 				<span class="hint ml-auto" data-chip-count></span>
 				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
-				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
-				<button type="submit" class="btn btn-sm btn-primary" name="action" value="preview" data-send title="바뀔 값을 먼저 보이고, 확인하면 refresh 를 요청합니다">refresh 요청</button>
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
+				<button type="submit" class="btn btn-sm btn-primary" name="action" value="preview" data-send title="바뀔 값을 먼저 보여 주고, 확인을 누르면 refresh 를 요청합니다">refresh 요청</button>
 			</div>
 		</form>
 	`)
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.card(title = "refresh 결과", help = "refresh 요청 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 요청했습니다. 실패 " + failed + "곳."}</p>
+		@template._components.card(title = "refresh 결과", help = "refresh 요청 바로 전과 바로 뒤에 앱의 설정(/actuator/env)을 읽어 비교했습니다. 앱이 바뀌었다고 알려 준 키와 실제로 값이 달라진 키를 보여 주고, 값이 달라진 줄은 색으로 표시합니다. password · secret · token 같은 키는 값을 숨기고 바뀌었는지만 보여 줍니다. (없음)은 그 키가 아예 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 요청했습니다. 실패 " + failed + "곳."}</p>
 			<div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="refresh 결과">
 				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 요청 전 → 후</th></tr></thead>
@@ -70,7 +70,7 @@
 										@for(var change : result.changes())
 											<tr class="${change.changed() ? "bg-warning/10" : ""}">
 												<td class="mono font-medium align-top">${change.key()}</td>
-												@if(change.masked())<td class="hint" colspan="2">값 가림 · ${change.changed() ? "바뀜" : "같음"}</td>
+												@if(change.masked())<td class="hint" colspan="2">값 숨김 · ${change.changed() ? "바뀜" : "같음"}</td>
 												@elseif(!change.changed())<td class="align-top" colspan="2">@template._components.ui.value(value = change.after()) <span class="hint">같음</span></td>
 												@else<td class="align-top">@template._components.ui.value(value = change.before())</td><td class="align-top">@template._components.ui.value(value = change.after())</td>@endif
 											</tr>
@@ -99,12 +99,13 @@
 					@template._components.ui.csrf(csrf = csrf)
 					@for(var snapshot : snapshots)<input type="hidden" name="instance" value="${snapshot.instance().key()}">@endfor
 					<input type="hidden" name="mode" value="${mode.name()}">
-					<span class="min-w-0 flex-1">${snapshots.size() + "곳에 " + mode.endpoint() + " 를 요청하면 config server 에서 바뀔 값이 모두 " + changing + "개입니다" + (failed > 0 ? "(바뀔 값을 알아보지 못한 곳 " + failed + "곳)" : "") + ". 아래에서 확인하고 요청합니다."}</span>
+					<span class="min-w-0 flex-1">${snapshots.size() + "곳에 " + mode.endpoint() + " 를 요청하면 바뀔 값은 모두 " + changing + "개입니다" + (failed > 0 ? "(바뀔 값을 확인하지 못한 곳 " + failed + "곳)" : "") + ". 아래 내용을 확인한 뒤 요청하세요."}</span>
 					<button type="submit" class="btn btn-sm btn-primary" name="action" value="send">확인 · refresh 요청</button>
 				</form>
 			@else
-			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳에 요청한 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 요청하지 않음). 키마다 앱에서 이긴 값과 그 출처, refresh 요청 전에 미리 본 바뀔 값입니다.")}</p>
+			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). 키마다 앱이 실제로 쓰는 값과 그 값이 온 곳(출처)을 보여 주고, refresh 하면 바뀔 값은 따로 모아 보여 줍니다.")}</p>
 			@endif
+			@if(!snapshots.isEmpty())<label class="flex items-center gap-1.5 text-sm mb-2"><input type="checkbox" checked="${preview}" data-only-pending> 바뀔 값만 보기 <span class="hint">(전체 설정 목록을 숨깁니다)</span></label>@endif
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || (preview && !snapshot.pending().isEmpty())}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
@@ -119,7 +120,7 @@
 								<p class="text-sm">refresh 해도 바뀌는 값이 없습니다. <span class="hint mono">${snapshot.configServer()}</span></p>
 							@else
 								<p class="text-sm font-medium mb-1">refresh 하면 바뀔 값 ${snapshot.pending().size()}개
-									@template._components.help(text = "앱이 지금 config server 에서 받아 둔 값과, refresh 때 읽을 config server(앱의 spring.cloud.config.uri · name · profile · label 그대로)가 지금 주는 값을 견줍니다. 환경 변수 · 실행 인자처럼 앞선 출처가 이기는 키는 refresh 해도 앱 값이 그대로입니다.", label = "바뀔 값 도움말")
+									@template._components.help(text = "앱이 예전에 config server 에서 받아 둔 값과, config server 가 지금 주는 값을 비교합니다. config server 에는 앱이 refresh 때 쓰는 주소(spring.cloud.config.uri · name · profile · label) 그대로 물어봅니다. 같은 키를 환경 변수나 실행 인자로도 주고 있으면, refresh 해도 앱은 그 값을 계속 씁니다.", label = "바뀔 값 도움말")
 									<span class="hint mono font-normal">${snapshot.configServer()}</span></p>
 								<div class="overflow-x-auto">
 									<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} refresh 하면 바뀔 값">
@@ -129,8 +130,8 @@
 										@for(var pending : snapshot.pending())
 											<tr class="bg-warning/10" data-pending-key="${pending.key()}">
 												<td class="mono align-top break-all">${pending.key()}
-													@if(pending.overriddenBy() != null)<p class="hint font-sans">${pending.overriddenBy()} 이 이겨 앱 값은 그대로</p>@endif</td>
-												@if(pending.masked())<td class="hint" colspan="2">값 가림 · 바뀜</td>
+													@if(pending.overriddenBy() != null)<p class="hint font-sans">${pending.overriddenBy()} 에도 이 키가 있어, refresh 해도 앱은 그 값을 계속 씁니다</p>@endif</td>
+												@if(pending.masked())<td class="hint" colspan="2">값 숨김 · 바뀜</td>
 												@else<td class="align-top break-all">@template._components.ui.value(value = pending.before())</td><td class="align-top break-all">@template._components.ui.value(value = pending.after())</td>@endif
 											</tr>
 										@endfor
@@ -139,8 +140,9 @@
 								</div>
 							@endif
 						</div>
+						<div data-all-props hidden="${preview}">
 						<input type="search" class="input input-sm w-full max-w-sm my-2" placeholder="키 · 값 · 출처로 거르기" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 거르기" data-prop-filter>
-						<p class="hint mb-1">출처는 앱에서 앞서는 순입니다. 같은 키가 여러 출처에 있으면 앞선 출처의 값만 보입니다.</p>
+						<p class="hint mb-1">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p>
 						@for(var group : snapshot.bySource().entrySet())
 							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
 								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.getKey()}</span> <span class="hint">키 ${group.getValue().size()}개</span></summary>
@@ -152,7 +154,7 @@
 										@for(var property : group.getValue())
 											<tr data-prop>
 												<td class="mono align-top break-all">${property.key()}</td>
-												<td class="align-top break-all">@if(property.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = property.value())@endif</td>
+												<td class="align-top break-all">@if(property.masked())<span class="hint">값 숨김</span>@else@template._components.ui.value(value = property.value())@endif</td>
 											</tr>
 										@endfor
 										</tbody>
@@ -160,6 +162,7 @@
 								</div>
 							</details>
 						@endfor
+						</div>
 					@endif
 				</details>
 			@endfor

@@ -239,6 +239,8 @@ class ConfigAdminWebTests {
                     containsString(
                         "<input type=\"hidden\" name=\"instance\" value=\"web-test-service/web-test-1\">")))
         .andExpect(content().string(containsString("name=\"action\" value=\"send\"")))
+        .andExpect(
+            content().string(containsString("<input type=\"checkbox\" checked data-only-pending>")))
         .andExpect(content().string(not(containsString("refresh 결과"))));
   }
 
