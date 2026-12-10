@@ -10,7 +10,8 @@
 !{var login = authentication != null && authentication.getPrincipal() instanceof OAuth2User user ? user.<String>getAttribute("login") : null;}
 !{var request = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes ? attributes.getRequest() : null;}
 !{var csrf = request == null ? null : (CsrfToken) request.getAttribute(CsrfToken.class.getName());}
-!{var podSection = request != null && request.getRequestURI().equals("/refresh");}
+!{var uri = request == null ? "" : request.getRequestURI();}
+!{var section = uri.equals("/refresh") ? "pod" : uri.equals("/guide") ? "guide" : "properties";}
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -18,6 +19,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>${title} · Config Admin</title>
 	<script src="/js/theme.js"></script>
+	<script src="/js/ui.js" defer></script>
 	<link rel="stylesheet" href="/css/main.css">
 	<link rel="icon" href="data:,">
 </head>
@@ -46,8 +48,9 @@
 		@if(login != null)
 			<aside class="md:w-44 shrink-0 text-sm" aria-label="메뉴">
 				<nav class="grid gap-0.5 md:sticky md:top-4">
-					<a class="side-link" href="/" aria-current="${podSection ? null : "page"}">Properties</a>
-					<a class="side-link" href="/refresh" aria-current="${podSection ? "page" : null}">Pod</a>
+					<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}">Properties</a>
+					<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}">Pod</a>
+					<a class="side-link" href="/guide" aria-current="${section.equals("guide") ? "page" : null}">가이드</a>
 				</nav>
 			</aside>
 		@endif

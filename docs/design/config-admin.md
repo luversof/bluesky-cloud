@@ -24,7 +24,8 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 그 아래 받는 순서대로 대상 밑에 깔리는 출처(`PreviewService.layers`: application → Bundle → 앱, 그다음 같은 순서의 profile 붙은 출처)를 접고 펼치는 읽기 전용 목록으로 보인다. 아래 출처나 편집 중인 글이 덮은 줄은 지우고 "가려짐 ← 출처" 를 단다. textarea 에서 위 값을 덮는 줄은 색과 출처를 단다.
   - 맨 아래 최종 값 표(키 · 값 · 출처 · 덮어쓴 값)는 위 출처(운영 값)와 편집 중인 글로 브라우저에서 계산한다. 찾기, 긴 값 접기.
   - 위 출처 카드는 점선 · 엷은 바탕에 "읽기 전용 · 편집 대상 아님", 편집 대상 카드는 왼쪽 primary 선에 "편집 중". 둘 다 앞 화살표로 접고 편다. textarea 는 "알파벳순 정렬"(주석 줄은 아래 키와 함께 움직이고, Ctrl+Z 로 되돌린다).
-  - 왼쪽 메뉴는 Properties · Pod 두 개(2026-12-10 Bundle 메뉴는 Properties 목록에 합쳤다).
+  - 왼쪽 메뉴는 Properties · Pod · 가이드(2026-12-10 Bundle 메뉴는 Properties 목록에 합쳤다).
+  - 설명은 dynamiccrud2 와 같은 두 가지로 둔다: 항목 옆 물음표 도움말(`_components/ui/help`, 올리거나 초점을 주면 뜬다)과 화면 위 접는 안내 상자(`_components/ui/guideBox`, 처음엔 접힘, 접고 편 상태는 브라우저에 기억). 전체 설명(받는 길 · 우선순위 표 · 이름 종류 · 고치는 순서 · refresh 종류 · 비밀값 · 편집 화면 읽는 법)은 가이드(`/guide`).
   - Properties(`/`)는 아무것도 고르지 않은 목록 화면이다: 구분 셀렉트 · 이름 찾기로 거르고, 이름마다 profile · 키 · 초안 수 · 포함한 Bundle(앱) 또는 쓰는 앱(Bundle), 지울 수 있는 Bundle 은 "지우기". 우상단 "+ Application"(이름을 받아 편집 화면을 연다) · "+ Bundle"(정의를 만들고 그 편집 화면으로 간다). 아래에 모든 대상의 반영 이력(최근 100건).
   - Pod(`/refresh`, 대상 없이)는 Eureka 인스턴스를 보고 골라 refresh · blueskyRefresh 를 보낸다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
@@ -51,7 +52,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 - 구현: 기존 `JdbcEnvironmentRepository` 를 감싸는 `EnvironmentRepository`(`BundleEnvironmentRepository`). 앱 이름 앞에 Bundle 을 순서대로 끼워(`a,b,bluesky-project`) 넘기면 JDBC 저장소가 위 표 순서로 펼친다.
 - 테이블 `config_bundle(application, bundle, position)`. Bundle 의 값은 application 이 Bundle 이름인 `config_property` 행이라 편집·초안·반영은 앱과 똑같다. Bundle 포함 관계는 profile · label 과 상관없이 앱 단위다.
-- Bundle 은 Config Admin 의 "Bundle" 화면에서 이름부터 정의한다(`config_bundle_definition`, Config Admin 테이블 - config server 는 읽지 않는다). 아직 아무 앱도 포함하지 않은 Bundle 도 남고, 이름 목록이 Application 과 Bundle 로 나뉜다.
+- Bundle 은 Config Admin 의 Properties 목록 "+ Bundle" 로 이름부터 정의한다(`config_bundle_definition`, Config Admin 테이블 - config server 는 읽지 않는다). 아직 아무 앱도 포함하지 않은 Bundle 도 남고, 이름 목록이 Application 과 Bundle 로 나뉜다.
 - 앱에 넣는 것은 그 앱 편집 화면의 Bundle 태그(‹ › 순서, × 빼기, "+ Bundle 추가")에서 한다(앱 단위). 저장하면 곧바로 쓰인다(초안 없음) - 편집 화면으로 돌아와 refresh 보내기를 안내한다. 바꿀 때마다 전 · 후 · 바꾼 사람을 `config_bundle_history` 에 남기고 편집 화면에서 "전으로 되돌리기" 를 둔다.
 - Bundle 정의는 쓰는 앱이 없고 값(운영 · 초안)이 없을 때만 지운다. 값까지 함께 지우는 되돌릴 수 없는 삭제는 하지 않는다 - 값은 편집 화면에서 비우고 반영하면 이력이 남는다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름은 Bundle 로 정의하지 못한다.
 - 클라이언트 쪽 우선순위(Config Server 값이 앱 로컬 설정보다 우선)는 바꾸지 않는다.

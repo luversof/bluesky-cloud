@@ -75,6 +75,12 @@ public class ConfigAdminController {
   }
 
   /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */
+  /** 앱이 값을 받는 길 · 우선순위 · 고치는 순서 설명. */
+  @GetMapping("/guide")
+  public String guide() {
+    return "guide";
+  }
+
   /** Bundle 정의를 만들고 그 Bundle 편집 화면으로 간다(값은 거기서 넣는다). */
   @PostMapping("/bundle-definitions")
   public String defineBundle(@RequestParam String name, Model model, HttpServletResponse response) {

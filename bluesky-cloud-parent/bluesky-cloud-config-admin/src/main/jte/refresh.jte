@@ -64,6 +64,7 @@
 				</table>
 			</div>
 			<div class="flex flex-wrap items-center gap-3">
+				@template._components.ui.help(text = "refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. blueskyRefresh: bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
 				@for(var option : Mode.values())
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor

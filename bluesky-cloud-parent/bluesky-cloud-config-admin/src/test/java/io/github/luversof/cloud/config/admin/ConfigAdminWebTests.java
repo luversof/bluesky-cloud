@@ -216,6 +216,19 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void guideExplainsPrecedenceAndScreensCarryHelp() throws Exception {
+    mvc.perform(get("/guide").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("bluesky-project-k8sdev")))
+        .andExpect(content().string(containsString("blueskyRefresh")));
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(content().string(containsString("data-remember-open=\"properties\"")))
+        .andExpect(content().string(containsString("role=\"tooltip\" class=\"help-tip\"")));
+    mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
+        .andExpect(content().string(containsString("aria-label=\"대상 고르기 도움말\"")));
+  }
+
+  @Test
   void previewWithoutRunnerSaysSo() throws Exception {
     mvc.perform(get("/preview?" + TARGET).with(ALLOWED))
         .andExpect(status().isOk())
