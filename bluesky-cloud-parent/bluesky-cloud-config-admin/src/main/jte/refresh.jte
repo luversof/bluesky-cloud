@@ -64,12 +64,41 @@
 		`)
 	@endif
 	@if(snapshots != null)
-		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처입니다."}</p>
+		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + (results != null ? "곳을 보낸 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처, 보내기 전에 refresh 하면 바뀔 값입니다.")}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>
-						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>@else<span class="text-error">${snapshot.error()}</span>@endif</summary>
+						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>
+							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif
+						@else<span class="text-error">${snapshot.error()}</span>@endif</summary>
 					@if(snapshot.ok())
+						<div class="mt-2 mb-3" data-pending>
+							@if(snapshot.pendingError() != null)
+								@template._components.alert(message = "refresh 하면 바뀔 값을 알아보지 못했습니다(" + (snapshot.configServer() == null ? "config server 주소 없음" : snapshot.configServer()) + "): " + snapshot.pendingError(), tone = "warning", cssClass = "")
+							@elseif(snapshot.pending().isEmpty())
+								<p class="text-sm">refresh 해도 바뀌는 값이 없습니다. <span class="hint mono">${snapshot.configServer()}</span></p>
+							@else
+								<p class="text-sm font-medium mb-1">refresh 하면 바뀔 값 ${snapshot.pending().size()}개
+									@template._components.help(text = "앱이 지금 config server 에서 받아 둔 값과, refresh 때 읽을 config server(앱의 spring.cloud.config.uri · name · profile · label 그대로)가 지금 주는 값을 견줍니다. 환경 변수 · 실행 인자처럼 앞선 출처가 이기는 키는 refresh 해도 앱 값이 그대로입니다.", label = "바뀔 값 도움말")
+									<span class="hint mono font-normal">${snapshot.configServer()}</span></p>
+								<div class="overflow-x-auto">
+									<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} refresh 하면 바뀔 값">
+										<colgroup><col class="w-2/5"><col><col></colgroup>
+										<thead><tr><th>키</th><th>지금(앱이 받아 둔 값)</th><th>refresh 뒤</th></tr></thead>
+										<tbody>
+										@for(var pending : snapshot.pending())
+											<tr class="bg-warning/10" data-pending-key="${pending.key()}">
+												<td class="mono align-top break-all">${pending.key()}
+													@if(pending.overriddenBy() != null)<p class="hint font-sans">${pending.overriddenBy()} 이 이겨 앱 값은 그대로</p>@endif</td>
+												@if(pending.masked())<td class="hint" colspan="2">값 가림 · 바뀜</td>
+												@else<td class="align-top break-all">@template._components.ui.value(value = pending.before())</td><td class="align-top break-all">@template._components.ui.value(value = pending.after())</td>@endif
+											</tr>
+										@endfor
+										</tbody>
+									</table>
+								</div>
+							@endif
+						</div>
 						<input type="search" class="input input-sm w-full max-w-sm my-2" placeholder="키 · 값 · 출처로 거르기" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 거르기" data-prop-filter>
 						<div class="overflow-x-auto">
 							<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} 설정">

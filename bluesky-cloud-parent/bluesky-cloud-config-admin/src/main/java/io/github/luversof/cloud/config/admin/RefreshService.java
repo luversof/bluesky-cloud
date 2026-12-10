@@ -86,8 +86,29 @@ public class RefreshService {
   /** 인스턴스 하나가 열어 둔 actuator 엔드포인트 이름({@code GET /actuator} 의 _links). 실패면 error. */
   public record Endpoints(String instance, Set<String> names, String error) {}
 
-  /** 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error. */
-  public record Snapshot(Instance instance, List<Property> properties, String error) {
+  /**
+   * refresh 하면 바뀔 키 하나: 앱이 지금 config server 에서 받아 둔 값과 config server 가 지금 줄 값. masked 면 값은 비운다.
+   *
+   * @param overriddenBy 이 키를 config server 보다 앞선 출처(환경 변수 · 실행 인자 등)가 이기고 있으면 그 출처 - refresh 해도 앱
+   *     값은 그대로다
+   */
+  public record Pending(
+      String key, String before, String after, boolean masked, String overriddenBy) {}
+
+  /**
+   * 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error.
+   *
+   * @param configServer refresh 가 읽을 config server 주소(앱 설정으로 만든 것)
+   * @param pending refresh 하면 바뀔 키(키 이름 순)
+   * @param pendingError config server 를 읽지 못한 까닭(설정 조회 자체는 성공일 수 있다)
+   */
+  public record Snapshot(
+      Instance instance,
+      List<Property> properties,
+      String configServer,
+      List<Pending> pending,
+      String pendingError,
+      String error) {
 
     public boolean ok() {
       return error == null;
@@ -117,15 +138,20 @@ public class RefreshService {
   /** 비어 있지 않으면 인스턴스 주소의 host 를 이것으로 바꾼다(port 는 그대로). */
   private final String instanceHost;
 
+  /** 앱 설정에 spring.cloud.config.uri 가 없을 때 쓸 config server 주소. */
+  private final String configServerUrl;
+
   /**
    * @param instanceHost 로컬에서 띄운 Config Admin 은 pod IP 에 닿지 않는다. k8s 서비스는 nodePort 가 port 와 같으므로
    *     localdev 에서 localhost 로 바꿔 보낸다({@code config-admin.instance-host})
    */
   public RefreshService(
       DiscoveryClient discoveryClient,
-      @Value("${config-admin.instance-host:}") String instanceHost) {
+      @Value("${config-admin.instance-host:}") String instanceHost,
+      @Value("${config-admin.config-server-url:http://localhost:30101}") String configServerUrl) {
     this.discoveryClient = discoveryClient;
     this.instanceHost = instanceHost;
+    this.configServerUrl = configServerUrl;
     var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     var factory = new JdkClientHttpRequestFactory(http);
     factory.setReadTimeout(Duration.ofSeconds(30));
@@ -198,13 +224,118 @@ public class RefreshService {
   }
 
   private Snapshot read(Instance instance) {
+    Env env;
     try {
-      var properties = env(instance).values().stream().map(Property::shown).toList();
-      return new Snapshot(instance, properties, null);
+      env = readEnv(instance);
     } catch (Exception exception) {
-      return new Snapshot(instance, List.of(), exception.getMessage());
+      return new Snapshot(instance, List.of(), null, List.of(), null, exception.getMessage());
+    }
+    var properties = env.winners().values().stream().map(Property::shown).toList();
+    String url = null;
+    try {
+      url = configServerUrl(env);
+      return new Snapshot(instance, properties, url, pending(env, configServer(url)), null, null);
+    } catch (Exception exception) {
+      return new Snapshot(instance, properties, url, List.of(), exception.getMessage(), null);
     }
   }
+
+  /**
+   * 앱이 refresh 때 읽을 config server 주소: {@code spring.cloud.config.uri}(여럿이면 처음) / name / profile [/
+   * label]. name · profile · label 은 앱 설정 그대로(없으면 spring.application.name · 켠 profile · config
+   * server 기본 label).
+   */
+  private String configServerUrl(Env env) {
+    var name = first(env, "spring.cloud.config.name", "spring.application.name");
+    if (name == null) {
+      throw new IllegalStateException("앱 설정에 spring.application.name 이 없습니다.");
+    }
+    var profile = first(env, "spring.cloud.config.profile");
+    if (profile == null) {
+      profile = env.activeProfiles().isEmpty() ? "default" : String.join(",", env.activeProfiles());
+    }
+    var label = first(env, "spring.cloud.config.label");
+    var uri = first(env, "spring.cloud.config.uri");
+    var base = configServerUrl;
+    if (uri != null) {
+      var parsed = java.net.URI.create(uri.split(",")[0].trim());
+      base =
+          instanceHost.isEmpty()
+              ? parsed.toString()
+              : parsed.getScheme()
+                  + "://"
+                  + instanceHost
+                  + (parsed.getPort() < 0 ? "" : ":" + parsed.getPort());
+    }
+    base = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+    return base + "/" + name + "/" + profile + (label == null ? "" : "/" + label);
+  }
+
+  private static String first(Env env, String... keys) {
+    for (var key : keys) {
+      var property = env.winners().get(key);
+      if (property != null && !property.value().isBlank()) {
+        return property.value();
+      }
+    }
+    return null;
+  }
+
+  /** config server 가 지금 줄 값(키마다 앞선 property source 의 값). */
+  @SuppressWarnings("unchecked")
+  private Map<String, String> configServer(String url) {
+    var body = restClient.get().uri(java.net.URI.create(url)).retrieve().body(Map.class);
+    var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
+    if (sources == null) {
+      throw new IllegalStateException(url + " 응답에 propertySources 가 없습니다.");
+    }
+    var values = new java.util.HashMap<String, String>();
+    for (var source : sources) {
+      var properties = (Map<String, Object>) source.get("source");
+      if (properties != null) {
+        properties.forEach((key, value) -> values.putIfAbsent(key, String.valueOf(value)));
+      }
+    }
+    return values;
+  }
+
+  /** 앱이 config server 에서 받아 둔 값과 config server 가 지금 줄 값이 다른 키. */
+  private static List<Pending> pending(Env env, Map<String, String> now) {
+    var keys = new java.util.TreeSet<>(env.fromConfigServer().keySet());
+    keys.addAll(now.keySet());
+    var pending = new java.util.ArrayList<Pending>();
+    for (var key : keys) {
+      var before = env.fromConfigServer().get(key);
+      var after = now.get(key);
+      if (java.util.Objects.equals(before, after)) {
+        continue;
+      }
+      var change = Change.of(key, before, after);
+      var winner = env.winners().get(key);
+      // blueskyDecrypted 는 config server 값을 푼 것이라 config server 쪽으로 본다
+      var overriddenBy =
+          winner == null
+                  || winner.source().startsWith(CONFIG_SERVER_SOURCE)
+                  || winner.source().equals("blueskyDecrypted")
+              ? null
+              : winner.source();
+      pending.add(new Pending(key, change.before(), change.after(), change.masked(), overriddenBy));
+    }
+    return pending;
+  }
+
+  /** 앱 Environment 에서 config server 가 준 property source 이름의 앞머리. */
+  private static final String CONFIG_SERVER_SOURCE = "configserver:";
+
+  /**
+   * @param winners 키마다 이긴 값
+   * @param fromConfigServer 키마다 config server 가 준 property source 에서 앞선 값
+   * @param activeProfiles 켠 profile
+   */
+  private record Env(
+      Map<String, Property> winners,
+      Map<String, String> fromConfigServer,
+      List<String> activeProfiles) {}
 
   private <T> List<T> each(Set<String> keys, Function<Instance, T> task) {
     var targets = instances().stream().filter(instance -> keys.contains(instance.key())).toList();
@@ -277,8 +408,14 @@ public class RefreshService {
    */
   @SuppressWarnings("unchecked")
   private Map<String, Property> env(Instance instance) {
+    return readEnv(instance).winners();
+  }
+
+  @SuppressWarnings("unchecked")
+  private Env readEnv(Instance instance) {
     var body = restClient.get().uri(instance.uri() + "/actuator/env").retrieve().body(Map.class);
     var values = new java.util.TreeMap<String, Property>();
+    var fromConfigServer = new java.util.HashMap<String, String>();
     var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
     if (sources == null) {
       throw new IllegalStateException("/actuator/env 응답에 propertySources 가 없습니다.");
@@ -289,11 +426,16 @@ public class RefreshService {
         continue;
       }
       var name = String.valueOf(source.get("name"));
-      properties.forEach((key, property) ->
-          values.putIfAbsent(
-              key, new Property(key, String.valueOf(property.get("value")), name, false)));
+      properties.forEach((key, property) -> {
+        var value = String.valueOf(property.get("value"));
+        values.putIfAbsent(key, new Property(key, value, name, false));
+        if (name.startsWith(CONFIG_SERVER_SOURCE)) {
+          fromConfigServer.putIfAbsent(key, value);
+        }
+      });
     }
-    return values;
+    var profiles = (List<String>) body.get("activeProfiles");
+    return new Env(values, fromConfigServer, profiles == null ? List.of() : profiles);
   }
 
   private Instance toInstance(ServiceInstance instance) {

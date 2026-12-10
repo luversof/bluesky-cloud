@@ -48,9 +48,23 @@ class RefreshServiceTests {
                           + (refreshed ? "new" : "old")
                           + "\"},\"db.password\":{\"value\":\""
                           + (refreshed ? "p2" : "p1")
-                          + "\"}}},{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1}}}]}"
+                          + "\"}}},{\"name\":\"configserver:board\",\"properties\":{\"a.key\":{\"value\":\"cfg-a\"},\"c.key\":{\"value\":\"old-c\"},\"d.key\":{\"value\":\"same\"}}}"
+                          + ",{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1},\"spring.application.name\":{\"value\":\"board\"}}}]}"
                       : "[\"b.key\",\"a.key\",\"db.password\"]";
           var body = json.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    // config server: what a refresh would read now
+    app.createContext(
+        "/board/default",
+        exchange -> {
+          received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+          var body =
+              "{\"propertySources\":[{\"name\":\"board\",\"source\":{\"a.key\":\"cfg-a2\",\"c.key\":\"new-c\",\"d.key\":\"same\",\"e.key\":\"added\"}}]}"
+                  .getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
           exchange.getResponseBody().write(body);
@@ -69,7 +83,8 @@ class RefreshServiceTests {
                         instance("gate-service", "gate-1", up + "/"),
                         // nothing listens on port 1
                         instance("gate-service", "gate-2", "http://127.0.0.1:1")))),
-            "");
+            "",
+            up);
   }
 
   @AfterEach
@@ -91,7 +106,8 @@ class RefreshServiceTests {
         new RefreshService(
             discovery(
                 Map.of("board", List.of(instance("board", "board-1", "http://10.42.0.9:30133")))),
-            "localhost");
+            "localhost",
+            "http://127.0.0.1:1");
     assertThat(local.instances().get(0).uri()).isEqualTo("http://localhost:30133");
   }
 
@@ -118,7 +134,7 @@ class RefreshServiceTests {
             return List.of("board-service");
           }
         };
-    assertThat(new RefreshService(listed, "").instances())
+    assertThat(new RefreshService(listed, "", "http://127.0.0.1:1").instances())
         .extracting(RefreshService.Instance::key)
         .containsExactly("board-service/board-1");
   }
@@ -148,12 +164,23 @@ class RefreshServiceTests {
   void readOnlyReadsEnvAndShowsWinningValueWithItsSource() {
     var snapshots = service.read(Set.of("board-service/board-1", "gate-service/gate-2"));
 
-    assertThat(received).as("refresh 를 보내지 않는다").containsExactly("GET /actuator/env");
+    assertThat(received)
+        .as("refresh 를 보내지 않고 config server 만 읽는다")
+        .containsExactly("GET /actuator/env", "GET /board/default");
     assertThat(snapshots.get(0).properties())
         .containsExactly(
             new RefreshService.Property("a.key", "old", "top", false),
             new RefreshService.Property("b.key", "1", "low", false),
-            new RefreshService.Property("db.password", null, "top", true));
+            new RefreshService.Property("c.key", "old-c", "configserver:board", false),
+            new RefreshService.Property("d.key", "same", "configserver:board", false),
+            new RefreshService.Property("db.password", null, "top", true),
+            new RefreshService.Property("spring.application.name", "board", "low", false));
+    assertThat(snapshots.get(0).pending())
+        .as("앱이 받아 둔 config server 값과 지금 config server 값의 차이, 앞선 출처가 이기는 키는 그 출처")
+        .containsExactly(
+            new RefreshService.Pending("a.key", "cfg-a", "cfg-a2", false, "top"),
+            new RefreshService.Pending("c.key", "old-c", "new-c", false, null),
+            new RefreshService.Pending("e.key", null, "added", false, null));
     assertThat(snapshots.get(1).ok()).isFalse();
   }
 

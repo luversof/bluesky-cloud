@@ -237,7 +237,9 @@ public class ConfigAdminController {
     if ("read".equals(action)) {
       return refreshView(target, null, refreshService.read(keys), mode, model);
     }
-    return refreshView(target, refreshService.send(keys, mode), null, mode, model);
+    // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
+    var results = refreshService.send(keys, mode);
+    return refreshView(target, results, refreshService.read(keys), mode, model);
   }
 
   @GetMapping("/history")
