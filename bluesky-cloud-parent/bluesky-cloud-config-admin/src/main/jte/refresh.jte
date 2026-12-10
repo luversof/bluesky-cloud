@@ -106,7 +106,7 @@
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">
 							<input type="search" class="input input-sm w-full max-w-sm" placeholder="키, 값 검색" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 검색" data-prop-filter>
-							<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-only-pending> 바뀔 값만 보기</label><span class="ml-auto flex gap-1" data-all-props-tools><button type="button" class="btn btn-xs btn-ghost" data-fold="open">출처 모두 펼치기</button><button type="button" class="btn btn-xs btn-ghost" data-fold="close">출처 모두 접기</button></span>
+							<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-only-pending> 바뀔 값만 보기</label>
 						</div>
 						<div class="mt-2 mb-3" data-pending>
 							@if(snapshot.pendingError() != null)
@@ -138,7 +138,7 @@
 						</div>
 						<div data-all-props>
 						<p class="text-sm mb-1" data-props-empty hidden>검색한 키 · 값이 전체 설정에 없습니다.</p>
-						<p class="hint mb-1">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p>
+						<div class="flex items-start gap-3 mb-1"><p class="hint">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p><span class="ml-auto flex shrink-0 gap-1"><button type="button" class="btn btn-xs btn-ghost" data-fold="open">출처 모두 펼치기</button><button type="button" class="btn btn-xs btn-ghost" data-fold="close">출처 모두 접기</button></span></div>
 						@for(var group : snapshot.bySource().entrySet())
 							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
 								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.getKey()}</span> <span class="hint">키 ${group.getValue().size()}개</span></summary>

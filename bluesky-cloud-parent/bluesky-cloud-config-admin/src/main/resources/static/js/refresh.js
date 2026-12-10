@@ -108,7 +108,7 @@
 	});
 	// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다
 	document.querySelectorAll("[data-only-pending]").forEach((box) => {
-		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props], [data-all-props-tools]").forEach((list) => (list.hidden = box.checked));
+		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
 		box.addEventListener("change", apply);
 		apply();
 	});
