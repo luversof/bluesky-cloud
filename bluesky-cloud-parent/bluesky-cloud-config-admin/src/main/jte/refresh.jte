@@ -40,11 +40,12 @@
 				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor
-				<span class="hint ml-auto" data-chip-count></span>
-				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
-				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
-				<button type="submit" class="btn btn-sm btn-primary" name="action" value="send" data-send>refresh 요청</button>
+				<span class="ml-auto flex gap-2">
+					<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
+					<button type="submit" class="btn btn-sm btn-primary" name="action" value="send" data-send>refresh 요청</button>
+				</span>
 			</div>
+			<p class="flex flex-wrap justify-end gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>
 		</form>
 	`)
 	@if(results != null)
