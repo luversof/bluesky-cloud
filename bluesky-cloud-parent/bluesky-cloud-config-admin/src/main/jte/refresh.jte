@@ -125,21 +125,26 @@
 							@endif
 						</div>
 						<input type="search" class="input input-sm w-full max-w-sm my-2" placeholder="키 · 값 · 출처로 거르기" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 거르기" data-prop-filter>
-						<div class="overflow-x-auto">
-							<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} 설정">
-								<colgroup><col class="w-2/5"><col><col class="w-1/4"></colgroup>
-								<thead><tr><th>키</th><th>값</th><th>출처</th></tr></thead>
-								<tbody>
-								@for(var property : snapshot.properties())
-									<tr data-prop>
-										<td class="mono align-top break-all">${property.key()}</td>
-										<td class="align-top break-all">@if(property.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = property.value())@endif</td>
-										<td class="hint align-top break-words">${property.source()}</td>
-									</tr>
-								@endfor
-								</tbody>
-							</table>
-						</div>
+						<p class="hint mb-1">출처는 앱에서 앞서는 순입니다. 같은 키가 여러 출처에 있으면 앞선 출처의 값만 보입니다.</p>
+						@for(var group : snapshot.bySource().entrySet())
+							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
+								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.getKey()}</span> <span class="hint">키 ${group.getValue().size()}개</span></summary>
+								<div class="overflow-x-auto">
+									<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.getKey()} 설정">
+										<colgroup><col class="w-2/5"><col></colgroup>
+										<thead><tr><th>키</th><th>값</th></tr></thead>
+										<tbody>
+										@for(var property : group.getValue())
+											<tr data-prop>
+												<td class="mono align-top break-all">${property.key()}</td>
+												<td class="align-top break-all">@if(property.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = property.value())@endif</td>
+											</tr>
+										@endfor
+										</tbody>
+									</table>
+								</div>
+							</details>
+						@endfor
 					@endif
 				</details>
 			@endfor

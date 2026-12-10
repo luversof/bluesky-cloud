@@ -113,6 +113,16 @@ public class RefreshService {
     public boolean ok() {
       return error == null;
     }
+
+    /** 출처별로 묶은 키(출처는 앱에서 앞서는 순, 안에서는 키 이름 순). */
+    public Map<String, List<Property>> bySource() {
+      return properties.stream()
+          .collect(
+              java.util.stream.Collectors.groupingBy(
+                  Property::source,
+                  java.util.LinkedHashMap::new,
+                  java.util.stream.Collectors.toList()));
+    }
   }
 
   /** 키 하나의 앞뒤 값(앱 Environment 에서 이긴 값). null 은 그 키가 없음. masked 면 비밀값이라 값은 비우고 바뀌었는지만 남긴다. */
@@ -230,7 +240,11 @@ public class RefreshService {
     } catch (Exception exception) {
       return new Snapshot(instance, List.of(), null, List.of(), null, exception.getMessage());
     }
-    var properties = env.winners().values().stream().map(Property::shown).toList();
+    var properties =
+        env.winners().values().stream()
+            .sorted(Comparator.comparingInt(property -> env.sources().indexOf(property.source())))
+            .map(Property::shown)
+            .toList();
     String url = null;
     try {
       url = configServerUrl(env);
@@ -335,7 +349,8 @@ public class RefreshService {
   private record Env(
       Map<String, Property> winners,
       Map<String, String> fromConfigServer,
-      List<String> activeProfiles) {}
+      List<String> activeProfiles,
+      List<String> sources) {}
 
   private <T> List<T> each(Set<String> keys, Function<Instance, T> task) {
     var targets = instances().stream().filter(instance -> keys.contains(instance.key())).toList();
@@ -416,6 +431,7 @@ public class RefreshService {
     var body = restClient.get().uri(instance.uri() + "/actuator/env").retrieve().body(Map.class);
     var values = new java.util.TreeMap<String, Property>();
     var fromConfigServer = new java.util.HashMap<String, String>();
+    var names = new java.util.ArrayList<String>();
     var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
     if (sources == null) {
       throw new IllegalStateException("/actuator/env 응답에 propertySources 가 없습니다.");
@@ -426,6 +442,7 @@ public class RefreshService {
         continue;
       }
       var name = String.valueOf(source.get("name"));
+      names.add(name);
       properties.forEach((key, property) -> {
         var value = String.valueOf(property.get("value"));
         values.putIfAbsent(key, new Property(key, value, name, false));
@@ -435,7 +452,7 @@ public class RefreshService {
       });
     }
     var profiles = (List<String>) body.get("activeProfiles");
-    return new Env(values, fromConfigServer, profiles == null ? List.of() : profiles);
+    return new Env(values, fromConfigServer, profiles == null ? List.of() : profiles, names);
   }
 
   private Instance toInstance(ServiceInstance instance) {

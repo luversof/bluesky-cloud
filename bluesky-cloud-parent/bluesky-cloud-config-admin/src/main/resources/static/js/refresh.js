@@ -56,10 +56,20 @@
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
-		const rows = [...input.closest("[data-snapshot]").querySelectorAll("[data-prop]")];
+		const groups = [...input.closest("[data-snapshot]").querySelectorAll("[data-source]")];
 		input.addEventListener("input", () => {
 			const query = input.value.trim().toLowerCase();
-			rows.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
+			groups.forEach((group) => {
+				// 출처 이름이 맞으면 그 출처의 키를 모두 보인다.
+				const sourceHit = group.dataset.source.toLowerCase().includes(query);
+				let shown = 0;
+				group.querySelectorAll("[data-prop]").forEach((row) => {
+					row.hidden = !sourceHit && !row.textContent.toLowerCase().includes(query);
+					if (!row.hidden) shown++;
+				});
+				group.hidden = shown === 0;
+				group.open = query !== "" && shown > 0;
+			});
 		});
 	});
 })();

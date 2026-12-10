@@ -168,13 +168,16 @@ class RefreshServiceTests {
         .as("refresh 를 보내지 않고 config server 만 읽는다")
         .containsExactly("GET /actuator/env", "GET /board/default");
     assertThat(snapshots.get(0).properties())
+        .as("출처는 앱에서 앞서는 순, 같은 출처 안에서는 키 이름 순")
         .containsExactly(
             new RefreshService.Property("a.key", "old", "top", false),
-            new RefreshService.Property("b.key", "1", "low", false),
+            new RefreshService.Property("db.password", null, "top", true),
             new RefreshService.Property("c.key", "old-c", "configserver:board", false),
             new RefreshService.Property("d.key", "same", "configserver:board", false),
-            new RefreshService.Property("db.password", null, "top", true),
+            new RefreshService.Property("b.key", "1", "low", false),
             new RefreshService.Property("spring.application.name", "board", "low", false));
+    assertThat(snapshots.get(0).bySource().keySet())
+        .containsExactly("top", "configserver:board", "low");
     assertThat(snapshots.get(0).pending())
         .as("앱이 받아 둔 config server 값과 지금 config server 값의 차이, 앞선 출처가 이기는 키는 그 출처")
         .containsExactly(
