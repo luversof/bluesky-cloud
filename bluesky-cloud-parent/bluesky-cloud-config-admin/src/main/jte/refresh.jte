@@ -42,7 +42,7 @@
 										<tr>
 											<td class="mono font-medium align-top">${change.key()}</td>
 											@if(change.masked())
-												<td class="hint" colspan="2">값 가림 · ${java.util.Objects.equals(change.before(), change.after()) ? "같음" : "바뀜"}</td>
+												<td class="hint" colspan="2">값 가림 · ${change.changed() ? "바뀜" : "같음"}</td>
 											@else
 												<td class="align-top">@template._components.ui.value(value = change.before())</td>
 												<td class="align-top">→ @template._components.ui.value(value = change.after())</td>
@@ -51,6 +51,40 @@
 									@endfor
 									</tbody>
 								</table>
+							@endif
+							@if(!result.env().isEmpty())
+								!{var envChanged = result.envChanged();}
+								!{var envUnchanged = result.envUnchanged();}
+								<details class="mt-2" data-env-diff>
+									<summary class="text-sm cursor-pointer">설정 전 · 후 전체 - 키 ${result.env().size()}개 중 바뀜
+										@if(envChanged.isEmpty())<span class="hint">0개</span>@else<span class="badge badge-sm badge-warning">${envChanged.size()}개</span>@endif</summary>
+									<table class="table table-xs mt-1" aria-label="${result.instance().uri()} 설정 전 · 후 전체">
+										<thead><tr><th>키</th><th>보내기 전</th><th>보낸 뒤</th></tr></thead>
+										<tbody>
+										@for(var change : envChanged)
+											<tr class="bg-warning/10" data-env-changed>
+												<td class="mono font-medium align-top">${change.key()}</td>
+												@if(change.masked())<td class="hint" colspan="2">값 가림 · 바뀜</td>
+												@else<td class="align-top">@template._components.ui.value(value = change.before())</td><td class="align-top">@template._components.ui.value(value = change.after())</td>@endif
+											</tr>
+										@endfor
+										@if(envChanged.isEmpty())<tr><td colspan="3" class="hint">바뀐 값이 없습니다.</td></tr>@endif
+										</tbody>
+									</table>
+									<details class="mt-1">
+										<summary class="text-sm cursor-pointer hint">바뀌지 않은 키 ${envUnchanged.size()}개</summary>
+										<table class="table table-xs mt-1" aria-label="${result.instance().uri()} 바뀌지 않은 키">
+											<tbody>
+											@for(var change : envUnchanged)
+												<tr>
+													<td class="mono align-top">${change.key()}</td>
+													<td class="align-top">@if(change.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = change.after())@endif</td>
+												</tr>
+											@endfor
+											</tbody>
+										</table>
+									</details>
+								</details>
 							@endif
 						</td>
 					</tr>

@@ -134,9 +134,16 @@ class RefreshServiceTests {
     assertThat(results.get(0).changedKeys()).containsExactly("a.key", "b.key", "db.password");
     assertThat(results.get(0).changes())
         .containsExactly(
-            new RefreshService.Change("a.key", "old", "new", false),
-            new RefreshService.Change("b.key", "1", "1", false),
-            new RefreshService.Change("db.password", "p1", "p2", true));
+            new RefreshService.Change("a.key", "old", "new", false, true),
+            new RefreshService.Change("b.key", "1", "1", false, false),
+            new RefreshService.Change("db.password", null, null, true, true));
+    assertThat(results.get(0).envChanged())
+        .as("env 전체를 비교해 바뀐 키만, 비밀값은 값 없이")
+        .extracting(RefreshService.Change::key)
+        .containsExactly("a.key", "db.password");
+    assertThat(results.get(0).envUnchanged())
+        .extracting(RefreshService.Change::key)
+        .containsExactly("b.key");
     assertThat(results.get(1).ok()).as("연결이 안 되는 인스턴스는 실패로 남고 나머지를 막지 않는다").isFalse();
   }
 

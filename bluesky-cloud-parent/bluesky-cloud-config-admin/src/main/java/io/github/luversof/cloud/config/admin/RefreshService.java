@@ -59,26 +59,46 @@ public class RefreshService {
   /**
    * 인스턴스 하나의 결과. 성공이면 바뀐 키와 키마다 보내기 전 · 후 값, 실패면 error.
    *
+   * @param changes 앱이 바뀌었다고 돌려준 키의 앞뒤 값
+   * @param env 보내기 전 · 뒤 Environment 의 모든 키(바뀐 키 먼저, 그다음 키 이름 순)
    * @param envError 앞뒤 값을 읽는 {@code /actuator/env} 가 실패한 까닭(refresh 자체는 성공일 수 있다)
    */
   public record Result(
       Instance instance,
       List<String> changedKeys,
       List<Change> changes,
+      List<Change> env,
       String envError,
       String error) {
 
     public boolean ok() {
       return error == null;
     }
+
+    public List<Change> envChanged() {
+      return env.stream().filter(Change::changed).toList();
+    }
+
+    public List<Change> envUnchanged() {
+      return env.stream().filter(change -> !change.changed()).toList();
+    }
   }
 
-  /** 바뀐 키 하나의 앞뒤 값(앱 Environment 에서 이긴 값). null 은 그 키가 없음. masked 면 비밀값이라 값을 보이지 않는다. */
-  public record Change(String key, String before, String after, boolean masked) {}
+  /** 키 하나의 앞뒤 값(앱 Environment 에서 이긴 값). null 은 그 키가 없음. masked 면 비밀값이라 값은 비우고 바뀌었는지만 남긴다. */
+  public record Change(String key, String before, String after, boolean masked, boolean changed) {
 
-  /** 값을 화면에 보이지 않을 키(Spring 의 기본 가림 규칙과 비슷하게). */
+    static Change of(String key, String before, String after) {
+      var changed = !java.util.Objects.equals(before, after);
+      return SECRET_KEY.matcher(key).matches()
+          ? new Change(key, null, null, true, changed)
+          : new Change(key, before, after, false, changed);
+    }
+  }
+
+  /** 값을 화면에 보이지 않을 키(Spring 의 기본 가림 규칙과 비슷하게, 환경 변수 이름도). */
   private static final Pattern SECRET_KEY =
-      Pattern.compile("(?i).*(password|secret|token|credential|private-key).*");
+      Pattern.compile(
+          "(?i).*(password|passwd|secret|token|credential|private[-_.]?key|api[-_.]?key|access[-_.]?key).*");
 
   private final DiscoveryClient discoveryClient;
 
@@ -167,7 +187,8 @@ public class RefreshService {
               .body(new ParameterizedTypeReference<List<String>>() {});
       changed = body == null ? List.of() : body.stream().sorted().toList();
     } catch (Exception exception) {
-      return new Result(instance, List.of(), List.of(), envError, exception.getMessage());
+      return new Result(
+          instance, List.of(), List.of(), List.of(), envError, exception.getMessage());
     }
     Map<String, String> after = null;
     if (before != null) {
@@ -177,14 +198,20 @@ public class RefreshService {
         envError = exception.getMessage();
       }
     }
-    var changes = new java.util.ArrayList<Change>();
-    if (before != null && after != null) {
-      for (var key : changed) {
-        changes.add(
-            new Change(key, before.get(key), after.get(key), SECRET_KEY.matcher(key).matches()));
-      }
+    if (before == null || after == null) {
+      return new Result(instance, changed, List.of(), List.of(), envError, null);
     }
-    return new Result(instance, changed, List.copyOf(changes), envError, null);
+    var old = before;
+    var now = after;
+    var changes = changed.stream().map(key -> Change.of(key, old.get(key), now.get(key))).toList();
+    var keys = new java.util.TreeSet<>(old.keySet());
+    keys.addAll(now.keySet());
+    var env =
+        keys.stream()
+            .map(key -> Change.of(key, old.get(key), now.get(key)))
+            .sorted(Comparator.comparing((Change change) -> !change.changed()))
+            .toList();
+    return new Result(instance, changed, changes, env, envError, null);
   }
 
   /**
