@@ -225,7 +225,10 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("data-remember-open=\"properties\"")))
         .andExpect(content().string(containsString("role=\"tooltip\" class=\"help-tip\"")));
     mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
-        .andExpect(content().string(containsString("aria-label=\"대상 고르기 도움말\"")));
+        .andExpect(content().string(containsString("aria-label=\"대상 고르기 도움말\"")))
+        .andExpect(
+            content()
+                .string(containsString("href=\"http://localhost:30101/web-test/default/master\"")));
   }
 
   @Test

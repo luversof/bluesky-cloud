@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -39,19 +40,24 @@ public class ConfigAdminController {
 
   private final ConfigDirectory directory;
 
+  /** 편집 제목 옆 호출 링크의 Config Server 주소(사람이 브라우저로 연다). */
+  private final String configServerUrl;
+
   public ConfigAdminController(
       ConfigEditService service,
       RefreshService refreshService,
       BundleService bundleService,
       PreviewService previewService,
       CipherService cipherService,
-      ConfigDirectory directory) {
+      ConfigDirectory directory,
+      @Value("${config-admin.config-server-url:http://localhost:30101}") String configServerUrl) {
     this.service = service;
     this.refreshService = refreshService;
     this.bundleService = bundleService;
     this.previewService = previewService;
     this.cipherService = cipherService;
     this.directory = directory;
+    this.configServerUrl = configServerUrl;
   }
 
   /** 초안을 반영하면 bluesky-boot properties 가 어떻게 계산되는지. all 이 아니면 bluesky-boot.* 키만 보인다. */
@@ -247,6 +253,7 @@ public class ConfigAdminController {
     model.addAttribute("text", text);
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
+    model.addAttribute("configServerUrl", configServerUrl);
     model.addAttribute("bundles", bundleService.bundles(target.application()));
     model.addAttribute("layers", previewService.layers(target));
     model.addAttribute("bundleHistory", bundleService.history(target.application()));
