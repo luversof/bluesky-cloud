@@ -76,15 +76,15 @@
 		</table>
 	`)
 	@template._components.ui.card(title = "전체 반영 이력", description = "모든 대상의 반영 이력입니다. 최근 " + history.size() + "건까지 보입니다. 대상을 누르면 그 대상의 이력만 봅니다.", cssClass = "mb-4 overflow-x-auto", content = @`
-		<table class="table table-sm table-fixed min-w-[56rem]" aria-label="전체 반영 이력">
-			<colgroup><col class="w-40"><col class="w-28"><col class="w-64"><col class="w-1/5"><col><col></colgroup>
+		<table class="table table-sm table-fixed min-w-[64rem]" aria-label="전체 반영 이력">
+			<colgroup><col class="w-40"><col class="w-28"><col class="w-96"><col class="w-1/5"><col><col></colgroup>
 			<thead><tr><th>반영 시각</th><th>반영한 사람</th><th>대상</th><th>키</th><th>전</th><th>후</th></tr></thead>
 			<tbody>
 			@for(var entry : history)
 				<tr>
 					<td class="whitespace-nowrap tabular-nums">${entry.publishedAtText()}</td>
 					<td>@if(entry.publishedBy() == null)<span class="hint">(없음)</span>@else${entry.publishedBy()}@endif</td>
-					<td><a class="link mono" href="/history?${entry.target().query()}">${entry.target().displayName()}</a></td>
+					<td class="whitespace-nowrap"><a class="link mono" href="/history?${entry.target().query()}">${entry.target().displayName()}</a></td>
 					<td><code class="mono font-medium">${entry.key()}</code></td>
 					<td>@template._components.ui.value(value = entry.beforeValue())</td>
 					<td>@template._components.ui.value(value = entry.afterValue())</td>

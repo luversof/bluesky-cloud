@@ -19,9 +19,10 @@
 	@endif
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", cssClass = "mb-4 overflow-x-auto", content = @`
+		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", actions = @`@template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어, 앱이 바뀌었다고 돌려준 키마다 앱에서 이긴 값을 보입니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)`, content = @`
+			<div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="보낸 결과">
-				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후 @template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어, 앱이 바뀌었다고 돌려준 키마다 앱에서 이긴 값을 보입니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)</th></tr></thead>
+				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후</th></tr></thead>
 				<tbody>
 				@for(var result : results)
 					<tr>
@@ -58,7 +59,7 @@
 					@template._components.ui.emptyState(message = "고른 인스턴스가 없습니다.", colspan = 4)
 				@endif
 				</tbody>
-			</table>
+			</table></div>
 		`)
 	@endif
 	!{var selected = results == null ? java.util.Set.<String>of() : results.stream().map(result -> result.instance().key()).collect(java.util.stream.Collectors.toSet());}
