@@ -55,7 +55,7 @@
 		@template._components.alert(message = error)
 	@endif
 	@if(bundlesSaved)
-		<div class="alert alert-info mb-4" role="status"><span class="min-w-0 flex-1">Bundle 을 바꿨습니다. 앱이 바로 쓰려면 refresh 를 보내세요.</span><a class="btn btn-sm" href="/refresh?${target.query()}">refresh 보내기</a></div>
+		<div class="alert alert-info mb-4" role="status"><span class="min-w-0 flex-1">Bundle 을 바꿨습니다. 앱이 바로 쓰려면 refresh 를 요청하세요.</span><a class="btn btn-sm" href="/refresh?${target.query()}">refresh 요청</a></div>
 	@endif
 	@if(!target.application().equals(directory.common().name()) && !directory.isBundle(target.application()))
 		<form method="post" action="/bundles" class="flex flex-wrap items-center gap-2 mb-4" aria-label="함께 받는 Bundle" data-bundle-tags>

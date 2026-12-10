@@ -205,7 +205,8 @@ public class ConfigAdminController {
   @PostMapping(value = "/refresh", params = "!application")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
-      @RequestParam RefreshService.Mode mode,
+      // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
+      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
       Model model) {
     return sendOrRead(null, instances, mode, action, model);
@@ -221,7 +222,8 @@ public class ConfigAdminController {
   public String sendRefresh(
       @ModelAttribute ConfigTarget target,
       @RequestParam(name = "instance", required = false) Set<String> instances,
-      @RequestParam RefreshService.Mode mode,
+      // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
+      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
       Model model) {
     return sendOrRead(target, instances, mode, action, model);

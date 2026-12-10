@@ -129,7 +129,7 @@ class ConfigAdminWebTests {
             content()
                 .string(
                     stringContainsInOrder(
-                        "refresh 보내기",
+                        "refresh 요청",
                         "data-bundle=\"shared-one\"",
                         "data-bundle=\"shared-two\"",
                         "Bundle 변경 이력 (1)",
@@ -220,6 +220,19 @@ class ConfigAdminWebTests {
                     containsString("value=\"BLUESKY\" data-endpoint=\"blueskyRefresh\" checked")))
         .andExpect(content().string(containsString("name=\"action\" value=\"read\"")))
         .andExpect(content().string(not(containsString("name=\"application\""))));
+  }
+
+  @Test
+  void readWorksWithoutModeWhenNoRefreshEndpointIsOpen() throws Exception {
+    // 고른 인스턴스에 refresh · blueskyRefresh 가 없으면 화면은 라디오를 모두 막아 mode 를 보내지 않는다
+    mvc.perform(
+            post("/refresh")
+                .param("action", "read")
+                .param("instance", "web-test-service/web-test-1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("설정 조회")));
   }
 
   @Test

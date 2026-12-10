@@ -12,9 +12,9 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
 	@if(target == null)
-		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 올라와 있는 인스턴스입니다. 골라서 refresh(blueskyRefresh 등)를 보내면 앱이 반영된 설정을 다시 읽습니다.")
+		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 올라와 있는 인스턴스입니다. 골라서 refresh(blueskyRefresh 등)를 요청하면 앱이 반영된 설정을 다시 읽습니다.")
 	@else
-		@template._components.ui.pageHeader(title = "refresh 보내기", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 보냅니다.",
+		@template._components.ui.pageHeader(title = "refresh 요청", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 요청합니다.",
 			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "refresh"), actions = @`
 			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 		`)
@@ -40,16 +40,16 @@
 				<span class="hint ml-auto" data-chip-count></span>
 				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
 				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
-				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
+				<button type="submit" class="btn btn-sm btn-primary" data-send title="고른 인스턴스에 refresh 를 요청하고 앞뒤 설정을 견줍니다">refresh 요청</button>
 			</div>
 		</form>
 	`)
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.card(title = "보낸 결과", help = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳."}</p>
+		@template._components.card(title = "refresh 결과", help = "refresh 요청 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 요청했습니다. 실패 " + failed + "곳."}</p>
 			<div class="overflow-x-auto">
-			<table class="table table-sm" aria-label="보낸 결과">
-				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후</th></tr></thead>
+			<table class="table table-sm" aria-label="refresh 결과">
+				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 요청 전 → 후</th></tr></thead>
 				<tbody>
 				@for(var result : results)
 					<tr>
@@ -64,7 +64,7 @@
 									@if(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@else<code class="mono">${String.join(", ", result.changedKeys())}</code>@endif
 								@else
 									<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
-										<thead><tr><th>키</th><th>보내기 전</th><th>보낸 뒤</th></tr></thead>
+										<thead><tr><th>키</th><th>요청 전</th><th>요청 뒤</th></tr></thead>
 										<tbody>
 										@for(var change : result.changes())
 											<tr class="${change.changed() ? "bg-warning/10" : ""}">
@@ -89,7 +89,7 @@
 		`)
 	@endif
 	@if(snapshots != null)
-		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + (results != null ? "곳을 보낸 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처, 보내기 전에 refresh 하면 바뀔 값입니다.")}</p>
+		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + (results != null ? "곳에 요청한 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 요청하지 않음). 키마다 앱에서 이긴 값과 그 출처, refresh 요청 전에 미리 본 바뀔 값입니다.")}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>

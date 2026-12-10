@@ -23,7 +23,7 @@
 	@template._components.guide(title = "값은 이렇게 쓰입니다", rememberKey = "properties", content = @`
 		<ul>
 			<li>앱은 뜰 때 <b>공통 설정</b> → 포함한 <b>Bundle</b>(적은 순서) → <b>앱 자신</b> 순으로 값을 받고, 같은 키는 뒤에 받은 것이 이깁니다. profile 이 붙은 값은 profile 없는 값을 모두 이깁니다.</li>
-			<li>편집은 초안으로 저장되고, <b>반영</b>해야 운영 값이 됩니다. 떠 있는 앱은 왼쪽 <b>Pod</b> 에서 refresh 를 보내야 새 값을 씁니다.</li>
+			<li>편집은 초안으로 저장되고, <b>반영</b>해야 운영 값이 됩니다. 떠 있는 앱은 왼쪽 <b>Pod</b> 에서 refresh 를 요청해야 새 값을 씁니다.</li>
 			<li>자세한 우선순위 표와 refresh 종류는 <a class="link" href="/guide">가이드</a>를 봅니다.</li>
 		</ul>
 	`)
