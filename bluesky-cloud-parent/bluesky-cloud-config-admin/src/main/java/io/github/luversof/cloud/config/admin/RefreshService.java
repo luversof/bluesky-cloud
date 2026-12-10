@@ -83,6 +83,9 @@ public class RefreshService {
     }
   }
 
+  /** 인스턴스 하나가 열어 둔 actuator 엔드포인트 이름({@code GET /actuator} 의 _links). 실패면 error. */
+  public record Endpoints(String instance, Set<String> names, String error) {}
+
   /** 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error. */
   public record Snapshot(Instance instance, List<Property> properties, String error) {
 
@@ -169,6 +172,29 @@ public class RefreshService {
    */
   public List<Snapshot> read(Set<String> keys) {
     return each(keys, this::read);
+  }
+
+  /**
+   * 고른 인스턴스가 열어 둔 actuator 엔드포인트. refresh · blueskyRefresh 를 보낼 수 있는지 미리 본다.
+   *
+   * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
+   */
+  public List<Endpoints> endpoints(Set<String> keys) {
+    return each(keys, this::endpoints);
+  }
+
+  @SuppressWarnings("unchecked")
+  private Endpoints endpoints(Instance instance) {
+    try {
+      var body = restClient.get().uri(instance.uri() + "/actuator").retrieve().body(Map.class);
+      var links = body == null ? null : (Map<String, Object>) body.get("_links");
+      if (links == null) {
+        throw new IllegalStateException("/actuator 응답에 _links 가 없습니다.");
+      }
+      return new Endpoints(instance.key(), new java.util.TreeSet<>(links.keySet()), null);
+    } catch (Exception exception) {
+      return new Endpoints(instance.key(), Set.of(), exception.getMessage());
+    }
   }
 
   private Snapshot read(Instance instance) {

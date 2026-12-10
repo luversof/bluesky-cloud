@@ -34,19 +34,22 @@ class RefreshServiceTests {
   void setUp() throws Exception {
     app = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     app.createContext(
-        "/actuator/",
+        "/actuator",
         exchange -> {
           received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
           // env: the first source wins; values change once a refresh has been posted
           var refreshed = received.stream().anyMatch(line -> line.startsWith("POST"));
+          var path = exchange.getRequestURI().getPath();
           var json =
-              exchange.getRequestURI().getPath().endsWith("/env")
-                  ? "{\"propertySources\":[{\"name\":\"top\",\"properties\":{\"a.key\":{\"value\":\""
-                      + (refreshed ? "new" : "old")
-                      + "\"},\"db.password\":{\"value\":\""
-                      + (refreshed ? "p2" : "p1")
-                      + "\"}}},{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1}}}]}"
-                  : "[\"b.key\",\"a.key\",\"db.password\"]";
+              path.equals("/actuator")
+                  ? "{\"_links\":{\"self\":{},\"env\":{},\"refresh\":{}}}"
+                  : path.endsWith("/env")
+                      ? "{\"propertySources\":[{\"name\":\"top\",\"properties\":{\"a.key\":{\"value\":\""
+                          + (refreshed ? "new" : "old")
+                          + "\"},\"db.password\":{\"value\":\""
+                          + (refreshed ? "p2" : "p1")
+                          + "\"}}},{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1}}}]}"
+                      : "[\"b.key\",\"a.key\",\"db.password\"]";
           var body = json.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
@@ -152,6 +155,15 @@ class RefreshServiceTests {
             new RefreshService.Property("b.key", "1", "low", false),
             new RefreshService.Property("db.password", null, "top", true));
     assertThat(snapshots.get(1).ok()).isFalse();
+  }
+
+  @Test
+  void endpointsComeFromTheActuatorIndexLinks() {
+    var found = service.endpoints(Set.of("board-service/board-1", "gate-service/gate-2"));
+
+    assertThat(received).containsExactly("GET /actuator");
+    assertThat(found.get(0).names()).containsExactly("env", "refresh", "self");
+    assertThat(found.get(1).error()).as("닿지 않는 인스턴스").isNotNull();
   }
 
   @Test

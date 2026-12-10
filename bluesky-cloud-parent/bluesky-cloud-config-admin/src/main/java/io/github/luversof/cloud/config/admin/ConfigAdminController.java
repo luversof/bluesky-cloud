@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -190,6 +191,14 @@ public class ConfigAdminController {
   @GetMapping(value = "/refresh", params = "!application")
   public String pods(Model model) {
     return refreshView(null, null, null, RefreshService.Mode.BLUESKY, model);
+  }
+
+  /** 고른 인스턴스가 열어 둔 actuator 엔드포인트(화면이 칩을 고를 때 묻는다). */
+  @GetMapping("/refresh/endpoints")
+  @ResponseBody
+  public List<RefreshService.Endpoints> endpoints(
+      @RequestParam(name = "instance") Set<String> instances) {
+    return refreshService.endpoints(instances);
   }
 
   /** action=read 면 refresh 없이 설정만 읽는다. */

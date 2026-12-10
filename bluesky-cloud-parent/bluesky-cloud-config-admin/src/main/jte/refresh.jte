@@ -123,9 +123,10 @@
 			<div class="flex flex-wrap items-center gap-3">
 				@template._components.ui.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
 				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
-					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" checked="${option == mode}"> ${option.label()}</label>
+					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor
 				<span class="hint ml-auto" data-chip-count></span>
+				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
 				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
 				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
 			</div>
