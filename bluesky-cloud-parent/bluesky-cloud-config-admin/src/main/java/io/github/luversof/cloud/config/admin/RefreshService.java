@@ -238,7 +238,7 @@ public class RefreshService {
     try {
       env = readEnv(instance);
     } catch (Exception exception) {
-      return new Snapshot(instance, List.of(), null, List.of(), null, exception.getMessage());
+      return new Snapshot(instance, List.of(), null, List.of(), null, envFailure(exception));
     }
     var properties =
         env.winners().values().stream()
@@ -376,7 +376,7 @@ public class RefreshService {
       before = env(instance);
     } catch (Exception exception) {
       before = null;
-      envError = exception.getMessage();
+      envError = envFailure(exception);
     }
     List<String> changed;
     try {
@@ -395,7 +395,7 @@ public class RefreshService {
       try {
         after = env(instance);
       } catch (Exception exception) {
-        envError = exception.getMessage();
+        envError = envFailure(exception);
       }
     }
     if (before == null || after == null) {
@@ -453,6 +453,13 @@ public class RefreshService {
     }
     var profiles = (List<String>) body.get("activeProfiles");
     return new Env(values, fromConfigServer, profiles == null ? List.of() : profiles, names);
+  }
+
+  /** /actuator/env 를 못 읽은 까닭. 엔드포인트를 안 연 앱(404)은 응답 원문 대신 알아보기 쉽게. */
+  private static String envFailure(Exception exception) {
+    return exception instanceof org.springframework.web.client.HttpClientErrorException.NotFound
+        ? "/actuator/env 가 열려 있지 않습니다(404). 앱의 management.endpoints.web.exposure.include 에 env 를 넣어야 읽을 수 있습니다."
+        : exception.getMessage();
   }
 
   private Instance toInstance(ServiceInstance instance) {
