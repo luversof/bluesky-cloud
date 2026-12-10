@@ -43,7 +43,6 @@
 				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
 			</div>
 		</form>
-		<script src="/js/refresh.js"></script>
 	`)
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
@@ -147,4 +146,5 @@
 			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif
 		`)
 	@endif
+	<script src="/js/refresh.js"></script>
 `)
