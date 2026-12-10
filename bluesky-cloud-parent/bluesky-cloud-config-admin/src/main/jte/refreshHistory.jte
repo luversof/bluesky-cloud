@@ -7,7 +7,7 @@
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
 	<div class="flex flex-wrap items-center gap-3 mb-3">
-		<input type="search" class="input input-sm w-full max-w-sm" placeholder="서비스, 인스턴스, 요청한 사람, 바뀐 키 검색" autocomplete="off" aria-label="refresh 이력 검색" data-row-filter="#refresh-history">
+		<input type="search" class="input input-sm w-full max-w-sm" placeholder="서비스, 인스턴스, 요청한 사람, 바뀐 키 검색" autocomplete="off" aria-label="refresh 이력 검색" data-row-filter="#refresh-history" data-row-count-all="{n}건" data-row-count-some="{shown}건 (전체 {n}건 중)">
 		<span class="hint" data-row-count="#refresh-history"></span>
 	</div>
 	<div class="overflow-x-auto">

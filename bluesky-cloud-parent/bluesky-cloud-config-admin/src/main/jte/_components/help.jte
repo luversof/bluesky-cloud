@@ -1,4 +1,4 @@
-<%-- dynamiccrud2 _components/help.jte 그대로(메시지 키만 한국어 글자로) --%>
+<%-- bluesky-web-ui/jte/_components/help.jte 복사본(문구는 한국어 글자로). 여기서 고치지 말고 원본을 고친 뒤 mvn test -Dtest=SharedUiCopyTest -Dui.sync=true --%>
 <%-- 항목 설명 도움말: 원 안 물음표 아이콘, 마우스를 올리거나 키보드로 초점을 주면 설명(툴팁)이 뜬다(CSS 만, .help / .help-tip).
      화면에 늘 깔리던 긴 안내 글을 대신한다. 화면 낭독기는 aria-describedby 로 설명을 읽는다. label = 무엇에 대한 도움말인지 --%>
 @param String text

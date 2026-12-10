@@ -1,4 +1,4 @@
-<%-- dynamiccrud2 _components/combobox.jte 그대로(메시지 키만 한국어 글자로) --%>
+<%-- bluesky-web-ui/jte/_components/combobox.jte 복사본(문구는 한국어 글자로). 여기서 고치지 말고 원본을 고친 뒤 mvn test -Dtest=SharedUiCopyTest -Dui.sync=true --%>
 <%-- 검색해서 고르는 입력칸(js/ui.js 의 combobox). 목록은 입력칸 바로 아래 같은 시작 위치에 뜬다.
      고른 값은 hidden(name)에 들어가고, 목록에서 고르지 않으면 제출할 수 없다(보이는 칸이 입력 검사를 맡는다).
      후보 목록(li[role=option][data-value])은 셋 중 하나로 채운다:

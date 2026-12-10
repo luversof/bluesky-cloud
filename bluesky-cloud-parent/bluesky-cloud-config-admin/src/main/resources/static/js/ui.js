@@ -1,5 +1,6 @@
-// 공통 UI 동작 - dynamiccrud2 js/ui.js 에서 이 앱이 쓰는 컴포넌트(_components) 몫만 그대로 가져왔다(확인 · 처리 중 · 도움말 ·
-// 접힘 기억 · combobox · 추가형 목록 · 테마). 컴포넌트가 다는 data-* 표식에 반응한다. 테마 저장 키만 이 앱의 것(theme, js/theme.js)
+// bluesky-web-ui/js/ui.js 복사본. 여기서 고치지 말고 원본을 고친 뒤 mvn test -Dtest=SharedUiCopyTest -Dui.sync=true
+// 공통 UI 동작(bluesky-web-ui 원본). 컴포넌트(jte/_components)가 다는 data-* 표식에 반응한다 - 화면마다 스크립트를 따로 두지 않는다.
+// 앱 전용 동작은 앱의 다른 파일에 둔다(dynamiccrud2 는 js/dc2.js). 테마 저장 키는 <html data-theme-key> (없으면 theme)
 
 // [data-confirm] 단추: 확인을 받은 뒤에만 폼을 보낸다(_components/iconDelete 등)
 document.addEventListener('click', (event) => {
@@ -27,7 +28,7 @@ document.addEventListener('click', (event) => {
   document.addEventListener('submit', (event) => {
     const form = event.target;
     if (event.defaultPrevented || form.hasAttribute('hx-post') || form.hasAttribute('hx-get')) return;
-    // 이 앱만: dialog 를 닫는 제출(method=dialog, 취소 단추 formmethod=dialog)은 화면을 떠나지 않으므로 막지 않는다
+    // dialog 를 닫는 제출(method=dialog, 취소 단추 formmethod=dialog)은 화면을 떠나지 않으므로 막지 않는다
     if ((event.submitter?.getAttribute('formmethod') || form.getAttribute('method')) === 'dialog') return;
     if (form.dataset.submitting) {
       event.preventDefault();
@@ -313,7 +314,7 @@ document.addEventListener('click', (event) => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   try {
-    localStorage.setItem('theme', next);
+    localStorage.setItem(document.documentElement.dataset.themeKey || 'theme', next);
   } catch (e) {
     // 저장소를 못 쓰면 이번 화면에서만 바뀐다
   }
@@ -335,9 +336,10 @@ const placeHelp = (event) => {
 document.addEventListener('mouseover', placeHelp);
 document.addEventListener('focusin', placeHelp);
 
-// 모두 펼치기 · 접기(_components/allToggle): 하나라도 펼쳐져 있으면 모두 접고, 다 접혀 있으면 모두 펼친다
+// 모두 펼치기 · 접기(_components/allToggle): 하나라도 펼쳐져 있으면 모두 접고, 다 접혀 있으면 모두 펼친다.
+// data-all-scope 가 있는 단추만(dynamiccrud2 사이드바의 data-all-toggle 은 그 화면 스크립트가 다룬다)
 (() => {
-  const buttons = [...document.querySelectorAll('[data-all-toggle]')];
+  const buttons = [...document.querySelectorAll('[data-all-toggle][data-all-scope]')];
   if (buttons.length === 0) return;
   const items = (button) => [...button.closest(button.dataset.allScope).querySelectorAll(button.dataset.allItems)].filter((d) => !d.hidden);
   const sync = (button) => {
@@ -359,7 +361,8 @@ document.addEventListener('focusin', placeHelp);
   document.addEventListener('toggle', () => buttons.forEach(sync), true);
 })();
 
-// 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다
+// 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다.
+// 건수 문구는 검색칸의 data-row-count-all("{n}건") · data-row-count-some("{shown}건 (전체 {n}건 중)")
 document.querySelectorAll('[data-row-filter]').forEach((input) => {
   const table = document.querySelector(input.dataset.rowFilter);
   const rows = [...table.querySelectorAll('tbody tr[data-row]')];
@@ -369,7 +372,8 @@ document.querySelectorAll('[data-row-filter]').forEach((input) => {
     const query = input.value.trim().toLowerCase();
     rows.forEach((row) => (row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query)));
     const shown = rows.filter((row) => !row.hidden).length;
-    if (count) count.textContent = rows.length === 0 ? '' : query === '' ? `${rows.length}건` : `${shown}건 (전체 ${rows.length}건 중)`;
+    const text = (template) => (template || '{shown}/{n}').replace('{n}', rows.length).replace('{shown}', shown);
+    if (count) count.textContent = rows.length === 0 ? '' : text(query === '' ? input.dataset.rowCountAll : input.dataset.rowCountSome);
     if (empty) empty.hidden = rows.length === 0 || shown > 0;
   };
   input.addEventListener('input', apply);

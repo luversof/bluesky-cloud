@@ -1,4 +1,4 @@
-<%-- dynamiccrud2 _components/card.jte 그대로(메시지 키만 한국어 글자로) --%>
+<%-- bluesky-web-ui/jte/_components/card.jte 복사본(문구는 한국어 글자로). 여기서 고치지 말고 원본을 고친 뒤 mvn test -Dtest=SharedUiCopyTest -Dui.sync=true --%>
 <%-- 구역 카드. 제목 줄 오른쪽에 actions(단추)를 둔다. 제목이 없으면 제목 줄도 없다. help 는 제목 옆 ⓘ 도움말(_components/help).
      collapsible: 제목 줄을 눌러 접고 펼친다(details · summary, 처음 상태는 open). 접히는 카드의 actions 는 제목 줄 안이라 누르면 접히므로 쓰지 않는다 --%>
 @param gg.jte.Content body

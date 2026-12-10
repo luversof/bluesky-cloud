@@ -1,4 +1,4 @@
-<%-- dynamiccrud2 _components/btnIcon.jte 그대로(메시지 키만 한국어 글자로) --%>
+<%-- bluesky-web-ui/jte/_components/btnIcon.jte 복사본(문구는 한국어 글자로). 여기서 고치지 말고 원본을 고친 뒤 mvn test -Dtest=SharedUiCopyTest -Dui.sync=true --%>
 <%-- 단추 · 안내 상자(alert) 앞 작은 선 아이콘(currentColor SVG - 단추 글자색 · 테마를 따른다). 이모지는 컬러로 그려져 테마와 안 맞아 쓰지 않는다(eyeIcon 과 같은 이유).
      사용 화면 단추 줄이 글자만 있어 밋밋하다는 의견(사용자 12-02). 그림은 꾸밈이라 화면 낭독기에서 숨긴다(이름은 단추 글자) --%>
 @param String name
