@@ -8,11 +8,15 @@
 @param List<Result> results
 @param Mode mode
 @param org.springframework.security.web.csrf.CsrfToken csrf
-@template._components.ui.layout(title = "refresh · " + target.displayName(), content = @`
-	@template._components.ui.pageHeader(title = "refresh 보내기", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 보냅니다.",
-		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "refresh")`, actions = @`
-		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
-	`)
+@template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
+	@if(target == null)
+		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 올라와 있는 인스턴스입니다. 골라서 refresh(blueskyRefresh 등)를 보내면 앱이 반영된 설정을 다시 읽습니다.")
+	@else
+		@template._components.ui.pageHeader(title = "refresh 보내기", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 보냅니다.",
+			breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "refresh")`, actions = @`
+			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
+		`)
+	@endif
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
 		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", cssClass = "mb-4 overflow-x-auto", content = @`
@@ -40,7 +44,7 @@
 	@endif
 	@template._components.ui.card(title = "인스턴스", description = "Eureka 에 지금 올라와 있는 인스턴스입니다. 어느 앱이 이 대상의 설정을 받는지는 알 수 없어 처음엔 전부 골라 둡니다.", content = @`
 		<form method="post" action="/refresh" class="flex flex-col gap-3">
-			@template._components.ui.targetFields(target = target)
+			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
 			<div class="overflow-x-auto">
 				<table class="table table-sm" aria-label="인스턴스">

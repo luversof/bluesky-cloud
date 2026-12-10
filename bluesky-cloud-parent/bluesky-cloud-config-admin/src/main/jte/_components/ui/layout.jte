@@ -10,7 +10,7 @@
 !{var login = authentication != null && authentication.getPrincipal() instanceof OAuth2User user ? user.<String>getAttribute("login") : null;}
 !{var request = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes ? attributes.getRequest() : null;}
 !{var csrf = request == null ? null : (CsrfToken) request.getAttribute(CsrfToken.class.getName());}
-!{var bundleSection = request != null && request.getRequestURI().equals("/bundle-list");}
+!{var podSection = request != null && request.getRequestURI().equals("/refresh");}
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -46,8 +46,8 @@
 		@if(login != null)
 			<aside class="md:w-44 shrink-0 text-sm" aria-label="메뉴">
 				<nav class="grid gap-0.5 md:sticky md:top-4">
-					<a class="side-link" href="/" aria-current="${bundleSection ? null : "page"}">Properties</a>
-					<a class="side-link" href="/bundle-list" aria-current="${bundleSection ? "page" : null}">Bundle</a>
+					<a class="side-link" href="/" aria-current="${podSection ? null : "page"}">Properties</a>
+					<a class="side-link" href="/refresh" aria-current="${podSection ? "page" : null}">Pod</a>
 				</nav>
 			</aside>
 		@endif

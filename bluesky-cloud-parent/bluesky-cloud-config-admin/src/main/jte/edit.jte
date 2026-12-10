@@ -40,17 +40,7 @@
 			</select>
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
 		</form>
-		<dialog class="card p-4 w-80" aria-labelledby="new-name-title" data-new-dialog>
-			<form method="dialog" class="flex flex-col gap-3">
-				<h2 class="font-semibold" id="new-name-title" data-new-title></h2>
-				<input class="input mono w-full" name="name" required maxlength="50" pattern="[A-Za-z0-9._\-]+" autocomplete="off" aria-describedby="new-name-hint">
-				<p class="hint" id="new-name-hint" data-new-hint>영문 · 숫자 · . _ - 만 씁니다. 값을 저장하기 전엔 DB 에 생기지 않습니다.</p>
-				<div class="flex justify-end gap-2">
-					<button type="button" class="btn btn-sm btn-ghost" value="cancel" data-new-cancel>취소</button>
-					<button type="submit" class="btn btn-sm btn-primary" value="ok">열기</button>
-				</div>
-			</form>
-		</dialog>
+		@template._components.ui.nameDialog(id = "new-name")
 	`, description = "한 줄에 key=value 하나씩 고칩니다. 줄을 지우면 그 키를 삭제합니다. 미리보기에서 바뀐 점을 확인한 뒤 반영합니다.",
 		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
@@ -85,7 +75,7 @@
 					@for(var name : addable)<option value="${name}">${name}</option>@endfor
 				</select>
 			@elseif(bundles.isEmpty())
-				<span class="hint">정의한 Bundle 이 없습니다. <a class="link" href="/bundle-list">Bundle 메뉴</a>에서 먼저 만드세요.</span>
+				<span class="hint">정의한 Bundle 이 없습니다. <a class="link" href="/">Properties 목록</a>의 "+ Bundle" 로 먼저 만드세요.</span>
 			@endif
 			<span class="hint">뒤가 이깁니다. 모든 profile · label 에 함께 적용되고, 바꾸면 바로 저장됩니다.</span>
 		</form>

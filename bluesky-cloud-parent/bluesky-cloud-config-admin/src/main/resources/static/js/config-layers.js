@@ -14,7 +14,6 @@
 			const name = input.value.trim();
 			hint.textContent = name && existing().includes(name) ? "이미 있습니다 · 열기를 누르면 그대로 엽니다." : HINT;
 		});
-		dialog.querySelector("[data-new-cancel]").addEventListener("click", () => dialog.close());
 		dialog.addEventListener("close", () => {
 			const name = input.value.trim();
 			if (dialog.returnValue !== "ok" || !name) {

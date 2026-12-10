@@ -71,37 +71,31 @@ public class ConfigAdminController {
   /** 첫 화면(Properties): 이름마다 profile · 키 수와 최근 반영 이력. 이름을 누르면 편집으로 간다. */
   @GetMapping("/")
   public String home(Model model) {
-    model.addAttribute("directory", directory.load());
-    model.addAttribute("history", service.recentHistory(RECENT_HISTORY));
-    return "properties";
+    return propertiesView(null, model);
   }
 
   /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */
-  @GetMapping("/bundle-list")
-  public String bundleList(Model model) {
-    return bundleListView(null, null, model);
-  }
-
-  @PostMapping("/bundle-list")
+  /** Bundle 정의를 만들고 그 Bundle 편집 화면으로 간다(값은 거기서 넣는다). */
+  @PostMapping("/bundle-definitions")
   public String defineBundle(@RequestParam String name, Model model, HttpServletResponse response) {
     try {
       bundleService.define(name);
     } catch (IllegalArgumentException exception) {
       response.setStatus(HttpStatus.BAD_REQUEST.value());
-      return bundleListView(name, exception.getMessage(), model);
+      return propertiesView(exception.getMessage(), model);
     }
-    return "redirect:/bundle-list";
+    return redirect("/edit", new ConfigTarget(name, null, ConfigTarget.DEFAULT_LABEL));
   }
 
-  @PostMapping("/bundle-list/remove")
+  @PostMapping("/bundle-definitions/remove")
   public String removeBundle(@RequestParam String name, Model model, HttpServletResponse response) {
     try {
       bundleService.remove(name);
     } catch (IllegalArgumentException exception) {
       response.setStatus(HttpStatus.BAD_REQUEST.value());
-      return bundleListView(null, exception.getMessage(), model);
+      return propertiesView(exception.getMessage(), model);
     }
-    return "redirect:/bundle-list";
+    return "redirect:/";
   }
 
   /** 앱이 포함하는 Bundle 목록(한 줄에 하나, 순서대로). profile · label 과 상관없이 앱 단위로 바로 적용된다. */
@@ -180,7 +174,22 @@ public class ConfigAdminController {
     return redirect("/refresh", target);
   }
 
-  /** 반영한 값을 앱에 알릴 인스턴스 고르기. */
+  /** 왼쪽 Pod 메뉴: 대상 없이 인스턴스를 보고 refresh 를 보낸다. */
+  @GetMapping(value = "/refresh", params = "!application")
+  public String pods(Model model) {
+    return refreshView(null, null, RefreshService.Mode.REFRESH, model);
+  }
+
+  @PostMapping(value = "/refresh", params = "!application")
+  public String sendPodRefresh(
+      @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam RefreshService.Mode mode,
+      Model model) {
+    var results = refreshService.send(instances == null ? Set.of() : instances, mode);
+    return refreshView(null, results, mode, model);
+  }
+
+  /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
   @GetMapping("/refresh")
   public String refresh(@ModelAttribute ConfigTarget target, Model model) {
     return refreshView(target, null, RefreshService.Mode.REFRESH, model);
@@ -254,11 +263,11 @@ public class ConfigAdminController {
     return "edit";
   }
 
-  private String bundleListView(String name, String error, Model model) {
+  private String propertiesView(String error, Model model) {
     model.addAttribute("directory", directory.load());
-    model.addAttribute("name", name);
+    model.addAttribute("history", service.recentHistory(RECENT_HISTORY));
     model.addAttribute("error", error);
-    return "bundleList";
+    return "properties";
   }
 
   private static String redirect(String path, ConfigTarget target) {

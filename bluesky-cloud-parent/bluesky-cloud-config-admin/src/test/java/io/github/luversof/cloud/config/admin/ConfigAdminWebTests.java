@@ -108,10 +108,10 @@ class ConfigAdminWebTests {
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("넣을 수 없습니다")));
     for (var name : new String[] {"shared-one", "shared-two"}) {
-      mvc.perform(post("/bundle-list").param("name", name).with(ALLOWED).with(csrf()))
-          .andExpect(redirectedUrl("/bundle-list"));
+      mvc.perform(post("/bundle-definitions").param("name", name).with(ALLOWED).with(csrf()))
+          .andExpect(redirectedUrl("/edit?application=" + name + "&profile=&label=master"));
     }
-    mvc.perform(post("/bundle-list").param("name", "shared-one").with(ALLOWED).with(csrf()))
+    mvc.perform(post("/bundle-definitions").param("name", "shared-one").with(ALLOWED).with(csrf()))
         .andExpect(status().isBadRequest())
         .andExpect(content().string(containsString("이미 있는 Bundle")));
     mvc.perform(
@@ -154,9 +154,11 @@ class ConfigAdminWebTests {
                         "label=\"Application\"",
                         ">web-bundle-app</option>",
                         "data-new")));
-    mvc.perform(get("/bundle-list").with(ALLOWED))
-        .andExpect(content().string(containsString("data-bundle=\"shared-two\"")))
-        .andExpect(content().string(containsString("title=\"web-bundle-app 편집\"")));
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(
+            content().string(containsString("data-entry=\"shared-two\" data-kind=\"bundle\"")))
+        .andExpect(content().string(containsString("title=\"web-bundle-app 편집\"")))
+        .andExpect(content().string(containsString("title=\"shared-one 편집\"")));
   }
 
   @Test
@@ -200,6 +202,17 @@ class ConfigAdminWebTests {
     assertThat(encrypted).startsWith("{text}");
     assertThat(TextEncryptorFactories.getDelegatingTextEncryptor().decrypt(encrypted))
         .isEqualTo("plain-s3cret");
+  }
+
+  @Test
+  void podMenuListsInstancesWithoutATarget() throws Exception {
+    mvc.perform(get("/refresh").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(containsString("<h1 class=\"text-xl font-semibold break-all\">Pod</h1>")))
+        .andExpect(content().string(containsString("value=\"web-test-service/web-test-1\"")))
+        .andExpect(content().string(not(containsString("name=\"application\""))));
   }
 
   @Test

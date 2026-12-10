@@ -6,22 +6,65 @@
 @import java.util.List
 @param View directory
 @param List<HistoryEntry> history
+@param String error = null
+@param org.springframework.security.web.csrf.CsrfToken csrf
 !{var groups = new ArrayList<Entry>(); groups.add(directory.common()); groups.addAll(directory.bundles()); groups.addAll(directory.applications());}
 @template._components.ui.layout(title = "Properties", content = @`
-	@template._components.ui.pageHeader(title = "Properties", description = "편집할 대상을 고릅니다. 이름을 누르면 profile 없는 값, profile 을 누르면 그 profile 값을 엽니다. 새 이름은 편집 화면 제목의 셀렉트에서 만듭니다.")
+	@template._components.ui.pageHeader(title = "Properties", description = "편집할 대상을 고릅니다. 이름을 누르면 profile 없는 값, profile 을 누르면 그 profile 값을 엽니다. Bundle 은 여러 앱이 함께 쓰는 설정 묶음이고, 앱에는 그 앱 편집 화면의 Bundle 태그로 넣습니다.", actions = @`
+		<button type="button" class="btn btn-sm" data-open-dialog="new-application">+ Application</button>
+		<button type="button" class="btn btn-sm" data-open-dialog="new-bundle">+ Bundle</button>
+	`)
+	@template._components.ui.nameDialog(id = "new-application", title = "새 application", method = "get", action = "/edit", inputName = "application")
+	@template._components.ui.nameDialog(id = "new-bundle", title = "새 Bundle", method = "post", action = "/bundle-definitions", submitLabel = "만들기", csrf = csrf,
+		hint = "영문 · 숫자 · . _ - 만 씁니다. 만들면 그 Bundle 편집 화면으로 가서 값을 넣습니다. Bundle 은 다른 Bundle 을 포함하지 못합니다.")
+	@if(error != null)
+		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
+	@endif
 	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
+		<div class="flex flex-wrap items-center gap-2 mb-3">
+			<select class="input input-sm w-auto h-8 py-0 pr-8" aria-label="구분" data-list-kind>
+				<option value="">전체</option>
+				<option value="common">공통 설정</option>
+				<option value="bundle">Bundle</option>
+				<option value="application">Application</option>
+			</select>
+			<input type="search" class="input input-sm w-56 h-8" placeholder="이름 찾기" aria-label="이름 찾기" data-list-filter>
+			<span class="hint" data-list-count></span>
+		</div>
 		<table class="table table-sm" aria-label="Properties">
-			<thead><tr><th>구분</th><th>이름</th><th>profile · 키</th><th class="text-right">키</th><th class="text-right">초안</th></tr></thead>
+			<thead><tr><th>구분</th><th>이름</th><th>profile · 키</th><th>포함한 Bundle · 쓰는 앱</th><th class="text-right">키</th><th class="text-right">초안</th><th></th></tr></thead>
 			<tbody>
 				@for(var entry : groups)
-					<tr data-entry="${entry.name()}">
-						<td class="hint whitespace-nowrap">${entry == directory.common() ? "공통 설정" : directory.isBundle(entry.name()) ? "Bundle" : "Application"}</td>
+					!{var common = entry == directory.common(); var bundle = directory.isBundle(entry.name()); var links = common ? List.<String>of() : bundle ? entry.usedBy() : entry.bundles();}
+					<tr data-entry="${entry.name()}" data-kind="${common ? "common" : bundle ? "bundle" : "application"}">
+						<td class="hint whitespace-nowrap">${common ? "공통 설정" : bundle ? "Bundle" : "Application"}</td>
 						<td><a class="link font-medium" href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a></td>
 						<td>@template._components.ui.profileLinks(entry = entry)</td>
+						<td>
+							@if(!links.isEmpty())
+								<span class="flex flex-wrap gap-1">
+									@for(var name : links)
+										<a class="badge badge-sm hover:underline" href="/edit?${new ConfigTarget(name, null, ConfigTarget.DEFAULT_LABEL).query()}" title="${name} 편집">${name}</a>
+									@endfor
+								</span>
+							@elseif(!common)
+								<span class="hint">${bundle ? "쓰는 앱 없음" : "없음"}</span>
+							@endif
+						</td>
 						<td class="text-right tabular-nums">${entry.liveCount()}</td>
 						<td class="text-right tabular-nums">@if(entry.draftCount() > 0)<span class="badge badge-sm badge-warning">${entry.draftCount()}</span>@else<span class="hint">0</span>@endif</td>
+						<td class="text-right">
+							@if(bundle && entry.usedBy().isEmpty() && entry.liveCount() == 0 && entry.draftCount() == 0)
+								<form method="post" action="/bundle-definitions/remove">
+									@template._components.ui.csrf(csrf = csrf)
+									<input type="hidden" name="name" value="${entry.name()}">
+									<button type="submit" class="btn btn-xs btn-ghost" aria-label="${entry.name()} 지우기" title="쓰는 앱이 없고 값이 없는 Bundle 정의를 지웁니다">지우기</button>
+								</form>
+							@endif
+						</td>
 					</tr>
 				@endfor
+				<tr data-list-empty hidden><td colspan="7" class="hint">맞는 이름이 없습니다.</td></tr>
 			</tbody>
 		</table>
 	`)
@@ -46,4 +89,5 @@
 			</tbody>
 		</table>
 	`)
+	<script src="/js/properties.js"></script>
 `)

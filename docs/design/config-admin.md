@@ -24,7 +24,9 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 그 아래 받는 순서대로 대상 밑에 깔리는 출처(`PreviewService.layers`: application → Bundle → 앱, 그다음 같은 순서의 profile 붙은 출처)를 접고 펼치는 읽기 전용 목록으로 보인다. 아래 출처나 편집 중인 글이 덮은 줄은 지우고 "가려짐 ← 출처" 를 단다. textarea 에서 위 값을 덮는 줄은 색과 출처를 단다.
   - 맨 아래 최종 값 표(키 · 값 · 출처 · 덮어쓴 값)는 위 출처(운영 값)와 편집 중인 글로 브라우저에서 계산한다. 찾기, 긴 값 접기.
   - 위 출처 카드는 점선 · 엷은 바탕에 "읽기 전용 · 편집 대상 아님", 편집 대상 카드는 왼쪽 primary 선에 "편집 중". 둘 다 앞 화살표로 접고 편다. textarea 는 "알파벳순 정렬"(주석 줄은 아래 키와 함께 움직이고, Ctrl+Z 로 되돌린다).
-  - 왼쪽 메뉴는 Properties · Bundle 두 개. Properties(`/`)는 아무것도 고르지 않은 목록 화면이다: 이름마다 구분 · profile · 키 · 초안 수, 아래에 모든 대상의 반영 이력(최근 100건).
+  - 왼쪽 메뉴는 Properties · Pod 두 개(2026-12-10 Bundle 메뉴는 Properties 목록에 합쳤다).
+  - Properties(`/`)는 아무것도 고르지 않은 목록 화면이다: 구분 셀렉트 · 이름 찾기로 거르고, 이름마다 profile · 키 · 초안 수 · 포함한 Bundle(앱) 또는 쓰는 앱(Bundle), 지울 수 있는 Bundle 은 "지우기". 우상단 "+ Application"(이름을 받아 편집 화면을 연다) · "+ Bundle"(정의를 만들고 그 편집 화면으로 간다). 아래에 모든 대상의 반영 이력(최근 100건).
+  - Pod(`/refresh`, 대상 없이)는 Eureka 인스턴스를 보고 골라 refresh · blueskyRefresh 를 보낸다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
 - `{cipher}` 값은 지금처럼 Config Server 가 푼다(`encrypt.keyStore` 설정 → 응답은 평문).
