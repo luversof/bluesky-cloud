@@ -19,6 +19,32 @@
 			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 		`)
 	@endif
+	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
+	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
+	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
+	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
+	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 여러 개 고릅니다."}</p>
+		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
+			@if(target != null)@template._components.ui.targetFields(target = target)@endif
+			@template._components.ui.csrf(csrf = csrf)
+			<div class="max-w-xl">
+				@template._components.multiPick(id = "instance-pick", name = "instance", keys = instances.stream().map(Instance::key).toList(), labelOf = labels::get,
+					selected = instances.stream().map(Instance::key).filter(selected::contains).toList(), placeholder = "서비스 이름 · 주소로 찾기")
+			</div>
+			@if(instances.isEmpty())<p class="hint">등록된 인스턴스가 없습니다.</p>@endif
+			<div class="flex flex-wrap items-center gap-3">
+				@template._components.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
+				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
+					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
+				@endfor
+				<span class="hint ml-auto" data-chip-count></span>
+				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
+				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
+			</div>
+		</form>
+		<script src="/js/refresh.js"></script>
+	`)
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
 		@template._components.card(title = "보낸 결과", help = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳."}</p>
@@ -121,30 +147,4 @@
 			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif
 		`)
 	@endif
-	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
-	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
-	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
-	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
-	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 여러 개 고릅니다."}</p>
-		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
-			@if(target != null)@template._components.ui.targetFields(target = target)@endif
-			@template._components.ui.csrf(csrf = csrf)
-			<div class="max-w-xl">
-				@template._components.multiPick(id = "instance-pick", name = "instance", keys = instances.stream().map(Instance::key).toList(), labelOf = labels::get,
-					selected = instances.stream().map(Instance::key).filter(selected::contains).toList(), placeholder = "서비스 이름 · 주소로 찾기")
-			</div>
-			@if(instances.isEmpty())<p class="hint">등록된 인스턴스가 없습니다.</p>@endif
-			<div class="flex flex-wrap items-center gap-3">
-				@template._components.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
-				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
-					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
-				@endfor
-				<span class="hint ml-auto" data-chip-count></span>
-				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
-				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
-				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
-			</div>
-		</form>
-		<script src="/js/refresh.js"></script>
-	`)
 `)
