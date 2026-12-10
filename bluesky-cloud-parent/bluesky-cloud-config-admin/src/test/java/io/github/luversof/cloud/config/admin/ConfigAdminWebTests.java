@@ -223,6 +223,26 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void refreshRequestShowsWhatWouldChangeAndAsksBeforeSending() throws Exception {
+    mvc.perform(
+            post("/refresh")
+                .param("action", "preview")
+                .param("mode", "REFRESH")
+                .param("instance", "web-test-service/web-test-1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("refresh 요청 전 확인")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "<input type=\"hidden\" name=\"instance\" value=\"web-test-service/web-test-1\">")))
+        .andExpect(content().string(containsString("name=\"action\" value=\"send\"")))
+        .andExpect(content().string(not(containsString("refresh 결과"))));
+  }
+
+  @Test
   void readWorksWithoutModeWhenNoRefreshEndpointIsOpen() throws Exception {
     // 고른 인스턴스에 refresh · blueskyRefresh 가 없으면 화면은 라디오를 모두 막아 mode 를 보내지 않는다
     mvc.perform(

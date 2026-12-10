@@ -9,6 +9,7 @@
 @param List<Result> results
 @param List<Snapshot> snapshots
 @param Mode mode
+@param boolean preview = false
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
 	@if(target == null)
@@ -40,7 +41,7 @@
 				<span class="hint ml-auto" data-chip-count></span>
 				<span class="text-warning text-sm" role="status" data-endpoint-note></span>
 				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
-				<button type="submit" class="btn btn-sm btn-primary" data-send title="고른 인스턴스에 refresh 를 요청하고 앞뒤 설정을 견줍니다">refresh 요청</button>
+				<button type="submit" class="btn btn-sm btn-primary" name="action" value="preview" data-send title="바뀔 값을 먼저 보이고, 확인하면 refresh 를 요청합니다">refresh 요청</button>
 			</div>
 		</form>
 	`)
@@ -89,9 +90,23 @@
 		`)
 	@endif
 	@if(snapshots != null)
-		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + (results != null ? "곳에 요청한 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 요청하지 않음). 키마다 앱에서 이긴 값과 그 출처, refresh 요청 전에 미리 본 바뀔 값입니다.")}</p>
+		@template._components.card(title = preview ? "refresh 요청 전 확인" : "설정 조회", body = @`
+			@if(preview)
+				!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
+				!{var failed = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
+				<form method="post" action="/refresh" class="alert alert-info mb-3" data-confirm-refresh>
+					@if(target != null)@template._components.ui.targetFields(target = target)@endif
+					@template._components.ui.csrf(csrf = csrf)
+					@for(var snapshot : snapshots)<input type="hidden" name="instance" value="${snapshot.instance().key()}">@endfor
+					<input type="hidden" name="mode" value="${mode.name()}">
+					<span class="min-w-0 flex-1">${snapshots.size() + "곳에 " + mode.endpoint() + " 를 요청하면 config server 에서 바뀔 값이 모두 " + changing + "개입니다" + (failed > 0 ? "(바뀔 값을 알아보지 못한 곳 " + failed + "곳)" : "") + ". 아래에서 확인하고 요청합니다."}</span>
+					<button type="submit" class="btn btn-sm btn-primary" name="action" value="send">확인 · refresh 요청</button>
+				</form>
+			@else
+			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳에 요청한 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 요청하지 않음). 키마다 앱에서 이긴 값과 그 출처, refresh 요청 전에 미리 본 바뀔 값입니다.")}</p>
+			@endif
 			@for(var snapshot : snapshots)
-				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
+				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || (preview && !snapshot.pending().isEmpty())}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
 						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>
 							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif

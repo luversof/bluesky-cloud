@@ -201,7 +201,7 @@ public class ConfigAdminController {
     return refreshService.endpoints(instances);
   }
 
-  /** action=read 면 refresh 없이 설정만 읽는다. */
+  /** action=read 면 refresh 없이 설정만 읽고, preview 면 바뀔 값을 보이며 확인을 받는다. 그 밖(send)이면 보낸다. */
   @PostMapping(value = "/refresh", params = "!application")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
@@ -239,6 +239,11 @@ public class ConfigAdminController {
     if ("read".equals(action)) {
       return refreshView(target, null, refreshService.read(keys), mode, model);
     }
+    // refresh 요청은 먼저 바뀔 값을 보이고, 확인(action=send)을 받아야 보낸다
+    if ("preview".equals(action)) {
+      model.addAttribute("preview", true);
+      return refreshView(target, null, refreshService.read(keys), mode, model);
+    }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
     var results = refreshService.send(keys, mode);
     return refreshView(target, results, refreshService.read(keys), mode, model);
@@ -274,6 +279,9 @@ public class ConfigAdminController {
     model.addAttribute("results", results);
     model.addAttribute("snapshots", snapshots);
     model.addAttribute("mode", mode);
+    if (!model.containsAttribute("preview")) {
+      model.addAttribute("preview", false);
+    }
     return "refresh";
   }
 
