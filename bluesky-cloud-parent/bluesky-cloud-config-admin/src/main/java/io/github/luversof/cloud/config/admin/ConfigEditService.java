@@ -213,20 +213,36 @@ public class ConfigEditService {
   public List<HistoryEntry> history(ConfigTarget target) {
     return params(
             jdbc.sql(
-                "SELECT property_key, before_value, after_value, published_at, published_by"
-                    + " FROM config_property_history"
+                "SELECT application, profile, label, property_key, before_value, after_value,"
+                    + " published_at, published_by FROM config_property_history"
                     + WHERE_TARGET
                     + " ORDER BY id DESC"),
             target)
-        .query((rs, rowNum) ->
-            new HistoryEntry(
-                rs.getString("property_key"),
-                rs.getString("before_value"),
-                rs.getString("after_value"),
-                rs.getObject("published_at", OffsetDateTime.class),
-                rs.getString("published_by")))
+        .query(HISTORY_ROW)
         .list();
   }
+
+  /** 모든 대상의 반영 이력, 최근 것부터 limit 줄. */
+  public List<HistoryEntry> recentHistory(int limit) {
+    return jdbc.sql(
+            "SELECT application, profile, label, property_key, before_value, after_value,"
+                + " published_at, published_by FROM config_property_history ORDER BY id DESC"
+                + " LIMIT :limit")
+        .param("limit", limit)
+        .query(HISTORY_ROW)
+        .list();
+  }
+
+  private static final org.springframework.jdbc.core.RowMapper<HistoryEntry> HISTORY_ROW =
+      (rs, rowNum) ->
+          new HistoryEntry(
+              new ConfigTarget(
+                  rs.getString("application"), rs.getString("profile"), rs.getString("label")),
+              rs.getString("property_key"),
+              rs.getString("before_value"),
+              rs.getString("after_value"),
+              rs.getObject("published_at", OffsetDateTime.class),
+              rs.getString("published_by"));
 
   /** 키 → 값. 초안 테이블에선 null 값(삭제)도 키로 남는다. */
   /** 지금 운영 값. */

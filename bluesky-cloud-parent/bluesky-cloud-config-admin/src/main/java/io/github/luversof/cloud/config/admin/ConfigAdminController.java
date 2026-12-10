@@ -25,6 +25,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @Controller
 public class ConfigAdminController {
 
+  private static final int RECENT_HISTORY = 100;
+
   private final ConfigEditService service;
 
   private final RefreshService refreshService;
@@ -66,10 +68,12 @@ public class ConfigAdminController {
     return "preview";
   }
 
-  /** 첫 화면: 공통 설정 편집. 다른 대상은 편집 제목의 셀렉트로 고른다. */
+  /** 첫 화면(Properties): 이름마다 profile · 키 수와 최근 반영 이력. 이름을 누르면 편집으로 간다. */
   @GetMapping("/")
-  public String home() {
-    return "redirect:/edit?application=" + ConfigDirectory.COMMON;
+  public String home(Model model) {
+    model.addAttribute("directory", directory.load());
+    model.addAttribute("history", service.recentHistory(RECENT_HISTORY));
+    return "properties";
   }
 
   /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */

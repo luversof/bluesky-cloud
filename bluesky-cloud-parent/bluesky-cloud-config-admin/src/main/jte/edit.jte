@@ -40,6 +40,17 @@
 			</select>
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
 		</form>
+		<dialog class="card p-4 w-80" aria-labelledby="new-name-title" data-new-dialog>
+			<form method="dialog" class="flex flex-col gap-3">
+				<h2 class="font-semibold" id="new-name-title" data-new-title></h2>
+				<input class="input mono w-full" name="name" required maxlength="50" pattern="[A-Za-z0-9._\-]+" autocomplete="off" aria-describedby="new-name-hint">
+				<p class="hint" id="new-name-hint" data-new-hint>영문 · 숫자 · . _ - 만 씁니다. 값을 저장하기 전엔 DB 에 생기지 않습니다.</p>
+				<div class="flex justify-end gap-2">
+					<button type="button" class="btn btn-sm btn-ghost" value="cancel" data-new-cancel>취소</button>
+					<button type="submit" class="btn btn-sm btn-primary" value="ok">열기</button>
+				</div>
+			</form>
+		</dialog>
 	`, description = "한 줄에 key=value 하나씩 고칩니다. 줄을 지우면 그 키를 삭제합니다. 미리보기에서 바뀐 점을 확인한 뒤 반영합니다.",
 		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
@@ -111,20 +122,26 @@
 	<div class="grid gap-2 mb-3" data-layers>
 		@for(var item : gg.jte.support.ForSupport.of(layers))
 			!{var layer = item.get(); var source = layer.source();}
-			<details class="config-layer card card-border bg-base-100" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
+			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
 				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
 					<span class="hint">${item.getIndex() + 1}</span>
 					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
 					<span class="hint">키 ${layer.values().size()}</span>
 					<span class="badge badge-sm badge-ghost empty:hidden" data-hidden-count></span>
+					<span class="badge badge-sm badge-outline ml-auto">읽기 전용 · 편집 대상 아님</span>
 				</summary>
 				<pre class="config-lines mono px-3 pb-3" aria-label="${source.displayName()} 운영 값">@for(var entry : new java.util.TreeMap<>(layer.values()).entrySet())<span data-key="${entry.getKey()}">${entry.getKey()}=${entry.getValue()}</span>@endfor@if(layer.values().isEmpty())<span class="hint">값 없음</span>@endif</pre>
 			</details>
 		@endfor
 	</div>
-	@template._components.ui.card(content = @`
-		<p class="text-sm mb-2"><span class="hint">${layers.size() + 1}</span> <span class="mono font-semibold">${target.application()}${target.profile() == null ? "" : "-" + target.profile()}</span> <span class="hint">- 이 화면에서 고치는 출처, 위 출처를 모두 이깁니다. 위 값을 덮어쓰는 줄은 색으로 표시합니다.</span></p>
-		<form method="post" action="/stage" class="flex flex-col gap-3">
+	<details class="config-layer config-target card mb-4" open>
+		<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+			<span class="hint">${layers.size() + 1}</span>
+			<span class="mono font-semibold">${target.application()}${target.profile() == null ? "" : "-" + target.profile()}</span>
+			<span class="hint">- 이 화면에서 고치는 출처, 위 출처를 모두 이깁니다. 위 값을 덮어쓰는 줄은 색으로 표시합니다.</span>
+			<span class="badge badge-sm badge-primary ml-auto">편집 중</span>
+		</summary>
+		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3">
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
 			<div class="relative">
@@ -134,10 +151,11 @@
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="hint">빈 줄과 # 으로 시작하는 줄은 건너뜁니다. {cipher} 값은 그대로 둡니다.</span>
-				<button type="submit" class="btn btn-sm btn-primary ml-auto">바뀐 점 미리보기</button>
+				<button type="button" class="btn btn-sm btn-ghost ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
+				<button type="submit" class="btn btn-sm btn-primary">바뀐 점 미리보기</button>
 			</div>
 		</form>
-	`)
+	</details>
 	@template._components.ui.card(title = "최종 값", description = "위 출처와 이 화면의 글을 받는 순서대로 합친, 앱이 실제로 받는 값입니다. 고치는 대로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값을 함께 보입니다.", cssClass = "mt-4 overflow-x-auto", content = @`
 		<input type="search" class="input input-sm w-72 mb-3" placeholder="키나 값으로 찾기" aria-label="최종 값에서 찾기" data-final-filter>
 		<table class="table table-sm table-fixed min-w-[48rem]" aria-label="최종 값">

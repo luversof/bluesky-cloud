@@ -51,7 +51,7 @@ class ConfigAdminWebTests {
                 + " VALUES ('web-test', 'master', 'greeting', 'hello')")
         .update();
 
-    mvc.perform(get("/").with(ALLOWED)).andExpect(redirectedUrl("/edit?application=application"));
+    mvc.perform(get("/").with(ALLOWED)).andExpect(status().isOk());
     mvc.perform(get("/edit?application=application").with(ALLOWED))
         .andExpect(content().string(containsString(">web-test</option>")));
     mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
@@ -91,6 +91,10 @@ class ConfigAdminWebTests {
         .isEqualTo("<b>hi</b>");
     mvc.perform(get("/history?" + TARGET).with(ALLOWED))
         .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")));
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(content().string(containsString("data-entry=\"web-test\"")))
+        .andExpect(content().string(containsString("전체 반영 이력")))
+        .andExpect(content().string(containsString(">web-test / (profile 없음) / master</a>")));
   }
 
   @Test

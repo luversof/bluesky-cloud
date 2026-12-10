@@ -9,7 +9,9 @@
 @layer base {
 	html { color-scheme: light; scrollbar-gutter: stable; }
 	html[data-theme="dark"] { color-scheme: dark; }
-	body { background-color: var(--color-base-200); color: var(--color-base-content); }
+	/* 라이트는 흰 바탕(카드는 선 · 그림자로 구분), 다크는 한 단 밝은 바탕 */
+	body { background-color: var(--color-base-100); color: var(--color-base-content); }
+	html[data-theme="dark"] body { background-color: var(--color-base-200); }
 	:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 }
 
@@ -26,6 +28,19 @@
 	.config-lines { display: grid; overflow-x: auto; white-space: pre; }
 	.config-lines [data-shadowed] { text-decoration: line-through; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
 	.config-lines [data-shadowed]::after, .config-override::after { content: "  " attr(data-by); text-decoration: none; display: inline-block; font-family: var(--font-sans, sans-serif); font-size: 0.75rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
+	/* 접고 펼치기: 앞에 화살표, 펼치면 아래로 돈다(summary 가 flex 라 기본 표식이 사라진다) */
+	details > summary { list-style: none; }
+	details > summary::-webkit-details-marker { display: none; }
+	details > summary::before { content: ""; flex: none; display: inline-block; width: 0.45rem; height: 0.45rem; margin-right: 0.375rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; opacity: 0.6; }
+	details[open] > summary::before { transform: rotate(45deg); }
+	/* 위 출처는 읽기 전용: 점선 테두리 · 엷은 바탕. 편집 대상은 왼쪽 굵은 primary 선 */
+	.config-readonly { border-style: dashed; background-color: var(--color-base-200); box-shadow: none; }
+	.config-target { border-left: 3px solid var(--color-primary); }
+	/* .card 의 display:flex 가 닫힌 dialog 를 보이게 하지 않게 */
+	dialog:not([open]) { display: none; }
+	/* preflight 의 margin:0 · .card 의 position:relative 가 가운데 정렬을 깨므로 되돌린다 */
+	dialog[open] { position: fixed; inset: 0; margin: auto; height: fit-content; }
+	dialog::backdrop { background-color: rgb(0 0 0 / 0.35); }
 	/* 편집 textarea 뒤에 같은 글을 투명하게 깔고, 위 값을 덮는 줄만 칠한다 */
 	.config-backdrop { position: absolute; inset: 0; margin: 0; overflow: hidden; white-space: pre; color: transparent; border-style: solid; border-color: transparent; pointer-events: none; }
 	.config-override { background-color: color-mix(in oklab, var(--color-warning) 30%, transparent); }

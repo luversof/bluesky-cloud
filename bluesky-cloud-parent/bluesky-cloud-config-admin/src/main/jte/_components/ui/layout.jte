@@ -10,7 +10,6 @@
 !{var login = authentication != null && authentication.getPrincipal() instanceof OAuth2User user ? user.<String>getAttribute("login") : null;}
 !{var request = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes ? attributes.getRequest() : null;}
 !{var csrf = request == null ? null : (CsrfToken) request.getAttribute(CsrfToken.class.getName());}
-!{var current = request == null ? null : request.getParameter("application");}
 !{var bundleSection = request != null && request.getRequestURI().equals("/bundle-list");}
 <!DOCTYPE html>
 <html lang="ko">
@@ -47,7 +46,7 @@
 		@if(login != null)
 			<aside class="md:w-44 shrink-0 text-sm" aria-label="메뉴">
 				<nav class="grid gap-0.5 md:sticky md:top-4">
-					<a class="side-link" href="/edit?application=${current == null ? "application" : current}" aria-current="${bundleSection ? null : "page"}">Properties</a>
+					<a class="side-link" href="/" aria-current="${bundleSection ? null : "page"}">Properties</a>
 					<a class="side-link" href="/bundle-list" aria-current="${bundleSection ? "page" : null}">Bundle</a>
 				</nav>
 			</aside>

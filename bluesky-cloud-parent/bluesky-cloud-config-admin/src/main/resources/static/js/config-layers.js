@@ -1,21 +1,45 @@
 // 편집 화면: 같은 키를 아래 출처가 덮으면 위 줄에 "가려짐 ← 출처" 를 달고, textarea 에서 위 값을 덮는 줄에 색을 칠한다.
 (() => {
-	// 제목의 profile · label: 고르면 바로 연다. "+ 새 …" 는 이름을 묻고, 취소하면 원래 값으로 돌린다
+	// 제목의 application · profile · label: 고르면 바로 연다. "+ 새 …" 는 대화상자로 이름을 받고, 취소하면 원래 값으로 돌린다
 	const picker = document.querySelector("[data-target-picker]");
-	if (picker) {
-		for (const select of picker.querySelectorAll("select")) {
-			const before = select.selectedIndex;
-			select.addEventListener("change", () => {
-				const option = select.selectedOptions[0];
-				if (option.hasAttribute("data-new")) {
-					const name = prompt(select.dataset.newPrompt)?.trim();
-					if (!name) {
-						select.selectedIndex = before;
-						return;
-					}
-					option.value = name;
+	const dialog = document.querySelector("[data-new-dialog]");
+	if (picker && dialog) {
+		const input = dialog.querySelector("input");
+		const hint = dialog.querySelector("[data-new-hint]");
+		const HINT = hint.textContent;
+		let select = null;
+		let before = 0;
+		const existing = () => [...select.options].filter((option) => !option.hasAttribute("data-new")).map((option) => option.value);
+		input.addEventListener("input", () => {
+			const name = input.value.trim();
+			hint.textContent = name && existing().includes(name) ? "이미 있습니다 · 열기를 누르면 그대로 엽니다." : HINT;
+		});
+		dialog.querySelector("[data-new-cancel]").addEventListener("click", () => dialog.close());
+		dialog.addEventListener("close", () => {
+			const name = input.value.trim();
+			if (dialog.returnValue !== "ok" || !name) {
+				select.selectedIndex = before;
+				return;
+			}
+			const option = [...select.options].find((each) => each.value === name && !each.hasAttribute("data-new")) ?? select.selectedOptions[0];
+			option.value = name;
+			option.selected = true;
+			picker.submit();
+		});
+		for (const each of picker.querySelectorAll("select")) {
+			const initial = each.selectedIndex;
+			each.addEventListener("change", () => {
+				if (!each.selectedOptions[0].hasAttribute("data-new")) {
+					picker.submit();
+					return;
 				}
-				picker.submit();
+				select = each;
+				before = initial;
+				dialog.querySelector("[data-new-title]").textContent = each.dataset.newPrompt;
+				input.value = "";
+				hint.textContent = HINT;
+				dialog.returnValue = "";
+				dialog.showModal();
 			});
 		}
 	}
@@ -179,6 +203,27 @@
 		backdrop.scrollTop = textarea.scrollTop;
 		backdrop.scrollLeft = textarea.scrollLeft;
 	};
+	// 알파벳순 정렬: 주석 · 빈 줄은 바로 아래 키 줄에 붙여 함께 옮기고, 끝에 남은 것은 맨 뒤에 둔다
+	document.querySelector("[data-sort-lines]")?.addEventListener("click", () => {
+		const blocks = [];
+		let pending = [];
+		for (const line of textarea.value.split("\n")) {
+			pending.push(line);
+			const key = keyOf(line);
+			if (key) {
+				blocks.push({ key, lines: pending });
+				pending = [];
+			}
+		}
+		blocks.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)); // 안정 정렬: 같은 키는 원래 순서
+		const tail = pending.join("\n").trim() ? pending : [];
+		const sorted = [...blocks.flatMap((block) => block.lines.filter((line, i) => i === block.lines.length - 1 || line.trim())), ...tail].join("\n");
+		if (sorted === textarea.value) return;
+		textarea.select();
+		// execCommand 로 바꿔야 Ctrl+Z 로 되돌릴 수 있다
+		if (!document.execCommand("insertText", false, sorted)) textarea.value = sorted;
+		textarea.dispatchEvent(new Event("input"));
+	});
 	textarea.addEventListener("input", update);
 	textarea.addEventListener("scroll", sync);
 	update();
