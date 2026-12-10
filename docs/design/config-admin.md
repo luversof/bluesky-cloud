@@ -19,6 +19,11 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 2026-12-09 옛 `"PROPERTIES"`(대문자 · 따옴표)에서 이름을 바꿨다. 아직 옛 SQL 로 도는 Config Server 를 위해 같은 이름의 view `"PROPERTIES"` 를 남겨 두었다 - 새 Config Server 가 k8s 에 배포되면 `DROP VIEW "PROPERTIES";` 로 지운다.
 - 편집은 초안으로 저장한다. 반영 전에 바뀐 설정(diff)을 보여 주고 반영할지 묻는다. 반영할 때 이력을 남긴다.
 - 편집 화면은 대상의 전체 설정을 `key=value` 한 줄씩 textarea 하나로 고친다. 줄을 지우면 삭제다. 제출하면 운영 값과 다른 키만 초안에 남기고 바뀐 점 화면으로 간다. `{cipher}` · 역슬래시는 그대로 둔다(properties 이스케이프를 쓰지 않는다).
+- 편집 화면 구성(2026-12-10):
+  - 제목 `[application ▾] / [profile ▾] / [label ▾]` 이 곧 대상 고르기다. application 셀렉트는 공통 설정 · Bundle · Application 으로 묶는다. 셋 다 맨 아래 "+ 새 …" 로 이름을 묻고 연다(키를 저장하기 전엔 DB 에 없다). profile · label 옵션에는 그 대상의 키 수 · 초안 수를 붙인다.
+  - 그 아래 받는 순서대로 대상 밑에 깔리는 출처(`PreviewService.layers`: application → Bundle → 앱, 그다음 같은 순서의 profile 붙은 출처)를 접고 펼치는 읽기 전용 목록으로 보인다. 아래 출처나 편집 중인 글이 덮은 줄은 지우고 "가려짐 ← 출처" 를 단다. textarea 에서 위 값을 덮는 줄은 색과 출처를 단다.
+  - 맨 아래 최종 값 표(키 · 값 · 출처 · 덮어쓴 값)는 위 출처(운영 값)와 편집 중인 글로 브라우저에서 계산한다. 찾기, 긴 값 접기.
+  - 왼쪽 메뉴는 Properties(편집) · Bundle(정의 목록) 두 개. `/` 는 공통 설정 편집으로 보낸다.
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
 - 복호화는 지금처럼 Config Server 가 한다(`encrypt.keyStore` 설정 → 응답은 평문).
@@ -41,7 +46,8 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 구현: 기존 `JdbcEnvironmentRepository` 를 감싸는 `EnvironmentRepository`(`BundleEnvironmentRepository`). 앱 이름 앞에 Bundle 을 순서대로 끼워(`a,b,bluesky-project`) 넘기면 JDBC 저장소가 위 표 순서로 펼친다.
 - 테이블 `config_bundle(application, bundle, position)`. Bundle 의 값은 application 이 Bundle 이름인 `config_property` 행이라 편집·초안·반영은 앱과 똑같다. Bundle 포함 관계는 profile · label 과 상관없이 앱 단위다.
 - Bundle 은 Config Admin 의 "Bundle" 화면에서 이름부터 정의한다(`config_bundle_definition`, Config Admin 테이블 - config server 는 읽지 않는다). 아직 아무 앱도 포함하지 않은 Bundle 도 남고, 이름 목록이 Application 과 Bundle 로 나뉜다.
-- 앱에 넣는 것은 Application 목록의 "Bundle 설정"(앱 단위, 한 줄에 하나)에서 한다. 저장하면 곧바로 쓰인다(초안·이력 없음) - 그 뒤 refresh 화면으로 간다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름은 Bundle 로 정의하지 못한다.
+- 앱에 넣는 것은 그 앱 편집 화면의 Bundle 태그(‹ › 순서, × 빼기, "+ Bundle 추가")에서 한다(앱 단위). 저장하면 곧바로 쓰인다(초안 없음) - 편집 화면으로 돌아와 refresh 보내기를 안내한다. 바꿀 때마다 전 · 후 · 바꾼 사람을 `config_bundle_history` 에 남기고 편집 화면에서 "전으로 되돌리기" 를 둔다.
+- Bundle 정의는 쓰는 앱이 없고 값(운영 · 초안)이 없을 때만 지운다. 값까지 함께 지우는 되돌릴 수 없는 삭제는 하지 않는다 - 값은 편집 화면에서 비우고 반영하면 이력이 남는다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름은 Bundle 로 정의하지 못한다.
 - 클라이언트 쪽 우선순위(Config Server 값이 앱 로컬 설정보다 우선)는 바꾸지 않는다.
 
 ## 3. Refresh
@@ -51,7 +57,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 반영하면 refresh 화면으로 간다. Eureka 에 올라온 인스턴스 전체를 보여 주고 처음엔 전부 골라 둔다(앱마다 어느 config name 을 받는지 Eureka 로는 알 수 없다 - 지금은 bluesky 앱이 모두 `bluesky-project` · `application` 을 받는다). 보낼 주소는 폼이 아니라 DiscoveryClient 에서 다시 찾는다.
 - 인스턴스 주소는 pod IP 라 클러스터 안에서만 닿는다. 로컬(localdev)에서 띄운 Config Admin 은 목록은 보이지만 보내면 실패한다 - 실제 발송은 k8s 에 배포된 Config Admin 에서.
 - 지금은 Eureka 구현체. brick 쪽은 그쪽 config server 에서 Kubernetes 구현체 등으로 따로 푼다(이번 범위 밖).
-- 선행 작업(bluesky-boot): `BlueskyPropertiesRefresher` 가 바뀐 키를 늘 빈 Set 으로 돌려준다. 실제 바뀐 키를 돌려주도록 고친다.
+- `blueskyRefresh` 는 바뀐 키를 돌려준다(bluesky-boot `27ed217`). refresh 화면이 인스턴스마다 바뀐 키를 보인다.
 
 ## 4. 미리보기
 
@@ -89,5 +95,4 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 - **Config Server 평문 노출**: `http://localhost:30101/bluesky-project/k8sdev` 가 인증 없이 OAuth client-secret·DB 비밀번호를 평문으로 내려준다(2026-12-09 확인). 별도 과제.
   - 방향(2026-12-10 사용자): `{cipher}` 대신 bluesky-crypto 로 암호화한 값을 저장하고 config server 는 그대로 내려준다. 복호화는 각 앱이 한다.
-- **화면**: 앱을 열면 받는 상위 설정(공통 설정 · Bundle)을 출처별로 따로 보이고, 합쳐진 전체 properties 를 보이는 화면(다음 작업).
-- bluesky-boot `blueskyRefresh` 응답 수정(3절).
+- Preview Runner 여러 버전 고르기 · 버전 정렬.
