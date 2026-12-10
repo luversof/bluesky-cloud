@@ -65,7 +65,7 @@
 								<form method="post" action="/bundle-definitions/remove">
 									@template._components.ui.csrf(csrf = csrf)
 									<input type="hidden" name="name" value="${entry.name()}">
-									<button type="submit" class="btn btn-xs btn-ghost" aria-label="${entry.name()} 지우기" title="쓰는 앱이 없고 값이 없는 Bundle 정의를 지웁니다">지우기</button>
+									<button type="submit" class="btn btn-sm btn-error-outline" aria-label="${entry.name()} 지우기" title="쓰는 앱이 없고 값이 없는 Bundle 정의를 지웁니다">지우기</button>
 								</form>
 							@endif
 						</td>

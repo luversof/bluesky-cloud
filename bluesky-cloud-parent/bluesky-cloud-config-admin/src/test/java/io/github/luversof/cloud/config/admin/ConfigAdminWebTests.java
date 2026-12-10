@@ -274,6 +274,7 @@ class ConfigAdminWebTests {
     mvc.perform(get("/refresh/history").with(ALLOWED))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-refresh-history")))
+        .andExpect(content().string(containsString("data-row-filter=\"#refresh-history\"")))
         .andExpect(content().string(containsString("allowed-user")))
         .andExpect(content().string(containsString("web-test-service")))
         .andExpect(content().string(containsString("실패")));

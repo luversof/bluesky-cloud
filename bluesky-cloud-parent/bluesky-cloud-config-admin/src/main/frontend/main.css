@@ -46,6 +46,12 @@
 	.card-summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none; }
 	.card-summary::before { margin-right: 0; }
 	/* 처리 중(js/ui.js 가 누른 단추에 aria-busy): 글자 앞에 도는 고리, 다시 누를 수 없게 */
+	/* 줄 안 삭제처럼 덜 센 위험 단추: 테두리형 빨강(dynamiccrud2 와 같다) */
+	.btn-error-outline { background-color: transparent; border-color: var(--color-error); color: var(--color-error); }
+	.btn-error-outline:hover { background-color: color-mix(in oklab, var(--color-error) 10%, transparent); }
+	/* 모두 펼치기 · 접기(_components/allToggle): 지금 할 일의 꺾쇠만 보인다(dynamiccrud2 와 같다) */
+	[data-all-toggle] .mm-all-open, [data-all-toggle][data-all-closed] .mm-all-close { display: none; }
+	[data-all-toggle][data-all-closed] .mm-all-open { display: inline; }
 	.btn:disabled { opacity: .5; cursor: not-allowed; }
 	[aria-busy="true"] { cursor: progress; pointer-events: none; }
 	.btn[aria-busy="true"] { opacity: .85; }

@@ -334,3 +334,44 @@ const placeHelp = (event) => {
 };
 document.addEventListener('mouseover', placeHelp);
 document.addEventListener('focusin', placeHelp);
+
+// 모두 펼치기 · 접기(_components/allToggle): 하나라도 펼쳐져 있으면 모두 접고, 다 접혀 있으면 모두 펼친다
+(() => {
+  const buttons = [...document.querySelectorAll('[data-all-toggle]')];
+  if (buttons.length === 0) return;
+  const items = (button) => [...button.closest(button.dataset.allScope).querySelectorAll(button.dataset.allItems)].filter((d) => !d.hidden);
+  const sync = (button) => {
+    const anyOpen = items(button).some((d) => d.open);
+    button.toggleAttribute('data-all-closed', !anyOpen);
+    const label = anyOpen ? button.dataset.labelCollapse : button.dataset.labelExpand;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  };
+  buttons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const open = !items(button).some((d) => d.open);
+      items(button).forEach((d) => (d.open = open));
+      sync(button);
+    });
+    sync(button);
+  });
+  // details 의 toggle 은 버블링하지 않아 capture 로 받는다(하나씩 열고 닫거나 검색이 열어도 맞춘다)
+  document.addEventListener('toggle', () => buttons.forEach(sync), true);
+})();
+
+// 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다
+document.querySelectorAll('[data-row-filter]').forEach((input) => {
+  const table = document.querySelector(input.dataset.rowFilter);
+  const rows = [...table.querySelectorAll('tbody tr[data-row]')];
+  const count = document.querySelector(`[data-row-count="${input.dataset.rowFilter}"]`);
+  const empty = table.querySelector('[data-row-empty]');
+  const apply = () => {
+    const query = input.value.trim().toLowerCase();
+    rows.forEach((row) => (row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query)));
+    const shown = rows.filter((row) => !row.hidden).length;
+    if (count) count.textContent = query === '' ? `${rows.length}건` : `${shown}건 (전체 ${rows.length}건 중)`;
+    if (empty) empty.hidden = rows.length === 0 || shown > 0;
+  };
+  input.addEventListener('input', apply);
+  apply();
+});

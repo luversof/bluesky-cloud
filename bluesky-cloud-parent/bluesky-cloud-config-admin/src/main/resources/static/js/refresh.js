@@ -68,14 +68,6 @@
 	// picklist 가 칩을 보이고 숨길 때(hidden 속성)마다
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
-	// 출처 그룹 모두 펼치기 · 접기(검색으로 숨긴 그룹은 건드리지 않는다)
-	document.querySelectorAll("[data-fold]").forEach((button) =>
-		button.addEventListener("click", () =>
-			button.closest("[data-snapshot]").querySelectorAll("[data-source]").forEach((group) => {
-				if (!group.hidden) group.open = button.dataset.fold === "open";
-			}),
-		),
-	);
 	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
 		const snapshot = input.closest("[data-snapshot]");

@@ -48,8 +48,8 @@
 	`, description = "한 줄에 key=value 하나씩 씁니다. 줄을 지우면 그 키가 삭제됩니다. 바뀐 점을 확인한 뒤 반영하세요.",
 		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
-		@if(decrypted == null)<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">암호문만 보기</a>@endif
-		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
+		@if(decrypted == null)<a class="btn btn-sm" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm" href="/edit?${target.query()}">암호문만 보기</a>@endif
+		<a class="btn btn-sm" href="/history?${target.query()}">반영 이력</a>
 	`)
 	@if(error != null)
 		@template._components.alert(message = error)
@@ -66,10 +66,10 @@
 			@for(var item : gg.jte.support.ForSupport.of(bundles))
 				!{var name = item.get();}
 				<span class="badge gap-0.5 pr-0.5" data-bundle="${name}">
-					<button type="button" class="btn btn-xs btn-ghost px-1" data-move="-1" aria-label="${name} 앞으로" disabled="${item.isFirst()}">‹</button>
+					<button type="button" class="icon-btn" data-move="-1" aria-label="${name} 앞으로" disabled="${item.isFirst()}">‹</button>
 					<span class="mono">${name}</span>
-					<button type="button" class="btn btn-xs btn-ghost px-1" data-move="1" aria-label="${name} 뒤로" disabled="${item.isLast()}">›</button>
-					<button type="button" class="btn btn-xs btn-ghost px-1" data-remove aria-label="${name} 빼기">×</button>
+					<button type="button" class="icon-btn" data-move="1" aria-label="${name} 뒤로" disabled="${item.isLast()}">›</button>
+					<button type="button" class="icon-btn" data-remove aria-label="${name} 빼기">×</button>
 				</span>
 			@endfor
 			!{var addable = directory.bundles().stream().map(entry -> entry.name()).filter(name -> !bundles.contains(name)).toList();}
@@ -153,7 +153,7 @@
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다.</span>
-				<button type="button" class="btn btn-sm btn-ghost ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
+				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
 				<button type="submit" class="btn btn-sm btn-primary">바뀐 점 미리보기</button>
 			</div>
 		</form>

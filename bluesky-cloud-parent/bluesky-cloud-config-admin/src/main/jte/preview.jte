@@ -9,7 +9,7 @@
 @template._components.ui.layout(title = "미리보기 · " + target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = "미리보기", description = "초안을 반영했을 때 이 앱의 bluesky-boot properties 가 어떤 값이 되는지 Preview Runner 로 미리 계산해 봅니다. Bundle · application 값은 config server 와 같은 순서로 합치고, {cipher} 값은 복호화하지 않습니다.",
 		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "미리보기"), actions = @`
-		<a class="btn btn-sm btn-ghost" href="/diff?${target.query()}">바뀐 점으로</a>
+		<a class="btn btn-sm" href="/diff?${target.query()}">바뀐 점으로</a>
 	`)
 	@if(result == null)
 		@template._components.alert(message = "Preview Runner 가 discovery 에 없습니다.")

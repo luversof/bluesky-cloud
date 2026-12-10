@@ -13,13 +13,13 @@
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
 	@if(target == null)
 		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 설정을 바꾼 뒤 여기서 refresh 를 요청하면, 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
-			<a class="btn btn-sm btn-ghost" href="/refresh/history">refresh 이력</a>
+			<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 		`)
 	@else
 		@template._components.ui.pageHeader(title = "refresh 요청", description = "반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 이 설정을 쓰는 인스턴스를 골라 refresh 를 요청하세요.",
 			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "refresh"), actions = @`
-			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
-			<a class="btn btn-sm btn-ghost" href="/refresh/history">refresh 이력</a>
+			<a class="btn btn-sm" href="/history?${target.query()}">반영 이력</a>
+			<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 		`)
 	@endif
 	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
@@ -95,8 +95,8 @@
 	@if(snapshots != null)
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
-		@template._components.card(title = "설정 조회", body = @`
-			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". refresh 요청은 아래에서 「refresh 요청에 넣기」를 체크한 곳에만 갑니다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되어 있습니다.")}</p>
+		@template._components.card(title = "설정 조회", body = @`<div data-snapshots>
+			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". refresh 요청은 아래에서 「refresh 요청에 넣기」를 체크한 곳에만 갑니다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되어 있습니다.")}</p></div>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
 					<summary class="text-sm cursor-pointer">@if(results == null)<label class="inline-flex items-center gap-1 mr-2 font-normal"><input type="checkbox" class="checkbox checkbox-sm" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${!snapshot.ok() || snapshot.pendingError() != null || !snapshot.pending().isEmpty()}"> refresh 요청에 넣기</label>@endif<span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
@@ -138,7 +138,7 @@
 						</div>
 						<div data-all-props>
 						<p class="text-sm mb-1" data-props-empty hidden>검색한 키 · 값이 전체 설정에 없습니다.</p>
-						<div class="flex items-start gap-3 mb-1"><p class="hint">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p><span class="ml-auto flex shrink-0 gap-1"><button type="button" class="btn btn-xs btn-ghost" data-fold="open">출처 모두 펼치기</button><button type="button" class="btn btn-xs btn-ghost" data-fold="close">출처 모두 접기</button></span></div>
+						<div class="flex items-start gap-2 mb-1">@template._components.allToggle(scope = "[data-snapshot]", items = "[data-source]", what = "출처")<p class="hint">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p></div>
 						@for(var group : snapshot.bySource().entrySet())
 							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
 								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.getKey()}</span> <span class="hint">키 ${group.getValue().size()}개</span></summary>
@@ -162,7 +162,7 @@
 					@endif
 				</details>
 			@endfor
-			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif
+			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif</div>
 		`)
 	@endif
 	<script src="/js/refresh.js"></script>

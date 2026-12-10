@@ -8,7 +8,7 @@
 	@template._components.ui.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.",
 		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "바뀐 점"), actions = @`
 		<a class="btn btn-sm" href="/preview?${target.query()}">미리보기</a>
-		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
+		<a class="btn btn-sm" href="/edit?${target.query()}">편집으로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="바뀐 점">
@@ -34,7 +34,7 @@
 				@template._components.ui.targetFields(target = target)
 				@template._components.ui.csrf(csrf = csrf)
 				<button type="submit" class="btn btn-sm btn-primary">반영</button>
-				<button type="submit" class="btn btn-sm btn-ghost text-error" formaction="/discard">초안 버리기</button>
+				<button type="submit" class="btn btn-sm btn-error-outline" formaction="/discard">초안 버리기</button>
 			</form>
 		`)
 	@endif
