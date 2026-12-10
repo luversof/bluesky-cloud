@@ -34,7 +34,8 @@
 		const readKeys = form.dataset.readKeys ? form.dataset.readKeys.split("\n") : [];
 		const sameAsRead = keys.length === readKeys.length && keys.every((key) => readKeys.includes(key));
 		send.disabled = keys.length === 0 || modes.every((radio) => radio.disabled) || !sameAsRead;
-		send.title = keys.length > 0 && !sameAsRead ? "고른 인스턴스로 설정 조회를 먼저 하세요. 바뀔 값을 확인한 뒤에 요청할 수 있습니다." : "";
+		// 꺼진 단추에는 title 이 뜨지 않으므로 까닭을 고른 개수 옆에 글로 보인다
+		count.textContent = keys.length === 0 ? "찾아서 인스턴스를 고르세요" : `${keys.length}개 고름` + (sameAsRead ? "" : " · 설정 조회를 하면 refresh 요청을 할 수 있습니다");
 	};
 	const lookup = async () => {
 		const unknown = chosen().filter((key) => !known.has(key));
@@ -50,9 +51,7 @@
 		applyEndpoints();
 	};
 	const refresh = () => {
-		const n = chosen().length;
-		count.textContent = n ? `${n}개 고름` : "찾아서 인스턴스를 고르세요";
-		read.disabled = n === 0;
+		read.disabled = chosen().length === 0;
 		applyEndpoints();
 		lookup();
 	};
