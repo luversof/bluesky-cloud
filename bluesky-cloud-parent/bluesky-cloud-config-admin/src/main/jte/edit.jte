@@ -8,6 +8,7 @@
 @param io.github.luversof.cloud.config.admin.ConfigDirectory.View directory
 @param java.util.List<String> profiles
 @param boolean bundlesSaved = false
+@param java.util.List<io.github.luversof.cloud.config.admin.BundleService.Change> bundleHistory
 @param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
 @param org.springframework.security.web.csrf.CsrfToken csrf
@@ -76,6 +77,34 @@
 			@endif
 			<span class="hint">뒤가 이깁니다. 모든 profile · label 에 함께 적용되고, 바꾸면 바로 저장됩니다.</span>
 		</form>
+		@if(!bundleHistory.isEmpty())
+			<details class="mb-4 text-sm" data-bundle-history>
+				<summary class="cursor-pointer hint">Bundle 변경 이력 (${bundleHistory.size()})</summary>
+				<table class="table table-sm mt-2" aria-label="Bundle 변경 이력">
+					<thead><tr><th>시각</th><th>바꾼 사람</th><th>전</th><th>후</th><th></th></tr></thead>
+					<tbody>
+					@for(var change : bundleHistory)
+						<tr>
+							<td class="whitespace-nowrap tabular-nums">${change.changedAtText()}</td>
+							<td>${change.changedBy()}</td>
+							<td class="mono">@if(change.before().isEmpty())<span class="hint">없음</span>@else${String.join(" → ", change.before())}@endif</td>
+							<td class="mono">@if(change.after().isEmpty())<span class="hint">없음</span>@else${String.join(" → ", change.after())}@endif</td>
+							<td class="text-right">
+								@if(!change.before().equals(bundles))
+									<form method="post" action="/bundles">
+										@template._components.ui.targetFields(target = target)
+										@template._components.ui.csrf(csrf = csrf)
+										<input type="hidden" name="text" value="${String.join("\n", change.before())}">
+										<button type="submit" class="btn btn-xs">전으로 되돌리기</button>
+									</form>
+								@endif
+							</td>
+						</tr>
+					@endfor
+					</tbody>
+				</table>
+			</details>
+		@endif
 	@endif
 	<p class="hint mb-2">아래 순서로 읽어 합칩니다. 같은 키는 아래쪽 값이 이깁니다. 위 출처는 이 화면에서 고치지 않습니다 - 이름을 누르면 그 출처를 엽니다.</p>
 	<div class="grid gap-2 mb-3" data-layers>

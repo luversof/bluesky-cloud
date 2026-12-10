@@ -89,15 +89,27 @@ public class ConfigAdminController {
     return "redirect:/bundle-list";
   }
 
+  @PostMapping("/bundle-list/remove")
+  public String removeBundle(@RequestParam String name, Model model, HttpServletResponse response) {
+    try {
+      bundleService.remove(name);
+    } catch (IllegalArgumentException exception) {
+      response.setStatus(HttpStatus.BAD_REQUEST.value());
+      return bundleListView(null, exception.getMessage(), model);
+    }
+    return "redirect:/bundle-list";
+  }
+
   /** 앱이 포함하는 Bundle 목록(한 줄에 하나, 순서대로). profile · label 과 상관없이 앱 단위로 바로 적용된다. */
   @PostMapping("/bundles")
   public String saveBundles(
       @ModelAttribute ConfigTarget target,
       @RequestParam String text,
+      @AuthenticationPrincipal OAuth2User user,
       Model model,
       HttpServletResponse response) {
     try {
-      bundleService.save(target.application(), text);
+      bundleService.save(target.application(), text, SecurityConfig.loginOf(user));
     } catch (IllegalArgumentException exception) {
       response.setStatus(HttpStatus.BAD_REQUEST.value());
       return editView(target, service.text(target), exception.getMessage(), model);
@@ -209,6 +221,7 @@ public class ConfigAdminController {
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("bundles", bundleService.bundles(target.application()));
     model.addAttribute("layers", previewService.layers(target));
+    model.addAttribute("bundleHistory", bundleService.history(target.application()));
     model.addAttribute("directory", directory.load());
     // 지금 대상은 아직 저장 전인 새 profile · label 이어도 고르기 목록에 있어야 한다
     var targets =

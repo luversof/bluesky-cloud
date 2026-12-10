@@ -40,34 +40,36 @@ class BundleServiceTests {
   void savesInWrittenOrderAndReplacesTheList() {
     service.define("bluesky-db");
     service.define(" bluesky-cache ");
-    service.save("bluesky-project", "# shared\nbluesky-db\n\n  bluesky-cache  \n");
+    service.save("bluesky-project", "# shared\nbluesky-db\n\n  bluesky-cache  \n", null);
     assertThat(service.bundles("bluesky-project")).containsExactly("bluesky-db", "bluesky-cache");
 
-    service.save("bluesky-project", "bluesky-cache\nbluesky-db");
+    service.save("bluesky-project", "bluesky-cache\nbluesky-db", null);
     assertThat(service.assignments())
         .isEqualTo(Map.of("bluesky-project", List.of("bluesky-cache", "bluesky-db")));
     assertThat(service.definitions()).containsExactly("bluesky-cache", "bluesky-db");
 
-    service.save("bluesky-project", "");
+    service.save("bluesky-project", "", null);
     assertThat(service.bundles("bluesky-project")).isEmpty();
   }
 
   @Test
   void rejectsSelfCommonDuplicateAndComma() {
-    assertThatThrownBy(() -> service.save("app", "app")).hasMessageContaining("1번째 줄");
-    assertThatThrownBy(() -> service.save("app", "application")).hasMessageContaining("넣을 수 없습니다");
-    assertThatThrownBy(() -> service.save("app", "a\na")).hasMessageContaining("2번째 줄: a 가 두 번");
-    assertThatThrownBy(() -> service.save("app", "a,b")).hasMessageContaining("쉼표");
+    assertThatThrownBy(() -> service.save("app", "app", null)).hasMessageContaining("1번째 줄");
+    assertThatThrownBy(() -> service.save("app", "application", null))
+        .hasMessageContaining("넣을 수 없습니다");
+    assertThatThrownBy(() -> service.save("app", "a\na", null))
+        .hasMessageContaining("2번째 줄: a 가 두 번");
+    assertThatThrownBy(() -> service.save("app", "a,b", null)).hasMessageContaining("쉼표");
   }
 
   @Test
   void onlyDefinedBundlesAndNoBundleInsideABundle() {
-    assertThatThrownBy(() -> service.save("app", "shared"))
+    assertThatThrownBy(() -> service.save("app", "shared", null))
         .hasMessageContaining("shared 는 Bundle 이 아닙니다");
 
     service.define("shared");
-    service.save("app", "shared");
-    assertThatThrownBy(() -> service.save("shared", "shared-2"))
+    service.save("app", "shared", null);
+    assertThatThrownBy(() -> service.save("shared", "shared-2", null))
         .as("Bundle 은 Bundle 을 포함하지 못한다")
         .hasMessageContaining("shared 는 Bundle 이라");
     assertThatThrownBy(() -> service.define("app"))
@@ -83,5 +85,39 @@ class BundleServiceTests {
     assertThatThrownBy(() -> service.define("a,b")).hasMessageContaining("쉼표");
     service.define("shared");
     assertThatThrownBy(() -> service.define("shared")).hasMessageContaining("이미 있는");
+  }
+
+  @Test
+  void historyKeepsEachRealChangeNewestFirst() {
+    service.define("a");
+    service.define("b");
+    service.save("app", "a", "alice");
+    service.save("app", "a", "alice");
+    service.save("app", "b\na", "bob");
+
+    assertThat(service.history("app"))
+        .as("같은 목록으로 저장하면 이력을 남기지 않는다")
+        .extracting(change -> change.before() + ">" + change.after() + " " + change.changedBy())
+        .containsExactly("[a]>[b, a] bob", "[]>[a] alice");
+  }
+
+  @Test
+  void removeOnlyAnUnusedBundleWithoutValues() {
+    service.define("shared");
+    service.save("app", "shared", null);
+    assertThatThrownBy(() -> service.remove("shared")).hasMessageContaining("쓰는 앱이 있습니다(app)");
+
+    service.save("app", "", null);
+    var jdbc = JdbcClient.create(database);
+    jdbc.sql(
+            "INSERT INTO config_property (application, label, property_key, property_value)"
+                + " VALUES ('shared', 'master', 'k', 'v')")
+        .update();
+    assertThatThrownBy(() -> service.remove("shared")).hasMessageContaining("값(초안 포함)이 남아");
+
+    jdbc.sql("DELETE FROM config_property").update();
+    service.remove("shared");
+    assertThat(service.definitions()).isEmpty();
+    assertThatThrownBy(() -> service.remove("shared")).hasMessageContaining("Bundle 이 아닙니다");
   }
 }

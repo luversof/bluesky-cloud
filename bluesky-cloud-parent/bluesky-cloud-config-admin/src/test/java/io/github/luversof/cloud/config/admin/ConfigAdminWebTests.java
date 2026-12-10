@@ -123,7 +123,9 @@ class ConfigAdminWebTests {
                     stringContainsInOrder(
                         "refresh 보내기",
                         "data-bundle=\"shared-one\"",
-                        "data-bundle=\"shared-two\"")));
+                        "data-bundle=\"shared-two\"",
+                        "Bundle 변경 이력 (1)",
+                        "<td>allowed-user</td>")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
         .andExpect(
             content()

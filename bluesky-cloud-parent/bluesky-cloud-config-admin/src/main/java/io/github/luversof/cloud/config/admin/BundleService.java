@@ -1,5 +1,8 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -21,6 +24,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class BundleService {
 
   private static final int MAX_LENGTH = 50;
+
+  private static final DateTimeFormatter FORMAT =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+  /** 앱의 Bundle 목록을 바꾼 한 번. before · after 는 적용 순서. */
+  public record Change(
+      List<String> before, List<String> after, OffsetDateTime changedAt, String changedBy) {
+
+    /** 서버 시간대로 보인다. */
+    public String changedAtText() {
+      return changedAt.atZoneSameInstant(ZoneId.systemDefault()).format(FORMAT);
+    }
+  }
 
   private final JdbcClient jdbc;
 
@@ -83,12 +99,64 @@ public class BundleService {
   }
 
   /**
-   * 한 줄에 Bundle 이름 하나. 빈 줄과 {@code #} 줄은 건너뛴다.
+   * Bundle 정의를 지운다. 되돌릴 수 없는 값 삭제를 피하려고, 쓰는 앱이 없고 값(운영 · 초안)도 없을 때만 지운다.
    *
+   * @throws IllegalArgumentException Bundle 이 아니거나, 쓰는 앱이 있거나, 값이 남아 있으면. 지우지 않는다
+   */
+  @Transactional
+  public void remove(String name) {
+    if (!definitions().contains(name)) {
+      throw new IllegalArgumentException(name + " 는 Bundle 이 아닙니다.");
+    }
+    var users =
+        jdbc.sql(
+                "SELECT application FROM config_bundle WHERE bundle = :bundle ORDER BY application")
+            .param("bundle", name)
+            .query(String.class)
+            .list();
+    if (!users.isEmpty()) {
+      throw new IllegalArgumentException(
+          name + " 를 쓰는 앱이 있습니다(" + String.join(", ", users) + "). 그 앱 편집 화면에서 먼저 빼세요.");
+    }
+    var values =
+        jdbc.sql(
+                "SELECT (SELECT COUNT(*) FROM config_property WHERE application = :bundle)"
+                    + " + (SELECT COUNT(*) FROM config_property_draft WHERE application = :bundle)")
+            .param("bundle", name)
+            .query(Long.class)
+            .single();
+    if (values > 0) {
+      throw new IllegalArgumentException(
+          name + " 에 값(초안 포함)이 남아 있습니다. 편집 화면에서 값을 모두 지우고 반영한 뒤 지우세요.");
+    }
+    jdbc.sql("DELETE FROM config_bundle_definition WHERE bundle = :bundle")
+        .param("bundle", name)
+        .update();
+  }
+
+  /** 앱의 Bundle 목록을 바꾼 이력, 최근 것부터. */
+  public List<Change> history(String application) {
+    return jdbc.sql(
+            "SELECT before_bundles, after_bundles, changed_at, changed_by FROM config_bundle_history"
+                + " WHERE application = :application ORDER BY id DESC")
+        .param("application", application)
+        .query((rs, rowNum) ->
+            new Change(
+                lines(rs.getString("before_bundles")),
+                lines(rs.getString("after_bundles")),
+                rs.getObject("changed_at", OffsetDateTime.class),
+                rs.getString("changed_by")))
+        .list();
+  }
+
+  /**
+   * 한 줄에 Bundle 이름 하나. 빈 줄과 {@code #} 줄은 건너뛴다. 목록이 달라졌으면 이력을 남긴다.
+   *
+   * @param changedBy 바꾼 사람(GitHub login)
    * @throws IllegalArgumentException 읽을 수 없거나, 정의하지 않은 이름이거나, Bundle 이 Bundle 을 포함하게 되면. 저장하지 않는다
    */
   @Transactional
-  public void save(String application, String text) {
+  public void save(String application, String text, String changedBy) {
     var bundles = parse(application, text);
     var defined = definitions();
     if (!bundles.isEmpty() && defined.contains(application)) {
@@ -99,6 +167,20 @@ public class BundleService {
         throw new IllegalArgumentException(bundle + " 는 Bundle 이 아닙니다. Bundle 화면에서 먼저 추가하세요.");
       }
     }
+    var before = bundles(application);
+    if (before.equals(bundles)) {
+      return;
+    }
+    jdbc.sql(
+            "INSERT INTO config_bundle_history (application, before_bundles, after_bundles, changed_at,"
+                + " changed_by) VALUES (?, ?, ?, ?, ?)")
+        .params(
+            application,
+            String.join("\n", before),
+            String.join("\n", bundles),
+            OffsetDateTime.now(),
+            changedBy)
+        .update();
     jdbc.sql("DELETE FROM config_bundle WHERE application = :application")
         .param("application", application)
         .update();
@@ -111,6 +193,10 @@ public class BundleService {
           .param("position", ++position)
           .update();
     }
+  }
+
+  private static List<String> lines(String text) {
+    return text.isEmpty() ? List.of() : List.of(text.split("\n"));
   }
 
   static List<String> parse(String application, String text) {

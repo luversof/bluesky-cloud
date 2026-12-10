@@ -54,7 +54,7 @@ class PreviewServiceTests {
     var bundleService = new BundleService(jdbc);
     bundleService.define("bundle-a");
     bundleService.define("bundle-b");
-    bundleService.save("my-app", "bundle-a\nbundle-b");
+    bundleService.save("my-app", "bundle-a\nbundle-b", null);
     for (var application : List.of("application", "bundle-a", "bundle-b", "my-app")) {
       live(application, null, "who", application);
       live(application, "k8sdev", "who.k8s", application);

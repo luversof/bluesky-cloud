@@ -5,13 +5,13 @@
 @param String error
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "Bundle", content = @`
-	@template._components.ui.pageHeader(title = "Bundle", description = "여러 앱이 함께 쓰는 설정 묶음입니다. 값은 Bundle 이름으로 열어 편집하고, 앱에는 그 앱 편집 화면의 Bundle 태그로 넣습니다.")
+	@template._components.ui.pageHeader(title = "Bundle", description = "여러 앱이 함께 쓰는 설정 묶음입니다. 값은 Bundle 이름으로 열어 편집하고, 앱에는 그 앱 편집 화면의 Bundle 태그로 넣습니다. 쓰는 앱이 없고 값이 없는 Bundle 만 지울 수 있습니다.")
 	@if(error != null)
 		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
 	@endif
 	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
 		<table class="table table-sm" aria-label="Bundle">
-			<thead><tr><th>Bundle</th><th>profile · 키</th><th>포함한 앱</th><th class="text-right">키</th><th class="text-right">초안</th></tr></thead>
+			<thead><tr><th>Bundle</th><th>profile · 키</th><th>포함한 앱</th><th class="text-right">키</th><th class="text-right">초안</th><th></th></tr></thead>
 			<tbody>
 				@for(var entry : directory.bundles())
 					<tr data-bundle="${entry.name()}">
@@ -30,10 +30,21 @@
 						</td>
 						<td class="text-right tabular-nums">${entry.liveCount()}</td>
 						<td class="text-right tabular-nums">@if(entry.draftCount() > 0)<span class="badge badge-sm badge-warning">${entry.draftCount()}</span>@else<span class="hint">0</span>@endif</td>
+						<td class="text-right">
+							@if(entry.usedBy().isEmpty() && entry.liveCount() == 0 && entry.draftCount() == 0)
+								<form method="post" action="/bundle-list/remove">
+									@template._components.ui.csrf(csrf = csrf)
+									<input type="hidden" name="name" value="${entry.name()}">
+									<button type="submit" class="btn btn-xs btn-ghost" aria-label="${entry.name()} 지우기">지우기</button>
+								</form>
+							@else
+								<span class="hint" title="쓰는 앱이 없고 값이 없어야 지울 수 있습니다">-</span>
+							@endif
+						</td>
 					</tr>
 				@endfor
 				@if(directory.bundles().isEmpty())
-					@template._components.ui.emptyState(message = "Bundle 이 없습니다. 아래에서 추가하세요.", colspan = 5)
+					@template._components.ui.emptyState(message = "Bundle 이 없습니다. 아래에서 추가하세요.", colspan = 6)
 				@endif
 			</tbody>
 		</table>
