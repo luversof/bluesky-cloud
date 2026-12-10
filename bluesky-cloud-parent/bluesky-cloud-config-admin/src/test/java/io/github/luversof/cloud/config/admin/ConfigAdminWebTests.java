@@ -113,9 +113,17 @@ class ConfigAdminWebTests {
                 .param("text", "shared-one\nshared-two")
                 .with(ALLOWED)
                 .with(csrf()))
-        .andExpect(redirectedUrl("/refresh?application=web-bundle-app&profile=&label=master"));
-    mvc.perform(get("/bundles?application=web-bundle-app").with(ALLOWED))
-        .andExpect(content().string(containsString(">shared-one\nshared-two</textarea>")));
+        .andExpect(
+            redirectedUrl(
+                "/edit?application=web-bundle-app&profile=&label=master&bundlesSaved=true"));
+    mvc.perform(get("/edit?application=web-bundle-app&bundlesSaved=true").with(ALLOWED))
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(
+                        "refresh 보내기",
+                        "data-bundle=\"shared-one\"",
+                        "data-bundle=\"shared-two\"")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
         .andExpect(
             content()
@@ -139,7 +147,7 @@ class ConfigAdminWebTests {
                         "data-new")));
     mvc.perform(get("/bundle-list").with(ALLOWED))
         .andExpect(content().string(containsString("data-bundle=\"shared-two\"")))
-        .andExpect(content().string(containsString("title=\"web-bundle-app 의 Bundle 설정\"")));
+        .andExpect(content().string(containsString("title=\"web-bundle-app 편집\"")));
   }
 
   @Test

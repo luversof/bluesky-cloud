@@ -89,13 +89,7 @@ public class ConfigAdminController {
     return "redirect:/bundle-list";
   }
 
-  /** 앱이 포함하는 Bundle 목록. profile · label 과 상관없이 앱 단위다. */
-  @GetMapping("/bundles")
-  public String bundles(@ModelAttribute ConfigTarget target, Model model) {
-    return bundlesView(
-        target, String.join("\n", bundleService.bundles(target.application())), null, model);
-  }
-
+  /** 앱이 포함하는 Bundle 목록(한 줄에 하나, 순서대로). profile · label 과 상관없이 앱 단위로 바로 적용된다. */
   @PostMapping("/bundles")
   public String saveBundles(
       @ModelAttribute ConfigTarget target,
@@ -106,9 +100,9 @@ public class ConfigAdminController {
       bundleService.save(target.application(), text);
     } catch (IllegalArgumentException exception) {
       response.setStatus(HttpStatus.BAD_REQUEST.value());
-      return bundlesView(target, text, exception.getMessage(), model);
+      return editView(target, service.text(target), exception.getMessage(), model);
     }
-    return redirect("/refresh", target);
+    return redirect("/edit", target) + "&bundlesSaved=true";
   }
 
   /** decrypt 면 {cipher} 값을 풀어 textarea 밖에 읽기 전용으로 보인다(textarea 는 늘 암호문). */
@@ -116,8 +110,10 @@ public class ConfigAdminController {
   public String edit(
       @ModelAttribute ConfigTarget target,
       @RequestParam(defaultValue = "false") boolean decrypt,
+      @RequestParam(defaultValue = "false") boolean bundlesSaved,
       Model model) {
     var view = editView(target, service.text(target), null, model);
+    model.addAttribute("bundlesSaved", bundlesSaved);
     model.addAttribute(
         "decrypted", decrypt ? cipherService.decrypt(service.afterPublish(target)) : null);
     return view;
@@ -230,14 +226,6 @@ public class ConfigAdminController {
         "labels", targets.stream().map(ConfigTarget::label).distinct().sorted().toList());
     model.addAttribute("decrypted", null);
     return "edit";
-  }
-
-  private String bundlesView(ConfigTarget target, String text, String error, Model model) {
-    model.addAttribute("target", target);
-    model.addAttribute("text", text);
-    model.addAttribute("error", error);
-    model.addAttribute("available", bundleService.definitions());
-    return "bundles";
   }
 
   private String bundleListView(String name, String error, Model model) {

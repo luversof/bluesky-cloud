@@ -5,7 +5,7 @@
 @param String error
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "Bundle", content = @`
-	@template._components.ui.pageHeader(title = "Bundle", description = "여러 앱이 함께 쓰는 설정 묶음입니다. 값은 Bundle 이름으로 열어 편집하고, 앱에는 그 앱 편집 화면의 \"Bundle\" 단추에서 넣습니다.")
+	@template._components.ui.pageHeader(title = "Bundle", description = "여러 앱이 함께 쓰는 설정 묶음입니다. 값은 Bundle 이름으로 열어 편집하고, 앱에는 그 앱 편집 화면의 Bundle 태그로 넣습니다.")
 	@if(error != null)
 		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
 	@endif
@@ -23,7 +23,7 @@
 							@else
 								<span class="flex flex-wrap gap-1">
 									@for(var application : entry.usedBy())
-										<a class="badge badge-sm hover:underline" href="/bundles?${new ConfigTarget(application, null, ConfigTarget.DEFAULT_LABEL).query()}" title="${application} 의 Bundle 설정">${application}</a>
+										<a class="badge badge-sm hover:underline" href="/edit?${new ConfigTarget(application, null, ConfigTarget.DEFAULT_LABEL).query()}" title="${application} 편집">${application}</a>
 									@endfor
 								</span>
 							@endif

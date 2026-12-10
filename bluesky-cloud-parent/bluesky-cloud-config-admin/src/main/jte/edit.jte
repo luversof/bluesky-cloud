@@ -7,6 +7,7 @@
 @param java.util.List<io.github.luversof.cloud.config.admin.PreviewService.Layer> layers
 @param io.github.luversof.cloud.config.admin.ConfigDirectory.View directory
 @param java.util.List<String> profiles
+@param boolean bundlesSaved = false
 @param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
 @param org.springframework.security.web.csrf.CsrfToken csrf
@@ -41,11 +42,40 @@
 		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
 		@if(decrypted == null)<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">암호문만 보기</a>@endif
-		<a class="btn btn-sm btn-ghost" href="/bundles?${target.query()}">Bundle (${bundles.size()})</a>
 		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 	`)
 	@if(error != null)
 		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
+	@endif
+	@if(bundlesSaved)
+		<div class="alert alert-info mb-4" role="status"><span class="min-w-0 flex-1">Bundle 을 바꿨습니다. 앱이 바로 쓰려면 refresh 를 보내세요.</span><a class="btn btn-sm" href="/refresh?${target.query()}">refresh 보내기</a></div>
+	@endif
+	@if(!target.application().equals(directory.common().name()) && !directory.isBundle(target.application()))
+		<form method="post" action="/bundles" class="flex flex-wrap items-center gap-2 mb-4" aria-label="함께 받는 Bundle" data-bundle-tags>
+			@template._components.ui.targetFields(target = target)
+			@template._components.ui.csrf(csrf = csrf)
+			<input type="hidden" name="text">
+			<span class="text-sm font-semibold">Bundle</span>
+			@for(var item : gg.jte.support.ForSupport.of(bundles))
+				!{var name = item.get();}
+				<span class="badge gap-0.5 pr-0.5" data-bundle="${name}">
+					<button type="button" class="btn btn-xs btn-ghost px-1" data-move="-1" aria-label="${name} 앞으로" disabled="${item.isFirst()}">‹</button>
+					<span class="mono">${name}</span>
+					<button type="button" class="btn btn-xs btn-ghost px-1" data-move="1" aria-label="${name} 뒤로" disabled="${item.isLast()}">›</button>
+					<button type="button" class="btn btn-xs btn-ghost px-1" data-remove aria-label="${name} 빼기">×</button>
+				</span>
+			@endfor
+			!{var addable = directory.bundles().stream().map(entry -> entry.name()).filter(name -> !bundles.contains(name)).toList();}
+			@if(!addable.isEmpty())
+				<select class="input mono w-auto h-7 py-0 pr-8 text-sm" aria-label="Bundle 추가" data-add>
+					<option value="">+ Bundle 추가</option>
+					@for(var name : addable)<option value="${name}">${name}</option>@endfor
+				</select>
+			@elseif(bundles.isEmpty())
+				<span class="hint">정의한 Bundle 이 없습니다. <a class="link" href="/bundle-list">Bundle 메뉴</a>에서 먼저 만드세요.</span>
+			@endif
+			<span class="hint">뒤가 이깁니다. 모든 profile · label 에 함께 적용되고, 바꾸면 바로 저장됩니다.</span>
+		</form>
 	@endif
 	<p class="hint mb-2">아래 순서로 읽어 합칩니다. 같은 키는 아래쪽 값이 이깁니다. 위 출처는 이 화면에서 고치지 않습니다 - 이름을 누르면 그 출처를 엽니다.</p>
 	<div class="grid gap-2 mb-3" data-layers>

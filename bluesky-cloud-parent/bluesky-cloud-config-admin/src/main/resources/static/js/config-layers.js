@@ -20,6 +20,33 @@
 		}
 	}
 
+	// Bundle 태그: 순서 바꾸기 · 빼기 · 더하기 모두 목록을 한 줄에 하나로 모아 바로 저장한다
+	const tags = document.querySelector("[data-bundle-tags]");
+	if (tags) {
+		const save = (names) => {
+			tags.elements.text.value = names.join("\n");
+			tags.submit();
+		};
+		const names = () => [...tags.querySelectorAll("[data-bundle]")].map((tag) => tag.dataset.bundle);
+		tags.addEventListener("click", (event) => {
+			const button = event.target.closest("button");
+			const tag = button?.closest("[data-bundle]");
+			if (!tag) return;
+			const list = names();
+			const at = list.indexOf(tag.dataset.bundle);
+			if (button.hasAttribute("data-remove")) {
+				list.splice(at, 1);
+			} else {
+				const to = at + Number(button.dataset.move);
+				[list[at], list[to]] = [list[to], list[at]];
+			}
+			save(list);
+		});
+		tags.querySelector("[data-add]")?.addEventListener("change", (event) => {
+			if (event.target.value) save([...names(), event.target.value]);
+		});
+	}
+
 	const textarea = document.querySelector("[data-target-text]");
 	const backdrop = document.querySelector("[data-target-backdrop]");
 	if (!textarea || !backdrop) return;
