@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.core.ParameterizedTypeReference;
@@ -83,8 +84,18 @@ public class RefreshService {
 
   private final RestClient restClient;
 
-  public RefreshService(DiscoveryClient discoveryClient) {
+  /** 비어 있지 않으면 인스턴스 주소의 host 를 이것으로 바꾼다(port 는 그대로). */
+  private final String instanceHost;
+
+  /**
+   * @param instanceHost 로컬에서 띄운 Config Admin 은 pod IP 에 닿지 않는다. k8s 서비스는 nodePort 가 port 와 같으므로
+   *     localdev 에서 localhost 로 바꿔 보낸다({@code config-admin.instance-host})
+   */
+  public RefreshService(
+      DiscoveryClient discoveryClient,
+      @Value("${config-admin.instance-host:}") String instanceHost) {
     this.discoveryClient = discoveryClient;
+    this.instanceHost = instanceHost;
     var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     var factory = new JdkClientHttpRequestFactory(http);
     factory.setReadTimeout(Duration.ofSeconds(30));
@@ -95,7 +106,7 @@ public class RefreshService {
   public List<Instance> instances() {
     return discoveryClient.getServices().stream()
         .flatMap(serviceId -> instancesOf(discoveryClient, serviceId).stream())
-        .map(RefreshService::toInstance)
+        .map(this::toInstance)
         .distinct()
         .sorted(Comparator.comparing(Instance::serviceId).thenComparing(Instance::instanceId))
         .toList();
@@ -199,8 +210,15 @@ public class RefreshService {
     return values;
   }
 
-  private static Instance toInstance(ServiceInstance instance) {
-    var uri = instance.getUri().toString();
+  private Instance toInstance(ServiceInstance instance) {
+    var uri =
+        instanceHost.isEmpty()
+            ? instance.getUri().toString()
+            : instance.getUri().getScheme()
+                + "://"
+                + instanceHost
+                + ":"
+                + instance.getUri().getPort();
     return new Instance(
         instance.getServiceId(),
         instance.getInstanceId() == null ? uri : instance.getInstanceId(),

@@ -65,7 +65,8 @@ class RefreshServiceTests {
                     List.of(
                         instance("gate-service", "gate-1", up + "/"),
                         // nothing listens on port 1
-                        instance("gate-service", "gate-2", "http://127.0.0.1:1")))));
+                        instance("gate-service", "gate-2", "http://127.0.0.1:1")))),
+            "");
   }
 
   @AfterEach
@@ -79,6 +80,16 @@ class RefreshServiceTests {
         .extracting(RefreshService.Instance::key)
         .containsExactly("board-service/board-1", "gate-service/gate-1", "gate-service/gate-2");
     assertThat(service.instances().get(1).uri()).doesNotEndWith("/");
+  }
+
+  @Test
+  void instanceHostReplacesTheDiscoveredHostAndKeepsThePort() {
+    var local =
+        new RefreshService(
+            discovery(
+                Map.of("board", List.of(instance("board", "board-1", "http://10.42.0.9:30133")))),
+            "localhost");
+    assertThat(local.instances().get(0).uri()).isEqualTo("http://localhost:30133");
   }
 
   @Test
@@ -104,7 +115,7 @@ class RefreshServiceTests {
             return List.of("board-service");
           }
         };
-    assertThat(new RefreshService(listed).instances())
+    assertThat(new RefreshService(listed, "").instances())
         .extracting(RefreshService.Instance::key)
         .containsExactly("board-service/board-1");
   }

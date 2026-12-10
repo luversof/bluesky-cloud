@@ -30,7 +30,7 @@
 						<td class="mono">${result.instance().uri()}</td>
 						<td>
 							@if(!result.ok())<span class="text-error text-sm">${result.error()}</span>
-							@elseif(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>
+							@elseif(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@if(result.envError() != null)<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>@endif
 							@elseif(result.changes().isEmpty())
 								<code class="mono">${String.join(", ", result.changedKeys())}</code>
 								<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>
