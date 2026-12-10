@@ -28,13 +28,13 @@
 			</select>
 			<span class="hint text-base">/</span>
 			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="profile" aria-label="profile" data-new-prompt="새 profile 이름">
-				<option value="" selected="${target.profile() == null}">(profile 없음)</option>
-				@for(var profile : profiles)<option value="${profile}" selected="${profile.equals(target.profile())}">${profile}</option>@endfor
+				<option value="" selected="${target.profile() == null}">(profile 없음)${directory.counts(new ConfigTarget(app, null, target.label()))}</option>
+				@for(var profile : profiles)<option value="${profile}" selected="${profile.equals(target.profile())}">${profile}${directory.counts(new ConfigTarget(app, profile, target.label()))}</option>@endfor
 				<option value="" data-new>+ 새 profile…</option>
 			</select>
 			<span class="hint text-base">/</span>
 			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="label" aria-label="label" data-new-prompt="새 label 이름">
-				@for(var label : labels)<option value="${label}" selected="${label.equals(target.label())}">${label}</option>@endfor
+				@for(var label : labels)<option value="${label}" selected="${label.equals(target.label())}">${label}${directory.counts(new ConfigTarget(app, target.profile(), label))}</option>@endfor
 				<option value="" data-new>+ 새 label…</option>
 			</select>
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
@@ -129,7 +129,7 @@
 			<div class="relative">
 				<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
 				<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
-					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-target-text>${text}</textarea>
+					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-target-text="${target.application()}${target.profile() == null ? "" : "-" + target.profile()}">${text}</textarea>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="hint">빈 줄과 # 으로 시작하는 줄은 건너뜁니다. {cipher} 값은 그대로 둡니다.</span>
@@ -138,6 +138,7 @@
 		</form>
 	`)
 	@template._components.ui.card(title = "최종 값", description = "위 출처와 이 화면의 글을 받는 순서대로 합친, 앱이 실제로 받는 값입니다. 고치는 대로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값을 함께 보입니다.", cssClass = "mt-4 overflow-x-auto", content = @`
+		<input type="search" class="input input-sm w-72 mb-3" placeholder="키나 값으로 찾기" aria-label="최종 값에서 찾기" data-final-filter>
 		<table class="table table-sm table-fixed min-w-[48rem]" aria-label="최종 값">
 			<colgroup><col class="w-[28%]"><col class="w-[34%]"><col class="w-[14%]"><col class="w-[24%]"></colgroup>
 			<thead><tr><th>키</th><th>값</th><th>출처</th><th>덮어쓴 값</th></tr></thead>

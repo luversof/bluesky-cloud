@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
@@ -49,6 +50,20 @@ public class ConfigDirectory {
 
     public boolean isBundle(String name) {
       return bundles.stream().anyMatch(entry -> entry.name().equals(name));
+    }
+
+    /** 고르기 목록에 붙이는 " · 키 N · 초안 M", 그 대상에 값도 초안도 없으면 빈 글. */
+    public String counts(ConfigTarget target) {
+      return Stream.concat(
+              Stream.of(common), Stream.concat(bundles.stream(), applications.stream()))
+          .flatMap(entry -> entry.targets().stream())
+          .filter(summary -> summary.target().equals(target))
+          .findFirst()
+          .map(summary ->
+              " · 키 "
+                  + summary.liveCount()
+                  + (summary.draftCount() > 0 ? " · 초안 " + summary.draftCount() : ""))
+          .orElse("");
     }
   }
 

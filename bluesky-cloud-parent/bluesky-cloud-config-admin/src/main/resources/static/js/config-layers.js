@@ -51,7 +51,7 @@
 	const backdrop = document.querySelector("[data-target-backdrop]");
 	if (!textarea || !backdrop) return;
 	const layers = [...document.querySelectorAll("[data-layer]")];
-	const THIS = "이 화면";
+	const THIS = textarea.dataset.targetText || "이 화면"; // 편집 중인 출처 이름
 
 	// ConfigEditService.parse 와 같은 규칙: 빈 줄 · # 줄은 건너뛰고, 첫 = 앞이 키
 	const keyOf = (line) => {
@@ -114,6 +114,27 @@
 		td.textContent = text;
 		return td;
 	};
+	// 긴 값({cipher} 등)은 앞부분만 보이고 눌러서 펼친다
+	const LONG = 80;
+	const valueCell = (text) => {
+		if (text.length <= LONG) return cell(text, "mono");
+		const td = cell("", "mono");
+		const details = document.createElement("details");
+		const summary = document.createElement("summary");
+		summary.className = "cursor-pointer";
+		summary.textContent = `${text.slice(0, 48)}… (${text.length}자)`;
+		details.append(summary, text);
+		td.append(details);
+		return td;
+	};
+	const filter = document.querySelector("[data-final-filter]");
+	const applyFilter = () => {
+		const query = filter?.value.trim().toLowerCase() ?? "";
+		for (const row of finalBody.querySelectorAll("tr[data-final-key]")) {
+			row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query);
+		}
+	};
+	filter?.addEventListener("input", applyFilter);
 	const renderFinal = (lines) => {
 		if (!finalBody) return;
 		const stack = new Map();
@@ -137,7 +158,7 @@
 			tr.dataset.finalKey = key;
 			tr.append(
 				cell(key, "mono"),
-				cell(winner.value, "mono"),
+				valueCell(winner.value),
 				cell(winner.source, "mono"),
 				cell(entries.slice(0, -1).reverse().map((entry) => `${entry.source} = ${entry.value}`).join("\n"), "mono hint"),
 			);
@@ -152,6 +173,7 @@
 			rows.push(tr);
 		}
 		finalBody.replaceChildren(...rows);
+		applyFilter();
 	};
 	const sync = () => {
 		backdrop.scrollTop = textarea.scrollTop;

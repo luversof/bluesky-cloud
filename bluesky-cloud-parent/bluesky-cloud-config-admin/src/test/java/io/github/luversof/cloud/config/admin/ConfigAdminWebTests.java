@@ -54,6 +54,7 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString(">web-test</option>")));
     mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
         .andExpect(content().string(containsString(">greeting=hello\n</textarea>")))
+        .andExpect(content().string(containsString(">(profile 없음) · 키 1</option>")))
         .andExpect(content().string(containsString("name=\"_csrf\"")));
 
     mvc.perform(stage("greeting=hi\nbroken line").with(ALLOWED).with(csrf()))
