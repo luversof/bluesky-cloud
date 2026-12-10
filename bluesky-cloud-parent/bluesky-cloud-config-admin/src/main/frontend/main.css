@@ -25,7 +25,9 @@
 	.app-nav-link:hover { color: var(--color-base-content); background-color: var(--color-base-200); }
 	.app-nav-link[aria-current="page"] { background-color: var(--color-base-300); color: var(--color-base-content); font-weight: 600; }
 	/* 왼쪽 메뉴: 지금 것은 aria-current 로 눌린 모양 */
-	.side-link { display: block; border-radius: var(--radius-field, 0.25rem); padding: 0.25rem 0.625rem; }
+	.side-link { display: flex; align-items: center; gap: 0.5rem; border-radius: var(--radius-field, 0.25rem); padding: 0.25rem 0.625rem; }
+	.side-link > svg { flex: none; opacity: 0.7; }
+	.side-link[aria-current] > svg { opacity: 1; }
 	.side-link:hover { background-color: var(--color-base-200); }
 	.side-link[aria-current] { background-color: var(--color-base-300); font-weight: 600; }
 	/* 편집 화면의 위 출처: 한 줄에 키 하나, 아래 출처가 덮은 줄은 지우고 누가 덮었는지 단다 */

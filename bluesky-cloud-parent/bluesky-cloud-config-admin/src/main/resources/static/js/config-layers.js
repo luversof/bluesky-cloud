@@ -137,9 +137,9 @@
 		td.textContent = text;
 		return td;
 	};
-	// 긴 값({cipher} 등)은 앞부분만 보이고 눌러서 펼친다
+	// 긴 값({cipher} 등)은 앞부분만 보이고 눌러서 펼친다. 표는 고칠 때마다 다시 그리므로 펼침은 키마다 직접 기억한다(ui.js 와 같은 저장 키 모양)
 	const LONG = 80;
-	const valueCell = (text) => {
+	const valueCell = (text, key) => {
 		if (text.length <= LONG) return cell(text, "mono");
 		const td = cell("", "mono");
 		const details = document.createElement("details");
@@ -147,6 +147,9 @@
 		summary.className = "cursor-pointer";
 		summary.textContent = `${text.slice(0, 48)}… (${text.length}자)`;
 		details.append(summary, text);
+		const remember = `config-admin.open.final.${key}`;
+		details.open = localStorage.getItem(remember) === "1";
+		details.addEventListener("toggle", () => localStorage.setItem(remember, details.open ? "1" : "0"));
 		td.append(details);
 		return td;
 	};
@@ -181,7 +184,7 @@
 			tr.dataset.finalKey = key;
 			tr.append(
 				cell(key, "mono"),
-				valueCell(winner.value),
+				valueCell(winner.value, key),
 				cell(winner.source, "mono"),
 				cell(entries.slice(0, -1).reverse().map((entry) => `${entry.source} = ${entry.value}`).join("\n"), "mono hint"),
 			);
