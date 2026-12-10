@@ -108,6 +108,8 @@
 						<div class="flex flex-wrap items-center gap-3 my-2">
 							<input type="search" class="input input-sm w-full max-w-sm" placeholder="키, 값 검색" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 검색" data-prop-filter>
 							<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-only-pending> 바뀔 값만 보기</label>
+							!{var rawUrl = "/refresh/raw?instance=" + java.net.URLEncoder.encode(snapshot.instance().key(), java.nio.charset.StandardCharsets.UTF_8) + "&source=";}
+							<span class="text-sm">원본 데이터 보기: <a class="link" href="${rawUrl + "ENV"}" target="_blank" title="앱의 /actuator/env 응답(새 탭)">앱 설정</a>@if(snapshot.configServer() != null) · <a class="link" href="${rawUrl + "CONFIG_SERVER"}" target="_blank" title="${snapshot.configServer()} 응답(새 탭)">config server</a>@endif</span>
 						</div>
 						<div class="mt-2 mb-3" data-pending>
 							@if(snapshot.pendingError() != null)

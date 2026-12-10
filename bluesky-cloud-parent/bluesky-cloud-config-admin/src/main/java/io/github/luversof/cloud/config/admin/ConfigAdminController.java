@@ -7,6 +7,8 @@ import java.util.stream.Stream;
 import org.springframework.beans.BeanInstantiationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Controller;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 대상 목록 → 편집(초안) → 바뀐 점 확인 → 반영 → refresh 보내기 → 이력. 대상은 매 요청 application · profile · label 로 받는다.
@@ -28,6 +32,9 @@ import jakarta.servlet.http.HttpServletResponse;
 public class ConfigAdminController {
 
   private static final int RECENT_HISTORY = 100;
+
+  private static final JsonMapper PRETTY =
+      JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
   private final ConfigEditService service;
 
@@ -207,6 +214,31 @@ public class ConfigAdminController {
   public List<RefreshService.Endpoints> endpoints(
       @RequestParam(name = "instance") Set<String> instances) {
     return refreshService.endpoints(instances);
+  }
+
+  /** 설정 조회의 원본 데이터(JSON, 비밀값은 가림)를 새 탭에 보인다. */
+  @GetMapping("/refresh/raw")
+  @ResponseBody
+  public ResponseEntity<String> raw(
+      @RequestParam String instance, @RequestParam RefreshService.Raw source) {
+    try {
+      return refreshService
+          .raw(instance, source)
+          .map(body ->
+              ResponseEntity.ok()
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .body(PRETTY.writeValueAsString(body)))
+          .orElseGet(
+              () -> text(HttpStatus.NOT_FOUND, "지금 Eureka 에 없는 인스턴스입니다. Pod 화면에서 다시 골라 주세요."));
+    } catch (Exception exception) {
+      return text(HttpStatus.BAD_GATEWAY, "원본 데이터를 읽지 못했습니다: " + exception.getMessage());
+    }
+  }
+
+  private static ResponseEntity<String> text(HttpStatus status, String message) {
+    return ResponseEntity.status(status)
+        .contentType(new MediaType("text", "plain", java.nio.charset.StandardCharsets.UTF_8))
+        .body(message);
   }
 
   /** action=read 면 refresh 없이 설정만 읽는다(화면은 읽은 뒤에만 보내기를 연다). 그 밖(send)이면 보낸다. */

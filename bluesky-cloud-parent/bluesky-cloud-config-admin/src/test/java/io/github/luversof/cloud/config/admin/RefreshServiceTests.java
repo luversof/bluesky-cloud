@@ -101,6 +101,21 @@ class RefreshServiceTests {
   }
 
   @Test
+  void rawIsTheOriginalResponseWithSecretsMasked() {
+    assertThat(
+            service.raw("board-service/board-1", RefreshService.Raw.ENV).orElseThrow().toString())
+        .contains("cfg-a", "lost", "db.password=******")
+        .doesNotContain("p1");
+    assertThat(
+            service
+                .raw("board-service/board-1", RefreshService.Raw.CONFIG_SERVER)
+                .orElseThrow()
+                .toString())
+        .contains("cfg-a2", "added");
+    assertThat(service.raw("board-service/gone", RefreshService.Raw.ENV)).isEmpty();
+  }
+
+  @Test
   void instanceHostReplacesTheDiscoveredHostAndKeepsThePort() {
     var local =
         new RefreshService(

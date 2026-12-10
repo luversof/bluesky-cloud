@@ -259,6 +259,39 @@ public class RefreshService {
     }
   }
 
+  /** 설정 조회의 원본 응답: 앱의 {@code /actuator/env}, 또는 그 앱이 refresh 때 읽을 config server 응답. */
+  public enum Raw {
+    ENV,
+    CONFIG_SERVER
+  }
+
+  /**
+   * 원본 응답 그대로, 비밀값만 화면과 같은 규칙으로 가린다. Pod 주소는 브라우저에서 닿지 않아 여기서 읽는다.
+   *
+   * @param key 인스턴스의 {@link Instance#key()}. 목록에 없으면 빈 값
+   */
+  public java.util.Optional<Object> raw(String key, Raw raw) {
+    return instances().stream()
+        .filter(instance -> instance.key().equals(key))
+        .findFirst()
+        .map(instance -> {
+          var uri =
+              raw == Raw.ENV ? instance.actuator() + "/env" : configServerUrl(readEnv(instance));
+          return mask(restClient.get().uri(URI.create(uri)).retrieve().body(Map.class));
+        });
+  }
+
+  private static Object mask(Object node) {
+    if (node instanceof Map<?, ?> map) {
+      var masked = new java.util.LinkedHashMap<Object, Object>();
+      map.forEach((key, value) ->
+          masked.put(
+              key, SECRET_KEY.matcher(String.valueOf(key)).matches() ? "******" : mask(value)));
+      return masked;
+    }
+    return node instanceof List<?> list ? list.stream().map(RefreshService::mask).toList() : node;
+  }
+
   private Snapshot read(Instance instance) {
     Env env;
     try {
