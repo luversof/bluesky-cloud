@@ -78,7 +78,9 @@ class ConfigAdminWebTests {
         .andExpect(
             content().string(containsString("data-pick-key=\"web-test-service/web-test-1\"")));
     mvc.perform(
-            form(post("/refresh"), "&mode=REFRESH&instance=web-test-service%2Fweb-test-1")
+            form(
+                    post("/refresh"),
+                    "&mode=REFRESH&instance=web-test-service%2Fweb-test-1&send=web-test-service%2Fweb-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
         .andExpect(status().isOk())
@@ -235,7 +237,26 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(
             content().string(containsString("data-read-keys=\"web-test-service/web-test-1\"")))
+        // 읽지 못한 곳은 바뀔 값을 모르므로 refresh 요청에 넣은 채로 시작한다
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "name=\"send\" value=\"web-test-service/web-test-1\" form=\"refresh-form\" data-send-pick data-pending=\"-1\" checked")))
         .andExpect(content().string(not(containsString("refresh 결과"))));
+  }
+
+  @Test
+  void refreshGoesOnlyToTheCheckedInstances() throws Exception {
+    mvc.perform(
+            post("/refresh")
+                .param("action", "send")
+                .param("mode", "REFRESH")
+                .param("instance", "web-test-service/web-test-1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("0곳에 refresh 를 요청했습니다")));
   }
 
   @Test
@@ -245,6 +266,7 @@ class ConfigAdminWebTests {
                 .param("action", "send")
                 .param("mode", "REFRESH")
                 .param("instance", "web-test-service/web-test-1")
+                .param("send", "web-test-service/web-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
         .andExpect(status().isOk())

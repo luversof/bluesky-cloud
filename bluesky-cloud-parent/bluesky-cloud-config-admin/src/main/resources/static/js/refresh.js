@@ -5,6 +5,7 @@
 	const items = form.querySelector("[data-picklist-items]");
 	const count = form.querySelector("[data-chip-count]");
 	const send = form.querySelector("[data-send]");
+	const sendCount = form.querySelector("[data-send-count]");
 	const read = form.querySelector("[data-read]");
 	const modes = [...form.querySelectorAll("input[name=mode]")];
 	const note = form.querySelector("[data-endpoint-note]");
@@ -33,9 +34,18 @@
 		// 설정 조회로 바뀔 값을 본 인스턴스 그대로일 때만 보낼 수 있다
 		const readKeys = form.dataset.readKeys ? form.dataset.readKeys.split("\n") : [];
 		const sameAsRead = keys.length === readKeys.length && keys.every((key) => readKeys.includes(key));
-		send.disabled = keys.length === 0 || modes.every((radio) => radio.disabled) || !sameAsRead;
+		// 설정 조회 결과에서 「refresh 요청에 넣기」를 체크한 곳에만 보낸다
+		const picks = [...document.querySelectorAll("[data-send-pick]")].filter((pick) => pick.checked);
+		// 체크한 곳 모두 바뀔 값이 0개면(확인 못 한 곳 -1 은 빼고) 단추를 보통 단추로 낮춘다
+		const nothingChanges = picks.length > 0 && picks.every((pick) => pick.dataset.pending === "0");
+		send.disabled = keys.length === 0 || modes.every((radio) => radio.disabled) || !sameAsRead || picks.length === 0;
+		send.classList.toggle("btn-primary", !nothingChanges);
+		sendCount.textContent = sameAsRead && picks.length > 0 ? ` (${picks.length}곳)` : "";
 		// 꺼진 단추에는 title 이 뜨지 않으므로 까닭을 고른 개수 옆에 글로 보인다
-		count.textContent = keys.length === 0 ? "찾아서 인스턴스를 고르세요" : `${keys.length}개 고름` + (sameAsRead ? "" : " · 설정 조회를 하면 refresh 요청을 할 수 있습니다");
+		const why = !sameAsRead ? "설정 조회를 하면 refresh 요청을 할 수 있습니다"
+			: picks.length === 0 ? "아래 설정 조회 결과에서 refresh 요청에 넣을 곳을 체크하세요"
+			: nothingChanges ? "체크한 곳은 바뀔 값이 없습니다. 그래도 요청할 수 있습니다" : "";
+		count.textContent = keys.length === 0 ? "찾아서 인스턴스를 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
 	};
 	const lookup = async () => {
 		const unknown = chosen().filter((key) => !known.has(key));
@@ -58,6 +68,15 @@
 	// picklist 가 칩을 보이고 숨길 때(hidden 속성)마다
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
+	// 출처 그룹 모두 펼치기 · 접기(검색으로 숨긴 그룹은 건드리지 않는다)
+	document.querySelectorAll("[data-fold]").forEach((button) =>
+		button.addEventListener("click", () =>
+			button.closest("[data-snapshot]").querySelectorAll("[data-source]").forEach((group) => {
+				if (!group.hidden) group.open = button.dataset.fold === "open";
+			}),
+		),
+	);
+	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
 		const snapshot = input.closest("[data-snapshot]");
 		const groups = [...snapshot.querySelectorAll("[data-source]")];
@@ -89,7 +108,7 @@
 	});
 	// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다
 	document.querySelectorAll("[data-only-pending]").forEach((box) => {
-		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
+		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props], [data-all-props-tools]").forEach((list) => (list.hidden = box.checked));
 		box.addEventListener("change", apply);
 		apply();
 	});

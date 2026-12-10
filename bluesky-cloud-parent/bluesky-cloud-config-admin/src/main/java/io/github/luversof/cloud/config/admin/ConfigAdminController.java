@@ -209,12 +209,13 @@ public class ConfigAdminController {
   @PostMapping(value = "/refresh", params = "!application")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam(name = "send", required = false) Set<String> sendTo,
       // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
       @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
       @AuthenticationPrincipal OAuth2User user,
       Model model) {
-    return sendOrRead(null, instances, mode, action, user, model);
+    return sendOrRead(null, instances, sendTo, mode, action, user, model);
   }
 
   /** Pod 화면에서 보낸 refresh 요청의 결과(인스턴스마다 한 줄, 최근 것부터). */
@@ -234,17 +235,19 @@ public class ConfigAdminController {
   public String sendRefresh(
       @ModelAttribute ConfigTarget target,
       @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam(name = "send", required = false) Set<String> sendTo,
       // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
       @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
       @AuthenticationPrincipal OAuth2User user,
       Model model) {
-    return sendOrRead(target, instances, mode, action, user, model);
+    return sendOrRead(target, instances, sendTo, mode, action, user, model);
   }
 
   private String sendOrRead(
       ConfigTarget target,
       Set<String> instances,
+      Set<String> sendTo,
       RefreshService.Mode mode,
       String action,
       OAuth2User user,
@@ -254,7 +257,14 @@ public class ConfigAdminController {
       return refreshView(target, null, refreshService.read(keys), mode, model);
     }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
-    var results = refreshService.send(keys, mode);
+    // 설정 조회 결과에서 체크한 곳에만 보낸다(고른 인스턴스 밖의 값은 버린다)
+    var picked =
+        sendTo == null
+            ? Set.<String>of()
+            : sendTo.stream()
+                .filter(keys::contains)
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    var results = refreshService.send(picked, mode);
     refreshHistory.record(results, mode, SecurityConfig.loginOf(user));
     return refreshView(target, results, refreshService.read(keys), mode, model);
   }

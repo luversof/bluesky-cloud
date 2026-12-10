@@ -27,7 +27,7 @@
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
 	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
 	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"지금 Eureka 에 등록된 서비스 " + services.size() + "개 · 인스턴스 " + instances.size() + "개. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다."}</p>
-		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker data-read-keys="${snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList())}">
+		<form method="post" action="/refresh" id="refresh-form" class="flex flex-col gap-3" data-instance-picker data-read-keys="${snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList())}">
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
 			<div class="max-w-xl">
@@ -42,7 +42,7 @@
 				@endfor
 				<span class="ml-auto flex gap-2">
 					<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
-					<button type="submit" class="btn btn-sm btn-primary" name="action" value="send" data-send>refresh 요청</button>
+					<button type="submit" class="btn btn-sm btn-primary" name="action" value="send" data-send>refresh 요청<span data-send-count></span></button>
 				</span>
 			</div>
 			<p class="flex flex-wrap justify-end gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>
@@ -96,17 +96,17 @@
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
 		@template._components.card(title = "설정 조회", body = @`
-			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". 확인했으면 위의 refresh 요청을 누르세요.")}</p>
+			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". refresh 요청은 아래에서 「refresh 요청에 넣기」를 체크한 곳에만 갑니다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되어 있습니다.")}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
-					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
+					<summary class="text-sm cursor-pointer">@if(results == null)<label class="inline-flex items-center gap-1 mr-2 font-normal"><input type="checkbox" class="checkbox checkbox-xs" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${!snapshot.ok() || snapshot.pendingError() != null || !snapshot.pending().isEmpty()}"> refresh 요청에 넣기</label>@endif<span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
 						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>
 							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif
 						@else<span class="text-error">${snapshot.error()}</span>@endif</summary>
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">
 							<input type="search" class="input input-sm w-full max-w-sm" placeholder="키, 값 검색" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 검색" data-prop-filter>
-							<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-only-pending> 바뀔 값만 보기</label>
+							<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-only-pending> 바뀔 값만 보기</label><span class="ml-auto flex gap-1" data-all-props-tools><button type="button" class="btn btn-xs btn-ghost" data-fold="open">출처 모두 펼치기</button><button type="button" class="btn btn-xs btn-ghost" data-fold="close">출처 모두 접기</button></span>
 						</div>
 						<div class="mt-2 mb-3" data-pending>
 							@if(snapshot.pendingError() != null)
