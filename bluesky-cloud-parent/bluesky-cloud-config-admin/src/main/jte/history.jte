@@ -4,7 +4,7 @@
 @param ConfigTarget target
 @param List<HistoryEntry> history
 @template._components.ui.layout(title = "반영 이력 · " + target.displayName(), content = @`
-	@template._components.ui.pageHeader(title = "반영 이력", description = "반영한 키의 전 · 후 값입니다. 최근 것이 위에 옵니다.",
+	@template._components.ui.pageHeader(title = "반영 이력", description = "반영한 키의 반영 전 · 후 값입니다. 최근 것이 위에 옵니다.",
 		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "반영 이력"), actions = @`
 		<a class="btn btn-sm" href="/refresh?${target.query()}">refresh 요청</a>
 		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>

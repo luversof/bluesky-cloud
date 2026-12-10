@@ -30,7 +30,11 @@
 			chip.classList.toggle("chip-warn", lacks);
 			chip.title = names === undefined ? "" : names === null ? "엔드포인트를 확인하지 못했습니다" : `열린 엔드포인트: ${[...names].join(", ")}`;
 		});
-		send.disabled = keys.length === 0 || modes.every((radio) => radio.disabled);
+		// 설정 조회로 바뀔 값을 본 인스턴스 그대로일 때만 보낼 수 있다
+		const readKeys = form.dataset.readKeys ? form.dataset.readKeys.split("\n") : [];
+		const sameAsRead = keys.length === readKeys.length && keys.every((key) => readKeys.includes(key));
+		send.disabled = keys.length === 0 || modes.every((radio) => radio.disabled) || !sameAsRead;
+		send.title = keys.length > 0 && !sameAsRead ? "고른 인스턴스로 설정 조회를 먼저 하세요. 바뀔 값을 확인한 뒤에 요청할 수 있습니다." : "";
 	};
 	const lookup = async () => {
 		const unknown = chosen().filter((key) => !known.has(key));
@@ -56,9 +60,12 @@
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
-		const groups = [...input.closest("[data-snapshot]").querySelectorAll("[data-source]")];
+		const snapshot = input.closest("[data-snapshot]");
+		const groups = [...snapshot.querySelectorAll("[data-source]")];
+		const pending = [...snapshot.querySelectorAll("[data-pending-key]")];
 		input.addEventListener("input", () => {
 			const query = input.value.trim().toLowerCase();
+			pending.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
 			groups.forEach((group) => {
 				// 출처 이름이 맞으면 그 출처의 키를 모두 보인다.
 				const sourceHit = group.dataset.source.toLowerCase().includes(query);
@@ -72,9 +79,9 @@
 			});
 		});
 	});
-	// 바뀔 값만 보기: 인스턴스마다 전체 설정 목록(출처별)을 숨긴다
+	// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다
 	document.querySelectorAll("[data-only-pending]").forEach((box) => {
-		const apply = () => document.querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
+		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
 		box.addEventListener("change", apply);
 		apply();
 	});

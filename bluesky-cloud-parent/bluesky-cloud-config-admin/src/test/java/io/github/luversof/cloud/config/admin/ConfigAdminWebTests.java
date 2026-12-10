@@ -223,25 +223,38 @@ class ConfigAdminWebTests {
   }
 
   @Test
-  void refreshRequestShowsWhatWouldChangeAndAsksBeforeSending() throws Exception {
+  void readMarksTheReadInstancesSoTheScreenOpensTheRefreshButton() throws Exception {
+    mvc.perform(get("/refresh").with(ALLOWED))
+        .andExpect(content().string(containsString("data-instance-picker data-read-keys=\"\"")));
     mvc.perform(
             post("/refresh")
-                .param("action", "preview")
+                .param("action", "read")
+                .param("instance", "web-test-service/web-test-1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(
+            content().string(containsString("data-read-keys=\"web-test-service/web-test-1\"")))
+        .andExpect(content().string(not(containsString("refresh 결과"))));
+  }
+
+  @Test
+  void refreshRequestsAreKeptInTheRefreshHistory() throws Exception {
+    mvc.perform(
+            post("/refresh")
+                .param("action", "send")
                 .param("mode", "REFRESH")
                 .param("instance", "web-test-service/web-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("refresh 요청 전 확인")))
-        .andExpect(
-            content()
-                .string(
-                    containsString(
-                        "<input type=\"hidden\" name=\"instance\" value=\"web-test-service/web-test-1\">")))
-        .andExpect(content().string(containsString("name=\"action\" value=\"send\"")))
-        .andExpect(
-            content().string(containsString("<input type=\"checkbox\" checked data-only-pending>")))
-        .andExpect(content().string(not(containsString("refresh 결과"))));
+        .andExpect(content().string(containsString("refresh 결과")));
+    mvc.perform(get("/refresh/history").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-refresh-history")))
+        .andExpect(content().string(containsString("allowed-user")))
+        .andExpect(content().string(containsString("web-test-service")))
+        .andExpect(content().string(containsString("실패")));
   }
 
   @Test

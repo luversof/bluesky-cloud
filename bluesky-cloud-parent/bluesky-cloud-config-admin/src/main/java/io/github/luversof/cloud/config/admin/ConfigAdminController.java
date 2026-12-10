@@ -41,6 +41,8 @@ public class ConfigAdminController {
 
   private final ConfigDirectory directory;
 
+  private final RefreshHistoryService refreshHistory;
+
   /** 편집 제목 옆 호출 링크의 Config Server 주소(사람이 브라우저로 연다). */
   private final String configServerUrl;
 
@@ -51,6 +53,7 @@ public class ConfigAdminController {
       PreviewService previewService,
       CipherService cipherService,
       ConfigDirectory directory,
+      RefreshHistoryService refreshHistory,
       @Value("${config-admin.config-server-url:http://localhost:30101}") String configServerUrl) {
     this.service = service;
     this.refreshService = refreshService;
@@ -58,6 +61,7 @@ public class ConfigAdminController {
     this.previewService = previewService;
     this.cipherService = cipherService;
     this.directory = directory;
+    this.refreshHistory = refreshHistory;
     this.configServerUrl = configServerUrl;
   }
 
@@ -201,15 +205,23 @@ public class ConfigAdminController {
     return refreshService.endpoints(instances);
   }
 
-  /** action=read 면 refresh 없이 설정만 읽고, preview 면 바뀔 값을 보이며 확인을 받는다. 그 밖(send)이면 보낸다. */
+  /** action=read 면 refresh 없이 설정만 읽는다(화면은 읽은 뒤에만 보내기를 연다). 그 밖(send)이면 보낸다. */
   @PostMapping(value = "/refresh", params = "!application")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
       // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
       @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
+      @AuthenticationPrincipal OAuth2User user,
       Model model) {
-    return sendOrRead(null, instances, mode, action, model);
+    return sendOrRead(null, instances, mode, action, user, model);
+  }
+
+  /** Pod 화면에서 보낸 refresh 요청의 결과(인스턴스마다 한 줄, 최근 것부터). */
+  @GetMapping("/refresh/history")
+  public String refreshHistory(Model model) {
+    model.addAttribute("history", refreshHistory.recent());
+    return "refreshHistory";
   }
 
   /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
@@ -225,8 +237,9 @@ public class ConfigAdminController {
       // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
       @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       @RequestParam(required = false) String action,
+      @AuthenticationPrincipal OAuth2User user,
       Model model) {
-    return sendOrRead(target, instances, mode, action, model);
+    return sendOrRead(target, instances, mode, action, user, model);
   }
 
   private String sendOrRead(
@@ -234,18 +247,15 @@ public class ConfigAdminController {
       Set<String> instances,
       RefreshService.Mode mode,
       String action,
+      OAuth2User user,
       Model model) {
     var keys = instances == null ? Set.<String>of() : instances;
     if ("read".equals(action)) {
       return refreshView(target, null, refreshService.read(keys), mode, model);
     }
-    // refresh 요청은 먼저 바뀔 값을 보이고, 확인(action=send)을 받아야 보낸다
-    if ("preview".equals(action)) {
-      model.addAttribute("preview", true);
-      return refreshView(target, null, refreshService.read(keys), mode, model);
-    }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
     var results = refreshService.send(keys, mode);
+    refreshHistory.record(results, mode, SecurityConfig.loginOf(user));
     return refreshView(target, results, refreshService.read(keys), mode, model);
   }
 
@@ -279,9 +289,6 @@ public class ConfigAdminController {
     model.addAttribute("results", results);
     model.addAttribute("snapshots", snapshots);
     model.addAttribute("mode", mode);
-    if (!model.containsAttribute("preview")) {
-      model.addAttribute("preview", false);
-    }
     return "refresh";
   }
 

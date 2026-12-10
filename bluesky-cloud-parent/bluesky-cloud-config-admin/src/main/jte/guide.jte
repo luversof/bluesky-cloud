@@ -6,22 +6,22 @@
 			<ol>
 				<li>앱이 뜰 때 Config Server 에 <code>name</code> · <code>profile</code> · <code>label</code> 로 설정을 묻습니다. bluesky 앱은 <code>spring.cloud.config.name=bluesky-project</code>, profile 은 <code>spring.profiles.active</code>(예: <code>k8sdev</code>), label 은 따로 정하지 않으면 <code>master</code> 입니다.</li>
 				<li>Config Server 는 이 화면이 쓰는 DB(<code>config_property</code>)에서 <b>공통 설정</b>(<code>application</code>), 그 앱이 포함한 <b>Bundle</b>, <b>앱 자신</b>의 값을 profile 없는 것 · 그 profile 것 모두 모아 내려줍니다.</li>
-				<li>앱은 받은 값을 자기 <code>application.properties</code> 보다 우선해 씁니다. 같은 키가 여러 곳에 있으면 아래 우선순위에서 위에 있는 것이 이깁니다.</li>
+				<li>앱은 받은 값을 자기 <code>application.properties</code> 보다 우선해 씁니다. 같은 키가 여러 곳에 있으면 아래 표에서 위에 있는 값이 적용됩니다.</li>
 			</ol>
 		`)
-		@template._components.card(title = "2. 같은 키가 여러 곳에 있을 때", cssClass = "", body = @`<p class="hint mb-3">${"위가 이깁니다. 편집 화면은 이 표를 아래에서 위로(지는 것부터) 쌓아 보여 줍니다."}</p><div class="overflow-x-auto">
+		@template._components.card(title = "2. 같은 키가 여러 곳에 있을 때", cssClass = "", body = @`<p class="hint mb-3">${"위에 있을수록 우선합니다. 편집 화면은 이 표를 아래에서 위로(우선순위가 낮은 것부터) 쌓아 보여 줍니다."}</p><div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="우선순위">
 				<thead><tr><th class="w-16">순위</th><th>출처</th><th>예(<code>bluesky-project</code>, profile <code>k8sdev</code>, Bundle <code>a, b</code>)</th></tr></thead>
 				<tbody>
 					<tr><td>1</td><td>앱 + profile</td><td class="mono">bluesky-project-k8sdev</td></tr>
-					<tr><td>2</td><td>Bundle + profile (뒤에 적은 Bundle 이 이김)</td><td class="mono">b-k8sdev, a-k8sdev</td></tr>
+					<tr><td>2</td><td>Bundle + profile (뒤에 적은 Bundle 우선)</td><td class="mono">b-k8sdev, a-k8sdev</td></tr>
 					<tr><td>3</td><td>공통 설정 + profile</td><td class="mono">application-k8sdev</td></tr>
 					<tr><td>4</td><td>앱</td><td class="mono">bluesky-project</td></tr>
-					<tr><td>5</td><td>Bundle (뒤에 적은 Bundle 이 이김)</td><td class="mono">b, a</td></tr>
+					<tr><td>5</td><td>Bundle (뒤에 적은 Bundle 우선)</td><td class="mono">b, a</td></tr>
 					<tr><td>6</td><td>공통 설정</td><td class="mono">application</td></tr>
 				</tbody>
 			</table>
-			<p class="hint mt-2">profile 이 붙은 값은 profile 없는 값을 모두 이깁니다. 그래서 공통 설정의 k8sdev 값(3)이 앱의 profile 없는 값(4)보다 셉니다.</p>
+			<p class="hint mt-2">profile 이 붙은 값은 profile 없는 값보다 항상 우선합니다. 그래서 공통 설정의 k8sdev 값(3)이 앱의 profile 없는 값(4)보다 우선합니다.</p>
 		</div>`)
 		@template._components.card(title = "3. 이름의 종류", body = @`
 			<ul>

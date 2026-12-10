@@ -29,7 +29,7 @@
 		</table>
 	</div>`)
 	@if(!changes.isEmpty())
-		@template._components.card(title = "반영할까요?", body = @`<p class="hint mb-3">${changes.size() + "개 키를 운영 값에 반영합니다. 반영한 뒤 refresh 를 보낼 인스턴스를 고르는 화면으로 갑니다."}</p>
+		@template._components.card(title = "반영할까요?", body = @`<p class="hint mb-3">${changes.size() + "개 키를 운영 값에 반영합니다. 반영한 뒤에는 refresh 를 요청할 인스턴스를 고르는 화면으로 이동합니다."}</p>
 			<form method="post" action="/publish" class="flex flex-wrap items-center gap-2">
 				@template._components.ui.targetFields(target = target)
 				@template._components.ui.csrf(csrf = csrf)

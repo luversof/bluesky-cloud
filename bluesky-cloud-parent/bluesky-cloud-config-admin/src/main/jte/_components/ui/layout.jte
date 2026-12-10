@@ -11,7 +11,7 @@
 !{var request = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes ? attributes.getRequest() : null;}
 !{var csrf = request == null ? null : (CsrfToken) request.getAttribute(CsrfToken.class.getName());}
 !{var uri = request == null ? "" : request.getRequestURI();}
-!{var section = uri.equals("/refresh") ? "pod" : uri.equals("/guide") ? "guide" : "properties";}
+!{var section = uri.startsWith("/refresh") ? "pod" : uri.equals("/guide") ? "guide" : "properties";}
 <%-- guide 는 왼쪽 메뉴 어느 것도 누르지 않은 상태로 둔다 --%>
 <!DOCTYPE html>
 <html lang="ko">
