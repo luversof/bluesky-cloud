@@ -8,8 +8,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.stereotype.Service;
 
+import io.github.luversof.boot.security.crypto.encrypt.DelegatingTextEncryptor;
+import io.github.luversof.boot.security.crypto.factory.TextEncryptorFactories;
+
 /**
- * {@code {cipher}} 값을 Config Server 와 같은 keystore 로 풀어 보여 준다. 저장 값은 늘 암호문 그대로다 - 푼 값은 화면에서만 읽는다.
+ * 암호값을 풀어 보여 주고, 새 값을 앱이 직접 푸는 형식으로 만든다. 저장 값은 늘 암호문 그대로다 - 푼 값은 화면에서만 읽는다.
+ *
+ * <ul>
+ *   <li>{@code {cipher}...}: Config Server 가 keystore 로 풀어 평문으로 내려준다(옛 방식).
+ *   <li>{@code {text}...} 등 bluesky-boot-crypto 형식: Config Server 는 그대로 내려주고 앱이 푼다. 키는 {@code
+ *       BLUESKY_BOOT_CRYPTO_PASSWORD} · {@code _SALT}(앱과 같아야 한다).
+ * </ul>
  */
 @Service
 public class CipherService {
@@ -21,28 +30,42 @@ public class CipherService {
 
   private final TextEncryptor textEncryptor;
 
+  private final DelegatingTextEncryptor blueskyEncryptor =
+      TextEncryptorFactories.getDelegatingTextEncryptor();
+
   /** spring-cloud-context 가 encrypt.* 설정으로 만들어 올려 두는 빈(키가 없으면 늘 실패하는 구현). */
   public CipherService(@Qualifier("textEncryptor") TextEncryptor textEncryptor) {
     this.textEncryptor = textEncryptor;
   }
 
-  /** {cipher} 로 시작하는 값만 키 순으로. */
+  /** 암호값({cipher} 또는 bluesky-boot-crypto 형식)만 키 순으로. */
   public List<Decrypted> decrypt(Map<String, String> values) {
     var result = new ArrayList<Decrypted>();
     values.entrySet().stream()
-        .filter(entry -> entry.getValue() != null && entry.getValue().startsWith(PREFIX))
+        .filter(entry -> entry.getValue() != null && isEncrypted(entry.getValue()))
         .sorted(Map.Entry.comparingByKey())
         .forEach(entry -> {
           try {
-            result.add(
-                new Decrypted(
-                    entry.getKey(),
-                    textEncryptor.decrypt(entry.getValue().substring(PREFIX.length())),
-                    null));
+            result.add(new Decrypted(entry.getKey(), decrypt(entry.getValue()), null));
           } catch (RuntimeException exception) {
             result.add(new Decrypted(entry.getKey(), null, String.valueOf(exception.getMessage())));
           }
         });
     return result;
+  }
+
+  /** 앱이 직접 푸는 기본 형식({text}...)으로 암호화한다. */
+  public String encrypt(String plain) {
+    return blueskyEncryptor.encrypt(plain);
+  }
+
+  private boolean isEncrypted(String value) {
+    return value.startsWith(PREFIX) || blueskyEncryptor.isEncrypted(value);
+  }
+
+  private String decrypt(String value) {
+    return value.startsWith(PREFIX)
+        ? textEncryptor.decrypt(value.substring(PREFIX.length()))
+        : blueskyEncryptor.decrypt(value);
   }
 }

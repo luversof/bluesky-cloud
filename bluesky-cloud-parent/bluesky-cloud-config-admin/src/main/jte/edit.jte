@@ -8,6 +8,7 @@
 @param io.github.luversof.cloud.config.admin.ConfigDirectory.View directory
 @param java.util.List<String> profiles
 @param boolean bundlesSaved = false
+@param String encrypted = null
 @param java.util.List<io.github.luversof.cloud.config.admin.BundleService.Change> bundleHistory
 @param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
@@ -146,8 +147,20 @@
 		</table>
 	`)
 	<script src="/js/config-layers.js"></script>
+	@template._components.ui.card(title = "값 암호화", description = "비밀값은 config server 가 풀지 않고 앱이 직접 푸는 {text} 형식으로 넣습니다. 평문을 넣으면 위 글에 붙여 넣을 key=값의 값을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 풉니다.", cssClass = "mt-4", content = @`
+		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">
+			@template._components.ui.targetFields(target = target)
+			@template._components.ui.csrf(csrf = csrf)
+			<input type="password" class="input input-sm mono w-72" name="plain" required autocomplete="off" aria-label="암호화할 평문">
+			<button type="submit" class="btn btn-sm">암호화</button>
+		</form>
+		@if(encrypted != null)
+			<p class="mt-3 text-sm">붙여 넣을 값:</p>
+			<code class="mono block break-all select-all" data-encrypted>${encrypted}</code>
+		@endif
+	`)
 	@if(decrypted != null)
-		@template._components.ui.card(title = "복호화한 값", description = "{cipher} 값을 config server 와 같은 keystore 로 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다.", cssClass = "mt-4 overflow-x-auto", content = @`
+		@template._components.ui.card(title = "복호화한 값", description = "{cipher} 값(config server 가 keystore 로 푼다)과 {text} 같은 bluesky-boot-crypto 값(앱이 직접 푼다)을 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다.", cssClass = "mt-4 overflow-x-auto", content = @`
 			<table class="table table-sm" aria-label="복호화한 값">
 				<thead><tr><th>키</th><th>값</th></tr></thead>
 				<tbody>

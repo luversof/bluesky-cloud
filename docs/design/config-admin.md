@@ -26,7 +26,10 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 왼쪽 메뉴는 Properties(편집) · Bundle(정의 목록) 두 개. `/` 는 공통 설정 편집으로 보낸다.
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
-- 복호화는 지금처럼 Config Server 가 한다(`encrypt.keyStore` 설정 → 응답은 평문).
+- `{cipher}` 값은 지금처럼 Config Server 가 푼다(`encrypt.keyStore` 설정 → 응답은 평문).
+- 새 방향(2026-12-10): 비밀값은 bluesky-boot-crypto 형식(`{text}…`)으로 저장한다. Config Server 는 `{cipher}` 만 풀므로 이 값은 그대로 내려가고, 앱의 bluesky-boot-crypto(`DecryptEnvironmentPostProcessor`)가 푼다. 이미 connection-info 계정이 이 형식이다.
+  - Config Admin 의 "복호화해서 보기" 는 두 형식을 모두 풀고, 편집 화면 "값 암호화" 가 평문을 `{text}` 값으로 만든다(평문은 저장하지 않는다).
+  - 키는 `BLUESKY_BOOT_CRYPTO_PASSWORD` · `BLUESKY_BOOT_CRYPTO_SALT`(JVM 속성 `bluesky-boot.crypto.password` · `.salt`). Environment 보다 먼저 읽으므로 config server 로 줄 수 없다. 주지 않으면 공개된 기본값이라 가리기일 뿐 암호화가 아니다.
 
 ## 2. Bundle
 
@@ -93,6 +96,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 ## 범위 밖 / 따로 할 일
 
-- **Config Server 평문 노출**: `http://localhost:30101/bluesky-project/k8sdev` 가 인증 없이 OAuth client-secret·DB 비밀번호를 평문으로 내려준다(2026-12-09 확인). 별도 과제.
-  - 방향(2026-12-10 사용자): `{cipher}` 대신 bluesky-crypto 로 암호화한 값을 저장하고 config server 는 그대로 내려준다. 복호화는 각 앱이 한다.
+- **Config Server 평문 노출**: `http://localhost:30101/bluesky-project/k8sdev` 가 인증 없이 OAuth client-secret·DB 비밀번호를 평문으로 내려준다(2026-12-09 확인).
+  - 방향(2026-12-10 사용자): `{cipher}` 대신 bluesky-crypto 로 암호화한 값을 저장하고 config server 는 그대로 내려준다. 복호화는 각 앱이 한다. Config Admin 쪽(보기 · 만들기)은 됐다(1절).
+  - 남은 일: (1) 실제 password · salt 를 정해 Config Admin 과 앱마다 환경 변수로 준다. (2) 그 값을 받는 앱에 bluesky-boot-crypto 의존을 더한다. (3) DB 의 `{cipher}` 값(datasource 계정, OAuth client id · secret)을 `{text}` 로 다시 넣고 반영한다. (4) `/actuator/refresh` 뒤에 `blueskyDecrypted` 소스가 새 값을 가리지 않는지 확인한다(post processor 는 refresh 때 다시 돌지 않을 수 있다).
 - Preview Runner 여러 버전 고르기 · 버전 정렬.

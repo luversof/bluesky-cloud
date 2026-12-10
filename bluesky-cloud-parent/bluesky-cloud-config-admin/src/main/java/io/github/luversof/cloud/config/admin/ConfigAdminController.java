@@ -117,6 +117,15 @@ public class ConfigAdminController {
     return redirect("/edit", target) + "&bundlesSaved=true";
   }
 
+  /** 평문을 앱이 직접 푸는 {text} 값으로 바꿔 보인다. 평문은 저장하지도 다시 보이지도 않는다. */
+  @PostMapping("/encrypt")
+  public String encrypt(
+      @ModelAttribute ConfigTarget target, @RequestParam String plain, Model model) {
+    var view = editView(target, service.text(target), null, model);
+    model.addAttribute("encrypted", cipherService.encrypt(plain));
+    return view;
+  }
+
   /** decrypt 면 {cipher} 값을 풀어 textarea 밖에 읽기 전용으로 보인다(textarea 는 늘 암호문). */
   @GetMapping("/edit")
   public String edit(

@@ -21,6 +21,13 @@
 		</dependency>
 		<!-- (e) spring-cloud -->
 
+		<!-- bluesky-boot-crypto: shows and makes {text} values that each app decrypts itself.
+		     Uses the same BLUESKY_BOOT_CRYPTO_PASSWORD / _SALT as the apps. -->
+		<dependency>
+			<groupId>io.github.luversof</groupId>
+			<artifactId>bluesky-boot-crypto</artifactId>
+		</dependency>
+
 		<!-- (s) spring-boot -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

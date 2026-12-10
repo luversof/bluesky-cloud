@@ -23,6 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import io.github.luversof.boot.security.crypto.factory.TextEncryptorFactories;
+
 /** 미리 컴파일된 화면 · 편집 → 반영 흐름 · 로그인 · 허용 목록 · CSRF 를 본다. */
 @SpringBootTest(args = "--spring.config.location=classpath:/test-application.properties")
 @AutoConfigureMockMvc
@@ -158,8 +160,10 @@ class ConfigAdminWebTests {
     jdbc.sql(
             "INSERT INTO config_property (application, label, property_key, property_value)"
                 + " VALUES ('web-cipher', 'master', 'db.password', ?), ('web-cipher', 'master',"
-                + " 'broken', '{cipher}not-a-cipher')")
-        .params("{cipher}" + textEncryptor.encrypt("s3cret"))
+                + " 'broken', '{cipher}not-a-cipher'), ('web-cipher', 'master', 'api.key', ?)")
+        .params(
+            "{cipher}" + textEncryptor.encrypt("s3cret"),
+            TextEncryptorFactories.getDelegatingTextEncryptor().encrypt("app-s3cret"))
         .update();
 
     mvc.perform(get("/edit?application=web-cipher").with(ALLOWED))
@@ -167,8 +171,31 @@ class ConfigAdminWebTests {
     mvc.perform(get("/edit?application=web-cipher&decrypt=true").with(ALLOWED))
         .andExpect(
             content().string(containsString("<code class=\"mono\" data-decrypted>s3cret</code>")))
+        .andExpect(
+            content()
+                .string(containsString("<code class=\"mono\" data-decrypted>app-s3cret</code>")))
         .andExpect(content().string(containsString("풀 수 없음")))
         .andExpect(content().string(not(containsString("db.password=s3cret"))));
+  }
+
+  @Test
+  void encryptMakesAValueTheAppDecryptsWithoutEchoingThePlainText() throws Exception {
+    var html =
+        mvc.perform(
+                post("/encrypt")
+                    .param("application", "web-cipher")
+                    .param("plain", "plain-s3cret")
+                    .with(ALLOWED)
+                    .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("plain-s3cret"))))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var encrypted = html.replaceAll("(?s).*<code[^>]*data-encrypted>([^<]*)</code>.*", "$1");
+    assertThat(encrypted).startsWith("{text}");
+    assertThat(TextEncryptorFactories.getDelegatingTextEncryptor().decrypt(encrypted))
+        .isEqualTo("plain-s3cret");
   }
 
   @Test
