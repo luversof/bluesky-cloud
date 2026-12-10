@@ -20,6 +20,10 @@
 	.hint { font-size: 0.75rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
 	/* 설정 키 · 값: 고정폭, 긴 값은 칸 안에서 줄바꿈 */
 	.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.8125rem; overflow-wrap: anywhere; }
+	/* 헤더 오른쪽 위 링크(가이드, dynamiccrud2 app-nav-link 와 같은 모양) */
+	.app-nav-link { padding: 0.25rem 0.625rem; border-radius: var(--radius-field, 0.25rem); font-size: 0.8125rem; color: color-mix(in oklab, var(--color-base-content) 75%, transparent); }
+	.app-nav-link:hover { color: var(--color-base-content); background-color: var(--color-base-200); }
+	.app-nav-link[aria-current="page"] { background-color: var(--color-base-300); color: var(--color-base-content); font-weight: 600; }
 	/* 왼쪽 메뉴: 지금 것은 aria-current 로 눌린 모양 */
 	.side-link { display: block; border-radius: var(--radius-field, 0.25rem); padding: 0.25rem 0.625rem; }
 	.side-link:hover { background-color: var(--color-base-200); }

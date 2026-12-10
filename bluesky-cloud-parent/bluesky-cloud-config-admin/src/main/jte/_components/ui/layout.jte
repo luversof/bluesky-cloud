@@ -12,6 +12,7 @@
 !{var csrf = request == null ? null : (CsrfToken) request.getAttribute(CsrfToken.class.getName());}
 !{var uri = request == null ? "" : request.getRequestURI();}
 !{var section = uri.equals("/refresh") ? "pod" : uri.equals("/guide") ? "guide" : "properties";}
+<%-- guide 는 왼쪽 메뉴 어느 것도 누르지 않은 상태로 둔다 --%>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -28,6 +29,11 @@
 		<nav class="px-4 md:px-6 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap" aria-label="주 메뉴">
 			<a href="/" class="font-semibold">Config Admin</a>
 			<span class="ml-auto flex items-center gap-2 text-sm">
+				@if(login != null)
+					<%-- dynamiccrud2 처럼 가이드는 헤더 오른쪽 위 --%>
+					<a href="/guide" class="app-nav-link" aria-current="${section.equals("guide") ? "page" : null}">가이드</a>
+					<span class="h-5 border-l border-base-300" aria-hidden="true"></span>
+				@endif
 				<button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-label="테마 전환" title="테마 전환">
 					<span class="theme-icon-light" aria-hidden="true">☾</span><span class="theme-icon-dark" aria-hidden="true">☀</span>
 				</button>
@@ -50,7 +56,6 @@
 				<nav class="grid gap-0.5 md:sticky md:top-4">
 					<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}">Properties</a>
 					<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}">Pod</a>
-					<a class="side-link" href="/guide" aria-current="${section.equals("guide") ? "page" : null}">가이드</a>
 				</nav>
 			</aside>
 		@endif
