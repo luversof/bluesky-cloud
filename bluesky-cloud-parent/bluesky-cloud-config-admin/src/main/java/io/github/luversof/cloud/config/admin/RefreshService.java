@@ -1,5 +1,6 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Comparator;
@@ -48,8 +49,13 @@ public class RefreshService {
     }
   }
 
-  /** 화면에 보이는 인스턴스. key 는 폼이 돌려주는 값(serviceId/instanceId). */
-  public record Instance(String serviceId, String instanceId, String uri) {
+  /**
+   * 화면에 보이는 인스턴스. key 는 폼이 돌려주는 값(serviceId/instanceId).
+   *
+   * @param uri 앱 주소(Eureka 에 등록된 것)
+   * @param actuator actuator 엔드포인트의 기준 주소. management port · 경로가 앱과 다를 수 있다
+   */
+  public record Instance(String serviceId, String instanceId, String uri, String actuator) {
 
     public String key() {
       return serviceId + "/" + instanceId;
@@ -222,7 +228,7 @@ public class RefreshService {
   @SuppressWarnings("unchecked")
   private Endpoints endpoints(Instance instance) {
     try {
-      var body = restClient.get().uri(instance.uri() + "/actuator").retrieve().body(Map.class);
+      var body = restClient.get().uri(instance.actuator()).retrieve().body(Map.class);
       var links = body == null ? null : (Map<String, Object>) body.get("_links");
       if (links == null) {
         throw new IllegalStateException("/actuator 응답에 _links 가 없습니다.");
@@ -383,7 +389,7 @@ public class RefreshService {
       var body =
           restClient
               .post()
-              .uri(instance.uri() + "/actuator/" + mode.endpoint())
+              .uri(instance.actuator() + "/" + mode.endpoint())
               .retrieve()
               .body(new ParameterizedTypeReference<List<String>>() {});
       changed = body == null ? List.of() : body.stream().sorted().toList();
@@ -428,7 +434,7 @@ public class RefreshService {
 
   @SuppressWarnings("unchecked")
   private Env readEnv(Instance instance) {
-    var body = restClient.get().uri(instance.uri() + "/actuator/env").retrieve().body(Map.class);
+    var body = restClient.get().uri(instance.actuator() + "/env").retrieve().body(Map.class);
     var values = new java.util.TreeMap<String, Property>();
     var fromConfigServer = new java.util.HashMap<String, String>();
     var names = new java.util.ArrayList<String>();
@@ -463,17 +469,42 @@ public class RefreshService {
   }
 
   private Instance toInstance(ServiceInstance instance) {
+    var app = instance.getUri();
+    var host = instanceHost.isEmpty() ? app.getHost() : instanceHost;
     var uri =
         instanceHost.isEmpty()
-            ? instance.getUri().toString()
-            : instance.getUri().getScheme()
-                + "://"
-                + instanceHost
-                + ":"
-                + instance.getUri().getPort();
+            ? app.toString()
+            : app.getScheme() + "://" + instanceHost + ":" + app.getPort();
+    uri = withoutTrailingSlash(uri);
     return new Instance(
         instance.getServiceId(),
         instance.getInstanceId() == null ? uri : instance.getInstanceId(),
-        uri.endsWith("/") ? uri.substring(0, uri.length() - 1) : uri);
+        uri,
+        actuator(instance, app, host, uri));
+  }
+
+  /**
+   * actuator 기준 주소. Spring Cloud Eureka client 는 management port 가 앱 port 와 다르면 메타데이터 {@code
+   * management.port} 를 넣는다. 경로는 Spring Boot Admin 과 같은 메타데이터 {@code management.context-path}
+   * (actuator 까지의 전체 경로, 예: /manage)를 따르고, 없으면 /actuator.
+   */
+  private static String actuator(ServiceInstance instance, URI app, String host, String uri) {
+    var metadata =
+        instance.getMetadata() == null ? Map.<String, String>of() : instance.getMetadata();
+    var port = metadata.get("management.port");
+    var path = metadata.getOrDefault("management.context-path", "/actuator");
+    path = withoutTrailingSlash(path.startsWith("/") ? path : "/" + path);
+    if (port == null || port.equals(String.valueOf(app.getPort()))) {
+      // 같은 port 면 앱 주소(경로 포함)에 붙인다
+      return metadata.containsKey("management.context-path")
+          ? app.getScheme() + "://" + host + (app.getPort() < 0 ? "" : ":" + app.getPort()) + path
+          : uri + path;
+    }
+    // shortcut: management port 도 앱과 같은 scheme 으로 부른다, 다른 scheme 을 쓰는 앱이 생기면 메타데이터를 더 읽는다
+    return app.getScheme() + "://" + host + ":" + port + path;
+  }
+
+  private static String withoutTrailingSlash(String value) {
+    return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
   }
 }

@@ -92,7 +92,7 @@
 		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + (results != null ? "곳에 요청한 뒤 다시 읽었습니다. refresh 하고도 config server 와 다른 값이 남았으면 아래에 보입니다." : "곳의 /actuator/env 를 읽었습니다(refresh 는 요청하지 않음). 키마다 앱에서 이긴 값과 그 출처, refresh 요청 전에 미리 본 바뀔 값입니다.")}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
-					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>
+					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
 						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>
 							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif
 						@else<span class="text-error">${snapshot.error()}</span>@endif</summary>

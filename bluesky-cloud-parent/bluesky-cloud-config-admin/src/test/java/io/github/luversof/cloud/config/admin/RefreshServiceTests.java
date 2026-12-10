@@ -112,6 +112,58 @@ class RefreshServiceTests {
   }
 
   @Test
+  void actuatorFollowsManagementPortAndPathMetadata() {
+    var local =
+        new RefreshService(
+            discovery(
+                Map.of(
+                    "board",
+                    List.of(
+                        instance("board", "board-1", "http://10.42.0.9:30133"),
+                        instance(
+                            "board",
+                            "board-2",
+                            "http://10.42.0.9:30133",
+                            Map.of(
+                                "management.port", "9001", "management.context-path", "/manage/")),
+                        instance(
+                            "board",
+                            "board-3",
+                            "http://10.42.0.9:30133",
+                            Map.of("management.port", "30133"))))),
+            "localhost",
+            "http://127.0.0.1:1");
+    assertThat(local.instances())
+        .extracting(RefreshService.Instance::actuator)
+        .containsExactly(
+            "http://localhost:30133/actuator",
+            "http://localhost:9001/manage",
+            "http://localhost:30133/actuator");
+  }
+
+  @Test
+  void readsEnvFromTheManagementPortWhenTheAppPortHasNoActuator() {
+    var appPort = "http://127.0.0.1:1"; // nothing listens on port 1
+    var split =
+        new RefreshService(
+            discovery(
+                Map.of(
+                    "board",
+                    List.of(
+                        instance(
+                            "board",
+                            "board-1",
+                            appPort,
+                            Map.of(
+                                "management.port", String.valueOf(app.getAddress().getPort())))))),
+            "",
+            "http://127.0.0.1:" + app.getAddress().getPort());
+    var snapshots = split.read(Set.of("board/board-1"));
+    assertThat(snapshots.get(0).ok()).as(snapshots.get(0).error()).isTrue();
+    assertThat(received).contains("GET /actuator/env");
+  }
+
+  @Test
   void findsEurekaInstancesByVipWhenAppnameHasServiceSuffix() {
     // Eureka: getServices() gives the appname, getInstances() only answers to the VIP
     var eureka =
@@ -204,10 +256,15 @@ class RefreshServiceTests {
   }
 
   private static ServiceInstance instance(String serviceId, String instanceId, String uri) {
+    return instance(serviceId, instanceId, uri, Map.of());
+  }
+
+  private static ServiceInstance instance(
+      String serviceId, String instanceId, String uri, Map<String, String> metadata) {
     var parsed = URI.create(uri);
     var instance =
         new DefaultServiceInstance(
-            instanceId, serviceId, parsed.getHost(), parsed.getPort(), false);
+            instanceId, serviceId, parsed.getHost(), parsed.getPort(), false, metadata);
     instance.setUri(parsed);
     return instance;
   }
