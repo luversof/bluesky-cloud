@@ -42,39 +42,42 @@
 			</table>
 		`)
 	@endif
-	@template._components.ui.card(title = "인스턴스", description = "Eureka 에 지금 올라와 있는 인스턴스입니다. 어느 앱이 이 대상의 설정을 받는지는 알 수 없어 처음엔 전부 골라 둡니다.", content = @`
-		<form method="post" action="/refresh" class="flex flex-col gap-3">
+	!{var selected = results == null ? java.util.Set.<String>of() : results.stream().map(result -> result.instance().key()).collect(java.util.stream.Collectors.toSet());}
+	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
+	@template._components.ui.card(title = "인스턴스", description = "Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 고릅니다. 서비스 전체를 고르면 그 서비스의 인스턴스를 모두 넣습니다.", content = @`
+		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
-			<div class="overflow-x-auto">
-				<table class="table table-sm" aria-label="인스턴스">
-					<thead><tr><th class="w-10"><input type="checkbox" class="checkbox" aria-label="전체 고르기" checked data-check-all></th><th>서비스</th><th>인스턴스</th></tr></thead>
-					<tbody>
-					@for(var instance : instances)
-						<tr>
-							<td><input type="checkbox" class="checkbox" name="instance" value="${instance.key()}" aria-label="${instance.serviceId()} ${instance.uri()}" checked></td>
-							<td class="whitespace-nowrap">${instance.serviceId()}</td>
-							<td class="mono">${instance.uri()}</td>
-						</tr>
+			<input type="search" class="input input-sm w-full max-w-xl" list="instance-options" placeholder="서비스 이름 · 주소로 찾기" autocomplete="off" aria-label="인스턴스 찾기" data-instance-search disabled="${instances.isEmpty()}">
+			<datalist id="instance-options">
+				@for(var service : services.entrySet())
+					!{var keys = service.getValue().stream().map(Instance::key).toList();}
+					<option value="${service.getKey()} (전체 ${keys.size()}개)" data-keys="${String.join(" ", keys)}"></option>
+					@for(var instance : service.getValue())
+						<option value="${instance.serviceId()} ${instance.uri()}" data-keys="${instance.key()}"></option>
 					@endfor
-					@if(instances.isEmpty())
-						@template._components.ui.emptyState(message = "등록된 인스턴스가 없습니다.", colspan = 3)
+				@endfor
+			</datalist>
+			<template data-chip-template>
+				<span class="badge badge-outline gap-1 py-3" data-chip><input type="hidden" name="instance"><span class="mono text-xs" data-chip-label></span><button type="button" class="btn btn-xs btn-ghost px-1" aria-label="빼기" data-chip-remove>×</button></span>
+			</template>
+			<div class="flex flex-wrap gap-1" aria-label="고른 인스턴스" data-chips>
+				@for(var instance : instances)
+					@if(selected.contains(instance.key()))
+						<span class="badge badge-outline gap-1 py-3" data-chip><input type="hidden" name="instance" value="${instance.key()}"><span class="mono text-xs" data-chip-label>${instance.serviceId()} ${instance.uri()}</span><button type="button" class="btn btn-xs btn-ghost px-1" aria-label="빼기" data-chip-remove>×</button></span>
 					@endif
-					</tbody>
-				</table>
+				@endfor
 			</div>
+			@if(instances.isEmpty())<p class="hint">등록된 인스턴스가 없습니다.</p>@endif
 			<div class="flex flex-wrap items-center gap-3">
-				@template._components.ui.help(text = "refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. blueskyRefresh: bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
-				@for(var option : Mode.values())
+				@template._components.ui.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
+				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor
-				<button type="submit" class="btn btn-sm btn-primary ml-auto" disabled="${instances.isEmpty()}">보내기</button>
+				<span class="hint ml-auto" data-chip-count></span>
+				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
 			</div>
 		</form>
-		<script>
-			document.querySelector('[data-check-all]')?.addEventListener('change', (event) => {
-				document.querySelectorAll('input[name="instance"]').forEach((box) => { box.checked = event.target.checked; });
-			});
-		</script>
+		<script src="/js/refresh.js"></script>
 	`)
 `)

@@ -75,7 +75,7 @@ class ConfigAdminWebTests {
     mvc.perform(form(post("/publish"), "").with(ALLOWED).with(csrf()))
         .andExpect(redirectedUrl("/refresh?" + TARGET));
     mvc.perform(get("/refresh?" + TARGET).with(ALLOWED))
-        .andExpect(content().string(containsString("value=\"web-test-service/web-test-1\"")));
+        .andExpect(content().string(containsString("data-keys=\"web-test-service/web-test-1\"")));
     mvc.perform(
             form(post("/refresh"), "&mode=REFRESH&instance=web-test-service%2Fweb-test-1")
                 .with(ALLOWED)
@@ -211,7 +211,8 @@ class ConfigAdminWebTests {
         .andExpect(
             content()
                 .string(containsString("<h1 class=\"text-xl font-semibold break-all\">Pod</h1>")))
-        .andExpect(content().string(containsString("value=\"web-test-service/web-test-1\"")))
+        .andExpect(content().string(containsString("data-keys=\"web-test-service/web-test-1\"")))
+        .andExpect(content().string(containsString("value=\"BLUESKY\" checked")))
         .andExpect(content().string(not(containsString("name=\"application\""))));
   }
 

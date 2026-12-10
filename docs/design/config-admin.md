@@ -27,7 +27,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 왼쪽 메뉴는 Properties · Pod(2026-12-10 Bundle 메뉴는 Properties 목록에 합쳤다). 가이드는 dynamiccrud2 처럼 헤더 오른쪽 위 링크.
   - 설명은 dynamiccrud2 와 같은 두 가지로 둔다: 항목 옆 물음표 도움말(`_components/ui/help`, 올리거나 초점을 주면 뜬다)과 화면 위 접는 안내 상자(`_components/ui/guideBox`, 처음엔 접힘, 접고 편 상태는 브라우저에 기억). 전체 설명(받는 길 · 우선순위 표 · 이름 종류 · 고치는 순서 · refresh 종류 · 비밀값 · 편집 화면 읽는 법)은 가이드(`/guide`).
   - Properties(`/`)는 아무것도 고르지 않은 목록 화면이다: 구분 셀렉트 · 이름 찾기로 거르고, 이름마다 profile · 키 · 초안 수 · 포함한 Bundle(앱) 또는 쓰는 앱(Bundle), 지울 수 있는 Bundle 은 "지우기". 우상단 "+ Application"(이름을 받아 편집 화면을 연다) · "+ Bundle"(정의를 만들고 그 편집 화면으로 간다). 아래에 모든 대상의 반영 이력(최근 100건).
-  - Pod(`/refresh`, 대상 없이)는 Eureka 인스턴스를 보고 골라 refresh · blueskyRefresh 를 보낸다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
+  - Pod(`/refresh`, 대상 없이)는 Eureka 인스턴스를 서비스 이름 · 주소 자동완성(datalist)으로 찾아 칩으로 여러 개 고르고(서비스 전체 한 번에도) refresh · blueskyRefresh 를 보낸다. 기본은 blueskyRefresh. 보낸 뒤에도 고른 칩은 남는다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
 - `{cipher}` 값은 지금처럼 Config Server 가 푼다(`encrypt.keyStore` 설정 → 응답은 평문).

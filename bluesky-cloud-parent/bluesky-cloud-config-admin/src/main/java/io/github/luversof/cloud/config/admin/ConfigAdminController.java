@@ -189,7 +189,7 @@ public class ConfigAdminController {
   /** 왼쪽 Pod 메뉴: 대상 없이 인스턴스를 보고 refresh 를 보낸다. */
   @GetMapping(value = "/refresh", params = "!application")
   public String pods(Model model) {
-    return refreshView(null, null, RefreshService.Mode.REFRESH, model);
+    return refreshView(null, null, RefreshService.Mode.BLUESKY, model);
   }
 
   @PostMapping(value = "/refresh", params = "!application")
@@ -204,7 +204,7 @@ public class ConfigAdminController {
   /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
   @GetMapping("/refresh")
   public String refresh(@ModelAttribute ConfigTarget target, Model model) {
-    return refreshView(target, null, RefreshService.Mode.REFRESH, model);
+    return refreshView(target, null, RefreshService.Mode.BLUESKY, model);
   }
 
   @PostMapping("/refresh")
