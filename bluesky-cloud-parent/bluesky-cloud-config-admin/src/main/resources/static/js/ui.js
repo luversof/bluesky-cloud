@@ -369,7 +369,7 @@ document.querySelectorAll('[data-row-filter]').forEach((input) => {
     const query = input.value.trim().toLowerCase();
     rows.forEach((row) => (row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query)));
     const shown = rows.filter((row) => !row.hidden).length;
-    if (count) count.textContent = query === '' ? `${rows.length}건` : `${shown}건 (전체 ${rows.length}건 중)`;
+    if (count) count.textContent = rows.length === 0 ? '' : query === '' ? `${rows.length}건` : `${shown}건 (전체 ${rows.length}건 중)`;
     if (empty) empty.hidden = rows.length === 0 || shown > 0;
   };
   input.addEventListener('input', apply);
