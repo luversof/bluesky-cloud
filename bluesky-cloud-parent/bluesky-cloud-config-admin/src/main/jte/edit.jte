@@ -39,7 +39,7 @@
 				@for(var label : labels)<option value="${label}" selected="${label.equals(target.label())}">${label}${directory.counts(new ConfigTarget(app, target.profile(), label))}</option>@endfor
 				<option value="" data-new>+ 새 label…</option>
 			</select>
-			@template._components.ui.help(text = "application · profile · label 로 편집할 대상을 고릅니다. 앱은 spring.cloud.config.name(bluesky 앱은 bluesky-project) · spring.profiles.active · label(기본 master) 로 값을 받습니다. (profile 없음)은 모든 profile 이 함께 받는 값입니다.", label = "대상 고르기 도움말", alignEnd = true)
+			@template._components.help(text = "application · profile · label 로 편집할 대상을 고릅니다. 앱은 spring.cloud.config.name(bluesky 앱은 bluesky-project) · spring.profiles.active · label(기본 master) 로 값을 받습니다. (profile 없음)은 모든 profile 이 함께 받는 값입니다.", label = "대상 고르기 도움말", alignEnd = true)
 			!{var callPath = "/" + target.application() + "/" + (target.profile() == null ? "default" : target.profile()) + "/" + target.label();}
 			<a class="link mono text-xs font-normal ml-1 whitespace-nowrap" href="${configServerUrl + callPath}" target="_blank" rel="noopener" title="${configServerUrl + callPath} - Config Server 가 이 대상으로 내려주는 값(JSON)을 새 탭으로 엽니다" data-call-url>${callPath} ↗</a>
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
@@ -52,7 +52,7 @@
 		<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 	`)
 	@if(error != null)
-		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">${error}</span></div>
+		@template._components.alert(message = error)
 	@endif
 	@if(bundlesSaved)
 		<div class="alert alert-info mb-4" role="status"><span class="min-w-0 flex-1">Bundle 을 바꿨습니다. 앱이 바로 쓰려면 refresh 를 보내세요.</span><a class="btn btn-sm" href="/refresh?${target.query()}">refresh 보내기</a></div>
@@ -62,7 +62,7 @@
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
 			<input type="hidden" name="text">
-			<span class="text-sm font-semibold">Bundle @template._components.ui.help(text = "이 앱이 함께 받는 Bundle 입니다. 적은 순서대로 받아 뒤의 것이 이기고, 앱 자신의 값이 모두를 이깁니다. profile · label 과 상관없이 앱 단위로, 저장하면 바로 쓰입니다(떠 있는 앱은 refresh 필요).", label = "Bundle 도움말")</span>
+			<span class="text-sm font-semibold">Bundle @template._components.help(text = "이 앱이 함께 받는 Bundle 입니다. 적은 순서대로 받아 뒤의 것이 이기고, 앱 자신의 값이 모두를 이깁니다. profile · label 과 상관없이 앱 단위로, 저장하면 바로 쓰입니다(떠 있는 앱은 refresh 필요).", label = "Bundle 도움말")</span>
 			@for(var item : gg.jte.support.ForSupport.of(bundles))
 				!{var name = item.get();}
 				<span class="badge gap-0.5 pr-0.5" data-bundle="${name}">
@@ -112,7 +112,7 @@
 			</details>
 		@endif
 	@endif
-	@template._components.ui.guideBox(title = "이 화면의 값은 이렇게 쓰입니다", rememberKey = "edit", content = @`
+	@template._components.guide(title = "이 화면의 값은 이렇게 쓰입니다", rememberKey = "edit", content = @`
 		<ul>
 			<li>아래 카드들은 앱이 값을 받는 순서입니다: 공통 설정 → Bundle → 앱, 그다음 같은 순서로 profile 붙은 값. 같은 키는 아래 카드가 이깁니다.</li>
 			<li>위 카드(점선)는 읽기 전용입니다. 이름을 누르면 그 출처를 편집합니다. 편집 대상 카드에서 위 값을 덮는 줄은 색으로 칠합니다.</li>
@@ -158,16 +158,16 @@
 			</div>
 		</form>
 	</details>
-	@template._components.ui.card(title = "최종 값", actions = @`@template._components.ui.help(text = "출처 칸은 그 값이 어디서 왔는지, 덮어쓴 값 칸은 진 출처와 값입니다. Bundle · 공통 설정을 열었으면 그 출처까지만 합친 값이므로 앱이 받는 값은 앱을 열어 봅니다. {cipher} · {text} 값은 암호문 그대로 보입니다.", label = "최종 값 도움말", alignEnd = true)`, description = "위 출처와 이 화면의 글을 받는 순서대로 합친, 앱이 실제로 받는 값입니다. 고치는 대로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값을 함께 보입니다.", cssClass = "mt-4 overflow-x-auto", content = @`
+	@template._components.card(title = "최종 값", cssClass = "mt-4", help = "출처 칸은 그 값이 어디서 왔는지, 덮어쓴 값 칸은 진 출처와 값입니다. Bundle · 공통 설정을 열었으면 그 출처까지만 합친 값이므로 앱이 받는 값은 앱을 열어 봅니다. {cipher} · {text} 값은 암호문 그대로 보입니다.", body = @`<p class="hint mb-3">${"위 출처와 이 화면의 글을 받는 순서대로 합친, 앱이 실제로 받는 값입니다. 고치는 대로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값을 함께 보입니다."}</p><div class="overflow-x-auto">
 		<input type="search" class="input input-sm w-72 mb-3" placeholder="키나 값으로 찾기" aria-label="최종 값에서 찾기" data-final-filter>
 		<table class="table table-sm table-fixed min-w-[48rem]" aria-label="최종 값">
 			<colgroup><col class="w-[28%]"><col class="w-[34%]"><col class="w-[14%]"><col class="w-[24%]"></colgroup>
 			<thead><tr><th>키</th><th>값</th><th>출처</th><th>덮어쓴 값</th></tr></thead>
 			<tbody data-final></tbody>
 		</table>
-	`)
+	</div>`)
 	<script src="/js/config-layers.js"></script>
-	@template._components.ui.card(title = "값 암호화", actions = @`@template._components.ui.help(text = "{cipher} 값은 config server 가 풀어 평문으로 내려줍니다(옛 방식). {text} 값은 그대로 내려가고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 {text} 로 넣습니다.", label = "암호화 도움말", alignEnd = true)`, description = "비밀값은 config server 가 풀지 않고 앱이 직접 푸는 {text} 형식으로 넣습니다. 평문을 넣으면 위 글에 붙여 넣을 key=값의 값을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 풉니다.", cssClass = "mt-4", content = @`
+	@template._components.card(title = "값 암호화", cssClass = "mt-4", help = "{cipher} 값은 config server 가 풀어 평문으로 내려줍니다(옛 방식). {text} 값은 그대로 내려가고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 {text} 로 넣습니다.", body = @`<p class="hint mb-3">${"비밀값은 config server 가 풀지 않고 앱이 직접 푸는 {text} 형식으로 넣습니다. 평문을 넣으면 위 글에 붙여 넣을 key=값의 값을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 풉니다."}</p>
 		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
@@ -180,7 +180,7 @@
 		@endif
 	`)
 	@if(decrypted != null)
-		@template._components.ui.card(title = "복호화한 값", description = "{cipher} 값(config server 가 keystore 로 푼다)과 {text} 같은 bluesky-boot-crypto 값(앱이 직접 푼다)을 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다.", cssClass = "mt-4 overflow-x-auto", content = @`
+		@template._components.card(title = "복호화한 값", cssClass = "mt-4", body = @`<p class="hint mb-3">${"{cipher} 값(config server 가 keystore 로 푼다)과 {text} 같은 bluesky-boot-crypto 값(앱이 직접 푼다)을 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다."}</p><div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="복호화한 값">
 				<thead><tr><th>키</th><th>값</th></tr></thead>
 				<tbody>
@@ -191,10 +191,10 @@
 					</tr>
 				@endfor
 				@if(decrypted.isEmpty())
-					@template._components.ui.emptyState(message = "{cipher} 값이 없습니다.", colspan = 2)
+					@template._components.emptyState(message = "{cipher} 값이 없습니다.", colspan = 2)
 				@endif
 				</tbody>
 			</table>
-		`)
+		</div>`)
 	@endif
 `)

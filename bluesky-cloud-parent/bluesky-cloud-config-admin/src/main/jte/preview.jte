@@ -8,11 +8,11 @@
 @param boolean all
 @template._components.ui.layout(title = "미리보기 · " + target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = "미리보기", description = "초안을 반영하면 이 앱의 bluesky-boot properties 가 어떻게 계산되는지 Preview Runner 로 봅니다. Bundle · application 값을 config server 와 같은 순서로 합치고, {cipher} 값은 풀지 않습니다.",
-		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "미리보기")`, actions = @`
+		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "미리보기"), actions = @`
 		<a class="btn btn-sm btn-ghost" href="/diff?${target.query()}">바뀐 점으로</a>
 	`)
 	@if(result == null)
-		<div class="alert alert-error mb-4" role="alert"><span class="min-w-0 flex-1">Preview Runner 가 discovery 에 없습니다.</span></div>
+		@template._components.alert(message = "Preview Runner 가 discovery 에 없습니다.")
 	@else
 		<form method="get" action="/preview" class="mb-4 flex flex-wrap items-center gap-3">
 			@template._components.ui.targetFields(target = target)
@@ -36,7 +36,7 @@
 		@endif
 		@if(!result.beans().isEmpty())
 			!{var changed = result.beans().stream().filter(bean -> bean.changed()).count();}
-			@template._components.ui.card(title = "bluesky-boot properties", description = result.beans().size() + "개 빈, 운영 값과 다른 빈 " + changed + "개.", cssClass = "mb-4", content = @`
+			@template._components.card(title = "bluesky-boot properties", cssClass = "mb-4", body = @`<p class="hint mb-3">${result.beans().size() + "개 빈, 운영 값과 다른 빈 " + changed + "개."}</p>
 				<div class="flex flex-col gap-2">
 				@for(var bean : result.beans())
 					<details open="${bean.changed()}">
@@ -48,7 +48,7 @@
 			`)
 		@endif
 		@if(!result.environment().isEmpty())
-			@template._components.ui.card(title = "Environment", description = all ? "앱이 받을 키 전부(placeholder 를 푼 값)." : "bluesky-boot.* 키만(placeholder 를 푼 값).", cssClass = "overflow-x-auto", content = @`
+			@template._components.card(title = "Environment", cssClass = "", body = @`<p class="hint mb-3">${all ? "앱이 받을 키 전부(placeholder 를 푼 값)." : "bluesky-boot.* 키만(placeholder 를 푼 값)."}</p><div class="overflow-x-auto">
 				<table class="table table-sm" aria-label="Environment">
 					<thead><tr><th>키</th><th>값</th></tr></thead>
 					<tbody>
@@ -59,7 +59,7 @@
 					@endfor
 					</tbody>
 				</table>
-			`)
+			</div>`)
 		@endif
 	@endif
 `)

@@ -2,14 +2,14 @@
 @template._components.ui.layout(title = "가이드", content = @`
 	@template._components.ui.pageHeader(title = "가이드", description = "앱이 Properties 값을 어떻게 받아 쓰는지, 이 화면에서 무엇을 어떤 순서로 하는지 설명합니다.")
 	<div class="grid gap-4 guide-body">
-		@template._components.ui.card(title = "1. 앱이 값을 받는 길", content = @`
+		@template._components.card(title = "1. 앱이 값을 받는 길", body = @`
 			<ol>
 				<li>앱이 뜰 때 Config Server 에 <code>name</code> · <code>profile</code> · <code>label</code> 로 설정을 묻습니다. bluesky 앱은 <code>spring.cloud.config.name=bluesky-project</code>, profile 은 <code>spring.profiles.active</code>(예: <code>k8sdev</code>), label 은 따로 정하지 않으면 <code>master</code> 입니다.</li>
 				<li>Config Server 는 이 화면이 쓰는 DB(<code>config_property</code>)에서 <b>공통 설정</b>(<code>application</code>), 그 앱이 포함한 <b>Bundle</b>, <b>앱 자신</b>의 값을 profile 없는 것 · 그 profile 것 모두 모아 내려줍니다.</li>
 				<li>앱은 받은 값을 자기 <code>application.properties</code> 보다 우선해 씁니다. 같은 키가 여러 곳에 있으면 아래 우선순위에서 위에 있는 것이 이깁니다.</li>
 			</ol>
 		`)
-		@template._components.ui.card(title = "2. 같은 키가 여러 곳에 있을 때", description = "위가 이깁니다. 편집 화면은 이 표를 아래에서 위로(지는 것부터) 쌓아 보여 줍니다.", cssClass = "overflow-x-auto", content = @`
+		@template._components.card(title = "2. 같은 키가 여러 곳에 있을 때", cssClass = "", body = @`<p class="hint mb-3">${"위가 이깁니다. 편집 화면은 이 표를 아래에서 위로(지는 것부터) 쌓아 보여 줍니다."}</p><div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="우선순위">
 				<thead><tr><th class="w-16">순위</th><th>출처</th><th>예(<code>bluesky-project</code>, profile <code>k8sdev</code>, Bundle <code>a, b</code>)</th></tr></thead>
 				<tbody>
@@ -22,8 +22,8 @@
 				</tbody>
 			</table>
 			<p class="hint mt-2">profile 이 붙은 값은 profile 없는 값을 모두 이깁니다. 그래서 공통 설정의 k8sdev 값(3)이 앱의 profile 없는 값(4)보다 셉니다.</p>
-		`)
-		@template._components.ui.card(title = "3. 이름의 종류", content = @`
+		</div>`)
+		@template._components.card(title = "3. 이름의 종류", body = @`
 			<ul>
 				<li><b>공통 설정</b>(<code>application</code>): 모든 앱이 받습니다. 가장 약합니다.</li>
 				<li><b>Bundle</b>: 여러 앱이 함께 쓰는 값 묶음입니다. 앱 편집 화면의 Bundle 태그로 넣고 순서를 정합니다. Bundle 은 다른 Bundle 을 넣지 못합니다. 넣고 빼는 것은 profile · label 과 상관없이 앱 단위이고, 저장하면 바로 쓰입니다(초안 없음, 변경 이력과 되돌리기는 있음).</li>
@@ -32,7 +32,7 @@
 				<li><b>label</b>: 같은 이름 · profile 의 다른 판입니다. 앱이 label 을 정하지 않으면 <code>master</code> 를 받습니다.</li>
 			</ul>
 		`)
-		@template._components.ui.card(title = "4. 고치는 순서", content = @`
+		@template._components.card(title = "4. 고치는 순서", body = @`
 			<ol>
 				<li><b>편집</b>: Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다.</li>
 				<li><b>바뀐 점 · 반영</b>: 추가 · 변경 · 삭제를 확인하고 반영하면 운영 값이 되고 반영 이력이 남습니다. 이때부터 새로 뜨는 앱은 새 값을 받습니다.</li>
@@ -45,14 +45,14 @@
 				</li>
 			</ol>
 		`)
-		@template._components.ui.card(title = "5. 비밀값", content = @`
+		@template._components.card(title = "5. 비밀값", body = @`
 			<ul>
 				<li><code>{cipher}…</code>: Config Server 가 풀어 평문으로 내려줍니다(옛 방식).</li>
 				<li><code>{text}…</code>: Config Server 는 그대로 내려주고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 편집 화면의 "값 암호화" 로 만듭니다. 앱과 이 화면이 같은 <code>BLUESKY_BOOT_CRYPTO_PASSWORD</code> · <code>SALT</code> 를 써야 풉니다.</li>
 				<li>편집 글에는 늘 암호문을 둡니다. "복호화해서 보기" 는 화면에서만 풀어 보입니다.</li>
 			</ul>
 		`)
-		@template._components.ui.card(title = "6. 편집 화면 읽는 법", content = @`
+		@template._components.card(title = "6. 편집 화면 읽는 법", body = @`
 			<ul>
 				<li>위 카드(점선, 읽기 전용)는 이 대상 아래에 깔리는 출처를 받는 순서대로 보입니다. 아래 출처가 덮은 줄은 줄을 긋고 "가려짐 ← 출처" 를 답니다.</li>
 				<li>편집 대상 카드(왼쪽 파란 선)에서 위 값을 덮는 줄은 색으로 칠하고 어느 출처를 덮는지 답니다.</li>

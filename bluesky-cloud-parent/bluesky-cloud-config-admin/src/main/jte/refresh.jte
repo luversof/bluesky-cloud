@@ -15,13 +15,13 @@
 		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 올라와 있는 인스턴스입니다. 골라서 refresh(blueskyRefresh 등)를 보내면 앱이 반영된 설정을 다시 읽습니다.")
 	@else
 		@template._components.ui.pageHeader(title = "refresh 보내기", description = "반영한 값은 앱이 refresh 를 받아야 바로 쓰입니다. 설정을 받는 인스턴스를 골라 보냅니다.",
-			breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "refresh")`, actions = @`
+			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "refresh"), actions = @`
 			<a class="btn btn-sm btn-ghost" href="/history?${target.query()}">반영 이력</a>
 		`)
 	@endif
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", actions = @`@template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)`, content = @`
+		@template._components.card(title = "보낸 결과", help = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳."}</p>
 			<div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="보낸 결과">
 				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후</th></tr></thead>
@@ -57,14 +57,14 @@
 					</tr>
 				@endfor
 				@if(results.isEmpty())
-					@template._components.ui.emptyState(message = "고른 인스턴스가 없습니다.", colspan = 4)
+					@template._components.emptyState(message = "고른 인스턴스가 없습니다.", colspan = 4)
 				@endif
 				</tbody>
 			</table></div>
 		`)
 	@endif
 	@if(snapshots != null)
-		@template._components.ui.card(title = "설정 조회", description = snapshots.size() + "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처입니다.", content = @`
+		@template._components.card(title = "설정 조회", body = @`<p class="hint mb-3">${snapshots.size() + "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처입니다."}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>
@@ -94,34 +94,19 @@
 	@endif
 	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
 	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
+	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
 	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
-	@template._components.ui.card(title = "인스턴스", description = "Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 고릅니다. 서비스 전체를 고르면 그 서비스의 인스턴스를 모두 넣습니다.", content = @`
+	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 여러 개 고릅니다."}</p>
 		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
-			<input type="search" class="input input-sm w-full max-w-xl" list="instance-options" placeholder="서비스 이름 · 주소로 찾기" autocomplete="off" aria-label="인스턴스 찾기" data-instance-search disabled="${instances.isEmpty()}">
-			<datalist id="instance-options">
-				@for(var service : services.entrySet())
-					!{var keys = service.getValue().stream().map(Instance::key).toList();}
-					<option value="${service.getKey()} (전체 ${keys.size()}개)" data-keys="${String.join(" ", keys)}"></option>
-					@for(var instance : service.getValue())
-						<option value="${instance.serviceId()} ${instance.uri()}" data-keys="${instance.key()}"></option>
-					@endfor
-				@endfor
-			</datalist>
-			<template data-chip-template>
-				<span class="badge badge-outline gap-1 py-3" data-chip><input type="hidden" name="instance"><span class="mono text-xs" data-chip-label></span><button type="button" class="btn btn-xs btn-ghost px-1" aria-label="빼기" data-chip-remove>×</button></span>
-			</template>
-			<div class="flex flex-wrap gap-1" aria-label="고른 인스턴스" data-chips>
-				@for(var instance : instances)
-					@if(selected.contains(instance.key()))
-						<span class="badge badge-outline gap-1 py-3" data-chip><input type="hidden" name="instance" value="${instance.key()}"><span class="mono text-xs" data-chip-label>${instance.serviceId()} ${instance.uri()}</span><button type="button" class="btn btn-xs btn-ghost px-1" aria-label="빼기" data-chip-remove>×</button></span>
-					@endif
-				@endfor
+			<div class="max-w-xl">
+				@template._components.multiPick(id = "instance-pick", name = "instance", keys = instances.stream().map(Instance::key).toList(), labelOf = labels::get,
+					selected = instances.stream().map(Instance::key).filter(selected::contains).toList(), placeholder = "서비스 이름 · 주소로 찾기")
 			</div>
 			@if(instances.isEmpty())<p class="hint">등록된 인스턴스가 없습니다.</p>@endif
 			<div class="flex flex-wrap items-center gap-3">
-				@template._components.ui.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
+				@template._components.help(text = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고 바뀐 키를 돌려줍니다. refresh: 설정 전체를 다시 읽습니다. Environment · @ConfigurationProperties · @RefreshScope 빈이 새 값을 씁니다. 뜰 때 한 번만 읽는 값(DB 연결 등)은 둘 다로 바뀌지 않아 재시작이 필요합니다.", label = "refresh 종류 도움말")
 				@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor

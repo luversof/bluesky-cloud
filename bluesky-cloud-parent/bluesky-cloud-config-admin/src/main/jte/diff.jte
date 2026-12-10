@@ -6,11 +6,11 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "바뀐 점 · " + target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.",
-		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "바뀐 점")`, actions = @`
+		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "바뀐 점"), actions = @`
 		<a class="btn btn-sm" href="/preview?${target.query()}">미리보기</a>
 		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
 	`)
-	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
+	@template._components.card(cssClass = "mb-4", body = @`<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="바뀐 점">
 			<thead><tr><th class="w-20">상태</th><th>키</th><th>전</th><th>후</th></tr></thead>
 			<tbody>
@@ -23,13 +23,13 @@
 				</tr>
 			@endfor
 			@if(changes.isEmpty())
-				@template._components.ui.emptyState(message = "반영할 변경이 없습니다.", colspan = 4)
+				@template._components.emptyState(message = "반영할 변경이 없습니다.", colspan = 4)
 			@endif
 			</tbody>
 		</table>
-	`)
+	</div>`)
 	@if(!changes.isEmpty())
-		@template._components.ui.card(title = "반영할까요?", description = changes.size() + "개 키를 운영 값에 반영합니다. 반영한 뒤 refresh 를 보낼 인스턴스를 고르는 화면으로 갑니다.", content = @`
+		@template._components.card(title = "반영할까요?", body = @`<p class="hint mb-3">${changes.size() + "개 키를 운영 값에 반영합니다. 반영한 뒤 refresh 를 보낼 인스턴스를 고르는 화면으로 갑니다."}</p>
 			<form method="post" action="/publish" class="flex flex-wrap items-center gap-2">
 				@template._components.ui.targetFields(target = target)
 				@template._components.ui.csrf(csrf = csrf)

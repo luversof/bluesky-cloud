@@ -5,11 +5,11 @@
 @param List<HistoryEntry> history
 @template._components.ui.layout(title = "반영 이력 · " + target.displayName(), content = @`
 	@template._components.ui.pageHeader(title = "반영 이력", description = "반영한 키의 전 · 후 값입니다. 최근 것이 위에 옵니다.",
-		breadcrumb = @`@template._components.ui.breadcrumb(target = target, current = "반영 이력")`, actions = @`
+		breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "반영 이력"), actions = @`
 		<a class="btn btn-sm" href="/refresh?${target.query()}">refresh 보내기</a>
 		<a class="btn btn-sm btn-ghost" href="/edit?${target.query()}">편집으로</a>
 	`)
-	@template._components.ui.card(cssClass = "mb-4 overflow-x-auto", content = @`
+	@template._components.card(cssClass = "mb-4", body = @`<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="반영 이력">
 			<thead><tr><th class="w-40">반영 시각</th><th class="w-32">반영한 사람</th><th>키</th><th>전</th><th>후</th></tr></thead>
 			<tbody>
@@ -23,9 +23,9 @@
 				</tr>
 			@endfor
 			@if(history.isEmpty())
-				@template._components.ui.emptyState(message = "반영 이력이 없습니다.", colspan = 5)
+				@template._components.emptyState(message = "반영 이력이 없습니다.", colspan = 5)
 			@endif
 			</tbody>
 		</table>
-	`)
+	</div>`)
 `)

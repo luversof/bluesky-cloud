@@ -24,7 +24,8 @@
 	<link rel="stylesheet" href="/css/main.css">
 	<link rel="icon" href="data:,">
 </head>
-<body class="min-h-screen flex flex-col">
+<%-- data-msg-*: js/ui.js(combobox) 가 쓰는 글자(dynamiccrud2 layout 과 같은 자리) --%>
+<body class="min-h-screen flex flex-col" data-msg-pick="목록에서 고르세요." data-msg-no-candidates="후보가 없습니다">
 	<header class="border-b border-base-300 bg-base-100">
 		<nav class="px-4 md:px-6 min-h-14 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap" aria-label="주 메뉴">
 			<a href="/" class="font-semibold">Config Admin</a>
@@ -34,9 +35,7 @@
 					<a href="/guide" class="app-nav-link" aria-current="${section.equals("guide") ? "page" : null}">가이드</a>
 					<span class="h-5 border-l border-base-300" aria-hidden="true"></span>
 				@endif
-				<button type="button" class="btn btn-sm btn-ghost" data-theme-toggle aria-label="테마 전환" title="테마 전환">
-					<span class="theme-icon-light" aria-hidden="true">☾</span><span class="theme-icon-dark" aria-hidden="true">☀</span>
-				</button>
+				@template._components.themeToggle()
 				@if(login != null)
 					<span class="h-5 border-l border-base-300" aria-hidden="true"></span>
 					<span class="hidden sm:inline">${login}</span>
