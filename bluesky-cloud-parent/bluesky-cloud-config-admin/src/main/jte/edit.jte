@@ -40,8 +40,8 @@
 				<option value="" data-new>+ 새 label…</option>
 			</select>
 			@template._components.ui.help(text = "application · profile · label 로 편집할 대상을 고릅니다. 앱은 spring.cloud.config.name(bluesky 앱은 bluesky-project) · spring.profiles.active · label(기본 master) 로 값을 받습니다. (profile 없음)은 모든 profile 이 함께 받는 값입니다.", label = "대상 고르기 도움말", alignEnd = true)
-			!{var callUrl = configServerUrl + "/" + target.application() + "/" + (target.profile() == null ? "default" : target.profile()) + "/" + target.label();}
-			<a class="link mono text-xs font-normal ml-1 break-all" href="${callUrl}" target="_blank" rel="noopener" title="Config Server 가 이 대상으로 내려주는 값(JSON)을 새 탭으로 엽니다" data-call-url>${callUrl}</a>
+			!{var callPath = "/" + target.application() + "/" + (target.profile() == null ? "default" : target.profile()) + "/" + target.label();}
+			<a class="link mono text-xs font-normal ml-1 whitespace-nowrap" href="${configServerUrl + callPath}" target="_blank" rel="noopener" title="${configServerUrl + callPath} - Config Server 가 이 대상으로 내려주는 값(JSON)을 새 탭으로 엽니다" data-call-url>${callPath} ↗</a>
 			<noscript><button type="submit" class="btn btn-sm">열기</button></noscript>
 		</form>
 		@template._components.ui.nameDialog(id = "new-name")
