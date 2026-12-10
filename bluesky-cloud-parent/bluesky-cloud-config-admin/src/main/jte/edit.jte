@@ -84,7 +84,7 @@
 			<span class="hint">뒤가 이깁니다. 모든 profile · label 에 함께 적용되고, 바꾸면 바로 저장됩니다.</span>
 		</form>
 		@if(!bundleHistory.isEmpty())
-			<details class="mb-4 text-sm" data-bundle-history>
+			<details class="mb-4 text-sm" data-bundle-history data-remember-open="bundle-history">
 				<summary class="cursor-pointer hint">Bundle 변경 이력 (${bundleHistory.size()})</summary>
 				<table class="table table-sm mt-2" aria-label="Bundle 변경 이력">
 					<thead><tr><th>시각</th><th>바꾼 사람</th><th>전</th><th>후</th><th></th></tr></thead>
@@ -124,7 +124,7 @@
 	<div class="grid gap-2 mb-3" data-layers>
 		@for(var item : gg.jte.support.ForSupport.of(layers))
 			!{var layer = item.get(); var source = layer.source();}
-			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
+			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}" data-remember-open="layer.${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
 				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
 					<span class="hint">${item.getIndex() + 1}</span>
 					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
@@ -136,7 +136,7 @@
 			</details>
 		@endfor
 	</div>
-	<details class="config-layer config-target card mb-4" open>
+	<details class="config-layer config-target card mb-4" open data-remember-open="edit-target">
 		<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
 			<span class="hint">${layers.size() + 1}</span>
 			<span class="mono font-semibold">${target.application()}${target.profile() == null ? "" : "-" + target.profile()}</span>
