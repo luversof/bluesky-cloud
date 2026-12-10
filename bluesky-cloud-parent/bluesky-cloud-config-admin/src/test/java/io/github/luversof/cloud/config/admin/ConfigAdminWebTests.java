@@ -213,6 +213,7 @@ class ConfigAdminWebTests {
                 .string(containsString("<h1 class=\"text-xl font-semibold break-all\">Pod</h1>")))
         .andExpect(content().string(containsString("data-keys=\"web-test-service/web-test-1\"")))
         .andExpect(content().string(containsString("value=\"BLUESKY\" checked")))
+        .andExpect(content().string(containsString("name=\"action\" value=\"read\"")))
         .andExpect(content().string(not(containsString("name=\"application\""))));
   }
 

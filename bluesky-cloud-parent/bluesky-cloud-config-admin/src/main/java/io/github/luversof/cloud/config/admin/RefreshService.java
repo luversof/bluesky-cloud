@@ -3,11 +3,11 @@ package io.github.luversof.cloud.config.admin;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -59,28 +59,35 @@ public class RefreshService {
   /**
    * 인스턴스 하나의 결과. 성공이면 바뀐 키와 키마다 보내기 전 · 후 값, 실패면 error.
    *
-   * @param changes 앱이 바뀌었다고 돌려준 키의 앞뒤 값
-   * @param env 보내기 전 · 뒤 Environment 의 모든 키(바뀐 키 먼저, 그다음 키 이름 순)
+   * @param changedKeys 앱이 바뀌었다고 돌려준 키
+   * @param changes 돌려준 키와, 보내기 전 · 뒤 env 를 견줘 값이 달라진 키의 앞뒤 값(키 이름 순)
    * @param envError 앞뒤 값을 읽는 {@code /actuator/env} 가 실패한 까닭(refresh 자체는 성공일 수 있다)
    */
   public record Result(
       Instance instance,
       List<String> changedKeys,
       List<Change> changes,
-      List<Change> env,
       String envError,
       String error) {
 
     public boolean ok() {
       return error == null;
     }
+  }
 
-    public List<Change> envChanged() {
-      return env.stream().filter(Change::changed).toList();
+  /** 앱 Environment 에서 이긴 키 하나와 그 property source. masked 면 비밀값이라 value 는 비운다. */
+  public record Property(String key, String value, String source, boolean masked) {
+
+    Property shown() {
+      return SECRET_KEY.matcher(key).matches() ? new Property(key, null, source, true) : this;
     }
+  }
 
-    public List<Change> envUnchanged() {
-      return env.stream().filter(change -> !change.changed()).toList();
+  /** 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error. */
+  public record Snapshot(Instance instance, List<Property> properties, String error) {
+
+    public boolean ok() {
+      return error == null;
     }
   }
 
@@ -152,10 +159,32 @@ public class RefreshService {
    * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
    */
   public List<Result> send(Set<String> keys, Mode mode) {
+    return each(keys, instance -> send(instance, mode));
+  }
+
+  /**
+   * 고른 인스턴스의 {@code /actuator/env} 를 읽기만 한다(refresh 를 보내지 않는다).
+   *
+   * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
+   */
+  public List<Snapshot> read(Set<String> keys) {
+    return each(keys, this::read);
+  }
+
+  private Snapshot read(Instance instance) {
+    try {
+      var properties = env(instance).values().stream().map(Property::shown).toList();
+      return new Snapshot(instance, properties, null);
+    } catch (Exception exception) {
+      return new Snapshot(instance, List.of(), exception.getMessage());
+    }
+  }
+
+  private <T> List<T> each(Set<String> keys, Function<Instance, T> task) {
     var targets = instances().stream().filter(instance -> keys.contains(instance.key())).toList();
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var futures =
-          targets.stream().map(instance -> executor.submit(() -> send(instance, mode))).toList();
+          targets.stream().map(instance -> executor.submit(() -> task.apply(instance))).toList();
       return futures.stream()
           .map(future -> {
             try {
@@ -169,7 +198,7 @@ public class RefreshService {
   }
 
   private Result send(Instance instance, Mode mode) {
-    Map<String, String> before;
+    Map<String, Property> before;
     String envError = null;
     try {
       before = env(instance);
@@ -187,10 +216,9 @@ public class RefreshService {
               .body(new ParameterizedTypeReference<List<String>>() {});
       changed = body == null ? List.of() : body.stream().sorted().toList();
     } catch (Exception exception) {
-      return new Result(
-          instance, List.of(), List.of(), List.of(), envError, exception.getMessage());
+      return new Result(instance, List.of(), List.of(), envError, exception.getMessage());
     }
-    Map<String, String> after = null;
+    Map<String, Property> after = null;
     if (before != null) {
       try {
         after = env(instance);
@@ -199,29 +227,32 @@ public class RefreshService {
       }
     }
     if (before == null || after == null) {
-      return new Result(instance, changed, List.of(), List.of(), envError, null);
+      return new Result(instance, changed, List.of(), envError, null);
     }
     var old = before;
     var now = after;
-    var changes = changed.stream().map(key -> Change.of(key, old.get(key), now.get(key))).toList();
-    var keys = new java.util.TreeSet<>(old.keySet());
-    keys.addAll(now.keySet());
-    var env =
-        keys.stream()
-            .map(key -> Change.of(key, old.get(key), now.get(key)))
-            .sorted(Comparator.comparing((Change change) -> !change.changed()))
-            .toList();
-    return new Result(instance, changed, changes, env, envError, null);
+    var keys = new java.util.TreeSet<>(changed);
+    java.util.stream.Stream.concat(old.keySet().stream(), now.keySet().stream())
+        .filter(key -> !java.util.Objects.equals(value(old, key), value(now, key)))
+        .forEach(keys::add);
+    var changes =
+        keys.stream().map(key -> Change.of(key, value(old, key), value(now, key))).toList();
+    return new Result(instance, changed, changes, envError, null);
+  }
+
+  private static String value(Map<String, Property> env, String key) {
+    var property = env.get(key);
+    return property == null ? null : property.value();
   }
 
   /**
-   * 앱 Environment 의 키마다 이긴 값. {@code /actuator/env} 는 property source 를 우선순위 순으로 주므로 처음 나온 값이 이긴다.
-   * 앱에서 {@code management.endpoint.env.show-values} 가 always 가 아니면 값은 가려진 채로 온다.
+   * 앱 Environment 의 키마다 이긴 값(키 이름 순, 비밀값도 그대로). {@code /actuator/env} 는 property source 를 우선순위 순으로
+   * 주므로 처음 나온 값이 이긴다. 앱에서 {@code management.endpoint.env.show-values} 가 always 가 아니면 값은 가려진 채로 온다.
    */
   @SuppressWarnings("unchecked")
-  private Map<String, String> env(Instance instance) {
+  private Map<String, Property> env(Instance instance) {
     var body = restClient.get().uri(instance.uri() + "/actuator/env").retrieve().body(Map.class);
-    var values = new HashMap<String, String>();
+    var values = new java.util.TreeMap<String, Property>();
     var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
     if (sources == null) {
       throw new IllegalStateException("/actuator/env 응답에 propertySources 가 없습니다.");
@@ -231,8 +262,10 @@ public class RefreshService {
       if (properties == null) {
         continue;
       }
-      properties.forEach(
-          (key, property) -> values.putIfAbsent(key, String.valueOf(property.get("value"))));
+      var name = String.valueOf(source.get("name"));
+      properties.forEach((key, property) ->
+          values.putIfAbsent(
+              key, new Property(key, String.valueOf(property.get("value")), name, false)));
     }
     return values;
   }

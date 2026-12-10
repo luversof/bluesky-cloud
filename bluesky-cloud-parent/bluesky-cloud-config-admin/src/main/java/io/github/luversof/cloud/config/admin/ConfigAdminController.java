@@ -189,22 +189,23 @@ public class ConfigAdminController {
   /** 왼쪽 Pod 메뉴: 대상 없이 인스턴스를 보고 refresh 를 보낸다. */
   @GetMapping(value = "/refresh", params = "!application")
   public String pods(Model model) {
-    return refreshView(null, null, RefreshService.Mode.BLUESKY, model);
+    return refreshView(null, null, null, RefreshService.Mode.BLUESKY, model);
   }
 
+  /** action=read 면 refresh 없이 설정만 읽는다. */
   @PostMapping(value = "/refresh", params = "!application")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
       @RequestParam RefreshService.Mode mode,
+      @RequestParam(required = false) String action,
       Model model) {
-    var results = refreshService.send(instances == null ? Set.of() : instances, mode);
-    return refreshView(null, results, mode, model);
+    return sendOrRead(null, instances, mode, action, model);
   }
 
   /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
   @GetMapping("/refresh")
   public String refresh(@ModelAttribute ConfigTarget target, Model model) {
-    return refreshView(target, null, RefreshService.Mode.BLUESKY, model);
+    return refreshView(target, null, null, RefreshService.Mode.BLUESKY, model);
   }
 
   @PostMapping("/refresh")
@@ -212,9 +213,22 @@ public class ConfigAdminController {
       @ModelAttribute ConfigTarget target,
       @RequestParam(name = "instance", required = false) Set<String> instances,
       @RequestParam RefreshService.Mode mode,
+      @RequestParam(required = false) String action,
       Model model) {
-    var results = refreshService.send(instances == null ? Set.of() : instances, mode);
-    return refreshView(target, results, mode, model);
+    return sendOrRead(target, instances, mode, action, model);
+  }
+
+  private String sendOrRead(
+      ConfigTarget target,
+      Set<String> instances,
+      RefreshService.Mode mode,
+      String action,
+      Model model) {
+    var keys = instances == null ? Set.<String>of() : instances;
+    if ("read".equals(action)) {
+      return refreshView(target, null, refreshService.read(keys), mode, model);
+    }
+    return refreshView(target, refreshService.send(keys, mode), null, mode, model);
   }
 
   @GetMapping("/history")
@@ -239,11 +253,13 @@ public class ConfigAdminController {
   private String refreshView(
       ConfigTarget target,
       List<RefreshService.Result> results,
+      List<RefreshService.Snapshot> snapshots,
       RefreshService.Mode mode,
       Model model) {
     model.addAttribute("target", target);
     model.addAttribute("instances", refreshService.instances());
     model.addAttribute("results", results);
+    model.addAttribute("snapshots", snapshots);
     model.addAttribute("mode", mode);
     return "refresh";
   }

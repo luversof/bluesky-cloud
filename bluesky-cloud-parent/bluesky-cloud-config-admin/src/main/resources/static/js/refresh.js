@@ -7,6 +7,7 @@
 	const template = form.querySelector("[data-chip-template]");
 	const count = form.querySelector("[data-chip-count]");
 	const send = form.querySelector("[data-send]");
+	const read = form.querySelector("[data-read]");
 	const options = [...form.querySelectorAll("#instance-options option")];
 	// 인스턴스 하나짜리 option 이 칩 글자를 준다(key -> "서비스 주소")
 	const labels = new Map(options.filter((option) => !option.dataset.keys.includes(" ") && !option.value.endsWith("개)")).map((option) => [option.dataset.keys, option.value]));
@@ -15,6 +16,7 @@
 		const n = chosen().length;
 		count.textContent = n ? `${n}개 고름` : "찾아서 인스턴스를 고르세요";
 		send.disabled = n === 0;
+		read.disabled = n === 0;
 	};
 	const add = (key) => {
 		if (chosen().includes(key)) return;
@@ -38,4 +40,11 @@
 		search.focus();
 	});
 	refresh();
+	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
+		const rows = [...input.closest("[data-snapshot]").querySelectorAll("[data-prop]")];
+		input.addEventListener("input", () => {
+			const query = input.value.trim().toLowerCase();
+			rows.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
+		});
+	});
 })();

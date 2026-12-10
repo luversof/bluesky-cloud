@@ -2,10 +2,12 @@
 @import io.github.luversof.cloud.config.admin.RefreshService.Instance
 @import io.github.luversof.cloud.config.admin.RefreshService.Mode
 @import io.github.luversof.cloud.config.admin.RefreshService.Result
+@import io.github.luversof.cloud.config.admin.RefreshService.Snapshot
 @import java.util.List
 @param ConfigTarget target
 @param List<Instance> instances
 @param List<Result> results
+@param List<Snapshot> snapshots
 @param Mode mode
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
@@ -19,7 +21,7 @@
 	@endif
 	@if(results != null)
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", actions = @`@template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어, 앱이 바뀌었다고 돌려준 키마다 앱에서 이긴 값을 보입니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)`, content = @`
+		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", actions = @`@template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어 견줍니다. 앱이 바뀌었다고 돌려준 키와 값이 달라진 키를 보이고, 달라진 줄은 칠합니다. 지금 값 전체는 설정 조회로 봅니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)`, content = @`
 			<div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="보낸 결과">
 				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후</th></tr></thead>
@@ -31,60 +33,25 @@
 						<td class="mono">${result.instance().uri()}</td>
 						<td>
 							@if(!result.ok())<span class="text-error text-sm">${result.error()}</span>
-							@elseif(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@if(result.envError() != null)<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>@endif
-							@elseif(result.changes().isEmpty())
-								<code class="mono">${String.join(", ", result.changedKeys())}</code>
-								<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>
 							@else
-								<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
-									<tbody>
-									@for(var change : result.changes())
-										<tr>
-											<td class="mono font-medium align-top">${change.key()}</td>
-											@if(change.masked())
-												<td class="hint" colspan="2">값 가림 · ${change.changed() ? "바뀜" : "같음"}</td>
-											@else
-												<td class="align-top">@template._components.ui.value(value = change.before())</td>
-												<td class="align-top">→ @template._components.ui.value(value = change.after())</td>
-											@endif
-										</tr>
-									@endfor
-									</tbody>
-								</table>
-							@endif
-							@if(!result.env().isEmpty())
-								!{var envChanged = result.envChanged();}
-								!{var envUnchanged = result.envUnchanged();}
-								<details class="mt-2" data-env-diff>
-									<summary class="text-sm cursor-pointer">설정 전 · 후 전체 - 키 ${result.env().size()}개 중 바뀜
-										@if(envChanged.isEmpty())<span class="hint">0개</span>@else<span class="badge badge-sm badge-warning">${envChanged.size()}개</span>@endif</summary>
-									<table class="table table-xs mt-1" aria-label="${result.instance().uri()} 설정 전 · 후 전체">
+								@if(result.envError() != null)<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>@endif
+								@if(result.changes().isEmpty())
+									@if(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@else<code class="mono">${String.join(", ", result.changedKeys())}</code>@endif
+								@else
+									<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
 										<thead><tr><th>키</th><th>보내기 전</th><th>보낸 뒤</th></tr></thead>
 										<tbody>
-										@for(var change : envChanged)
-											<tr class="bg-warning/10" data-env-changed>
+										@for(var change : result.changes())
+											<tr class="${change.changed() ? "bg-warning/10" : ""}">
 												<td class="mono font-medium align-top">${change.key()}</td>
-												@if(change.masked())<td class="hint" colspan="2">값 가림 · 바뀜</td>
+												@if(change.masked())<td class="hint" colspan="2">값 가림 · ${change.changed() ? "바뀜" : "같음"}</td>
+												@elseif(!change.changed())<td class="align-top" colspan="2">@template._components.ui.value(value = change.after()) <span class="hint">같음</span></td>
 												@else<td class="align-top">@template._components.ui.value(value = change.before())</td><td class="align-top">@template._components.ui.value(value = change.after())</td>@endif
 											</tr>
 										@endfor
-										@if(envChanged.isEmpty())<tr><td colspan="3" class="hint">바뀐 값이 없습니다.</td></tr>@endif
 										</tbody>
 									</table>
-									<details class="mt-1">
-										<summary class="text-sm cursor-pointer hint">바뀌지 않은 키 ${envUnchanged.size()}개</summary>
-										<table class="table table-xs mt-1" aria-label="${result.instance().uri()} 바뀌지 않은 키">
-											<tbody>
-											@for(var change : envUnchanged)
-												<tr>
-													<td class="mono align-top">${change.key()}</td>
-													<td class="align-top">@if(change.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = change.after())@endif</td>
-												</tr>
-											@endfor
-											</tbody>
-										</table>
-									</details>
-								</details>
+								@endif
 							@endif
 						</td>
 					</tr>
@@ -96,7 +63,37 @@
 			</table></div>
 		`)
 	@endif
-	!{var selected = results == null ? java.util.Set.<String>of() : results.stream().map(result -> result.instance().key()).collect(java.util.stream.Collectors.toSet());}
+	@if(snapshots != null)
+		@template._components.ui.card(title = "설정 조회", description = snapshots.size() + "곳의 /actuator/env 를 읽었습니다(refresh 는 보내지 않음). 키마다 앱에서 이긴 값과 그 출처입니다.", content = @`
+			@for(var snapshot : snapshots)
+				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1}" data-snapshot>
+					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>
+						@if(snapshot.ok())<span class="hint">키 ${snapshot.properties().size()}개</span>@else<span class="text-error">${snapshot.error()}</span>@endif</summary>
+					@if(snapshot.ok())
+						<input type="search" class="input input-sm w-full max-w-sm my-2" placeholder="키 · 값 · 출처로 거르기" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 거르기" data-prop-filter>
+						<div class="overflow-x-auto">
+							<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} 설정">
+								<colgroup><col class="w-2/5"><col><col class="w-1/4"></colgroup>
+								<thead><tr><th>키</th><th>값</th><th>출처</th></tr></thead>
+								<tbody>
+								@for(var property : snapshot.properties())
+									<tr data-prop>
+										<td class="mono align-top break-all">${property.key()}</td>
+										<td class="align-top break-all">@if(property.masked())<span class="hint">값 가림</span>@else@template._components.ui.value(value = property.value())@endif</td>
+										<td class="hint align-top break-words">${property.source()}</td>
+									</tr>
+								@endfor
+								</tbody>
+							</table>
+						</div>
+					@endif
+				</details>
+			@endfor
+			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif
+		`)
+	@endif
+	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
+	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
 	@template._components.ui.card(title = "인스턴스", description = "Eureka 에 지금 올라와 있는 " + services.size() + "개 서비스 · " + instances.size() + "개 인스턴스입니다. 서비스 이름이나 주소로 찾아 고릅니다. 서비스 전체를 고르면 그 서비스의 인스턴스를 모두 넣습니다.", content = @`
 		<form method="post" action="/refresh" class="flex flex-col gap-3" data-instance-picker>
@@ -129,6 +126,7 @@
 					<label class="flex items-center gap-1.5 text-sm"><input type="radio" name="mode" value="${option.name()}" checked="${option == mode}"> ${option.label()}</label>
 				@endfor
 				<span class="hint ml-auto" data-chip-count></span>
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 없이 지금 설정 값만 읽습니다">설정 조회</button>
 				<button type="submit" class="btn btn-sm btn-primary" data-send>보내기</button>
 			</div>
 		</form>

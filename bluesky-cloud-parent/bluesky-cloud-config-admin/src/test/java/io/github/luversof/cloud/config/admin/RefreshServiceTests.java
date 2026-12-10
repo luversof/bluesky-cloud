@@ -137,14 +137,21 @@ class RefreshServiceTests {
             new RefreshService.Change("a.key", "old", "new", false, true),
             new RefreshService.Change("b.key", "1", "1", false, false),
             new RefreshService.Change("db.password", null, null, true, true));
-    assertThat(results.get(0).envChanged())
-        .as("env 전체를 비교해 바뀐 키만, 비밀값은 값 없이")
-        .extracting(RefreshService.Change::key)
-        .containsExactly("a.key", "db.password");
-    assertThat(results.get(0).envUnchanged())
-        .extracting(RefreshService.Change::key)
-        .containsExactly("b.key");
+
     assertThat(results.get(1).ok()).as("연결이 안 되는 인스턴스는 실패로 남고 나머지를 막지 않는다").isFalse();
+  }
+
+  @Test
+  void readOnlyReadsEnvAndShowsWinningValueWithItsSource() {
+    var snapshots = service.read(Set.of("board-service/board-1", "gate-service/gate-2"));
+
+    assertThat(received).as("refresh 를 보내지 않는다").containsExactly("GET /actuator/env");
+    assertThat(snapshots.get(0).properties())
+        .containsExactly(
+            new RefreshService.Property("a.key", "old", "top", false),
+            new RefreshService.Property("b.key", "1", "low", false),
+            new RefreshService.Property("db.password", null, "top", true));
+    assertThat(snapshots.get(1).ok()).isFalse();
   }
 
   @Test
