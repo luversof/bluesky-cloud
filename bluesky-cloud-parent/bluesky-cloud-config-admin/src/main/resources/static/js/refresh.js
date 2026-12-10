@@ -49,7 +49,8 @@
 		// 고른 인스턴스 · refresh 종류 · 조회 여부를 주소에 남긴다(주소로 열면 같은 화면, 보낸 뒤 새로 고침해도 다시 보내지 않고 다시 읽는다)
 		const params = new URLSearchParams();
 		new FormData(form).forEach((value, name) => {
-			if (["application", "profile", "label", "instance", "mode"].includes(name)) params.append(name, value);
+			// mode 는 기본(BLUESKY)이면 빼서 주소를 짧게 둔다
+			if (["application", "profile", "label", "instance"].includes(name) || (name === "mode" && value !== "BLUESKY")) params.append(name, value);
 		});
 		if (sameAsRead && keys.length > 0) params.set("read", "true");
 		history.replaceState(null, "", `/refresh${params.size ? `?${params}` : ""}`);

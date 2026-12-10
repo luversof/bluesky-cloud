@@ -286,7 +286,10 @@ public class ConfigAdminController {
               .append("instance=")
               .append(java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8))
               .append('&'));
-      return "redirect:/refresh?" + query + "mode=" + mode.name() + "&read=true";
+      if (mode != RefreshService.Mode.BLUESKY) {
+        query.append("mode=").append(mode.name()).append('&');
+      }
+      return "redirect:/refresh?" + query + "read=true";
     }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
     // 설정 조회 결과에서 체크한 곳에만 보낸다(고른 인스턴스 밖의 값은 버린다)

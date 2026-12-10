@@ -234,9 +234,7 @@ class ConfigAdminWebTests {
                 .param("instance", "web-test-service/web-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
-        .andExpect(
-            redirectedUrl(
-                "/refresh?instance=web-test-service%2Fweb-test-1&mode=BLUESKY&read=true"));
+        .andExpect(redirectedUrl("/refresh?instance=web-test-service%2Fweb-test-1&read=true"));
     // 설정 조회는 주소로 돌려보내, 그 주소로 열어도 같은 조회가 나온다
     mvc.perform(
             get("/refresh")
