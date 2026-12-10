@@ -46,6 +46,13 @@
 			: picks.length === 0 ? "아래 설정 조회 결과에서 refresh 요청에 넣을 곳을 체크하세요"
 			: nothingChanges ? "체크한 곳은 바뀔 값이 없습니다. 그래도 요청할 수 있습니다" : "";
 		count.textContent = keys.length === 0 ? "찾아서 인스턴스를 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
+		// 고른 인스턴스 · refresh 종류 · 조회 여부를 주소에 남긴다(주소로 열면 같은 화면, 보낸 뒤 새로 고침해도 다시 보내지 않고 다시 읽는다)
+		const params = new URLSearchParams();
+		new FormData(form).forEach((value, name) => {
+			if (["application", "profile", "label", "instance", "mode"].includes(name)) params.append(name, value);
+		});
+		if (sameAsRead && keys.length > 0) params.set("read", "true");
+		history.replaceState(null, "", `/refresh${params.size ? `?${params}` : ""}`);
 	};
 	const lookup = async () => {
 		const unknown = chosen().filter((key) => !known.has(key));
@@ -69,6 +76,7 @@
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
 	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
+	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
 		const snapshot = input.closest("[data-snapshot]");
 		const groups = [...snapshot.querySelectorAll("[data-source]")];

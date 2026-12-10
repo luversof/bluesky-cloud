@@ -193,8 +193,12 @@ public class ConfigAdminController {
 
   /** 왼쪽 Pod 메뉴: 대상 없이 인스턴스를 보고 refresh 를 보낸다. */
   @GetMapping(value = "/refresh", params = "!application")
-  public String pods(Model model) {
-    return refreshView(null, null, null, RefreshService.Mode.BLUESKY, model);
+  public String pods(
+      @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam(defaultValue = "false") boolean read,
+      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
+      Model model) {
+    return pick(null, instances, read, mode, model);
   }
 
   /** 고른 인스턴스가 열어 둔 actuator 엔드포인트(화면이 칩을 고를 때 묻는다). */
@@ -227,8 +231,29 @@ public class ConfigAdminController {
 
   /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
   @GetMapping("/refresh")
-  public String refresh(@ModelAttribute ConfigTarget target, Model model) {
-    return refreshView(target, null, null, RefreshService.Mode.BLUESKY, model);
+  public String refresh(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(name = "instance", required = false) Set<String> instances,
+      @RequestParam(defaultValue = "false") boolean read,
+      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
+      Model model) {
+    return pick(target, instances, read, mode, model);
+  }
+
+  /**
+   * 고른 인스턴스 · 설정 조회는 주소(instance · read · mode)에 남아, 주소로 열어도 같은 화면이 나온다. Pod 가 바뀌어 없어진 인스턴스는 같은
+   * 서비스의 지금 인스턴스로 바꾼다.
+   */
+  private String pick(
+      ConfigTarget target,
+      Set<String> instances,
+      boolean read,
+      RefreshService.Mode mode,
+      Model model) {
+    var keys = refreshService.resolve(instances == null ? Set.of() : instances);
+    model.addAttribute("chosen", List.copyOf(keys));
+    return refreshView(
+        target, null, read && !keys.isEmpty() ? refreshService.read(keys) : null, mode, model);
   }
 
   @PostMapping("/refresh")
@@ -254,7 +279,14 @@ public class ConfigAdminController {
       Model model) {
     var keys = instances == null ? Set.<String>of() : instances;
     if ("read".equals(action)) {
-      return refreshView(target, null, refreshService.read(keys), mode, model);
+      // 조회는 주소로 돌려보내 새로 고침 · 주소 공유에도 같은 조회가 나온다
+      var query = new StringBuilder(target == null ? "" : target.query() + "&");
+      keys.forEach(key ->
+          query
+              .append("instance=")
+              .append(java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8))
+              .append('&'));
+      return "redirect:/refresh?" + query + "mode=" + mode.name() + "&read=true";
     }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
     // 설정 조회 결과에서 체크한 곳에만 보낸다(고른 인스턴스 밖의 값은 버린다)

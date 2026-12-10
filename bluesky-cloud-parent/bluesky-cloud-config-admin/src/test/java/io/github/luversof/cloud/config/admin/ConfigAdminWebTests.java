@@ -234,6 +234,15 @@ class ConfigAdminWebTests {
                 .param("instance", "web-test-service/web-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
+        .andExpect(
+            redirectedUrl(
+                "/refresh?instance=web-test-service%2Fweb-test-1&mode=BLUESKY&read=true"));
+    // 설정 조회는 주소로 돌려보내, 그 주소로 열어도 같은 조회가 나온다
+    mvc.perform(
+            get("/refresh")
+                .param("instance", "web-test-service/web-test-1")
+                .param("read", "true")
+                .with(ALLOWED))
         .andExpect(status().isOk())
         .andExpect(
             content().string(containsString("data-read-keys=\"web-test-service/web-test-1\"")))
@@ -289,8 +298,26 @@ class ConfigAdminWebTests {
                 .param("instance", "web-test-service/web-test-1")
                 .with(ALLOWED)
                 .with(csrf()))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(
+            get("/refresh")
+                .param("instance", "web-test-service/web-test-1")
+                .param("read", "true")
+                .with(ALLOWED))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("설정 조회")));
+  }
+
+  @Test
+  void anInstanceGoneFromTheAddressIsReplacedBySameServiceInstances() throws Exception {
+    // Pod 가 다시 떠 주소의 인스턴스가 없어졌으면 같은 서비스의 지금 인스턴스를 고른 채로 연다(조회는 하지 않음)
+    mvc.perform(get("/refresh").param("instance", "web-test-service/old-pod").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    containsString("name=\"instance\" value=\"web-test-service/web-test-1\" />")))
+        .andExpect(content().string(containsString("data-read-keys=\"\"")));
   }
 
   @Test

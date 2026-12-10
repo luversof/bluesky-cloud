@@ -9,6 +9,7 @@
 @param List<Result> results
 @param List<Snapshot> snapshots
 @param Mode mode
+@param List<String> chosen = java.util.List.of()
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
 	@if(target == null)
@@ -22,8 +23,8 @@
 			<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 		`)
 	@endif
-	!{var picked = results != null ? results.stream().map(Result::instance) : snapshots != null ? snapshots.stream().map(Snapshot::instance) : java.util.stream.Stream.<Instance>empty();}
-	!{var selected = picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
+	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
+	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri()));}
 	!{var services = instances.stream().collect(java.util.stream.Collectors.groupingBy(Instance::serviceId, java.util.TreeMap::new, java.util.stream.Collectors.toList()));}
 	@template._components.card(title = "인스턴스", body = @`<p class="hint mb-3">${"지금 Eureka 에 등록된 서비스 " + services.size() + "개 · 인스턴스 " + instances.size() + "개. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다."}</p>

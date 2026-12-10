@@ -212,6 +212,26 @@ public class RefreshService {
    *
    * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
    */
+  /**
+   * 주소(URL)에 남은 인스턴스 key 를 지금 Eureka 목록에 맞춘다. 그대로 있으면 두고, Pod 가 바뀌어 없어졌으면 같은 서비스의 지금 인스턴스로 바꾼다.
+   * 서비스까지 없어졌으면 버린다.
+   */
+  public Set<String> resolve(Set<String> keys) {
+    var current = instances();
+    var resolved = new java.util.LinkedHashSet<String>();
+    for (var key : keys) {
+      if (current.stream().anyMatch(instance -> instance.key().equals(key))) {
+        resolved.add(key);
+        continue;
+      }
+      var serviceId = key.contains("/") ? key.substring(0, key.indexOf('/')) : key;
+      current.stream()
+          .filter(instance -> instance.serviceId().equals(serviceId))
+          .forEach(instance -> resolved.add(instance.key()));
+    }
+    return resolved;
+  }
+
   public List<Snapshot> read(Set<String> keys) {
     return each(keys, this::read);
   }
