@@ -65,6 +65,14 @@
 		input.addEventListener("input", () => {
 			const query = input.value.trim().toLowerCase();
 			pending.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
+			// 바뀔 값 개수도 검색 결과에 맞추고, 하나도 안 남으면 표 대신 안내를 보인다
+			const count = snapshot.querySelector("[data-pending-count]");
+			if (count) {
+				const shown = pending.filter((row) => !row.hidden).length;
+				count.textContent = query === "" ? `${count.dataset.total}개` : `${shown}개 (전체 ${count.dataset.total}개 중)`;
+				snapshot.querySelector("[data-pending-table]").hidden = shown === 0;
+				snapshot.querySelector("[data-pending-empty]").hidden = shown > 0;
+			}
 			groups.forEach((group) => {
 				// 출처 이름이 맞으면 그 출처의 키를 모두 보인다.
 				const sourceHit = group.dataset.source.toLowerCase().includes(query);
@@ -76,6 +84,7 @@
 				group.hidden = shown === 0;
 				group.open = query !== "" && shown > 0;
 			});
+			snapshot.querySelector("[data-props-empty]").hidden = groups.some((group) => !group.hidden);
 		});
 	});
 	// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다

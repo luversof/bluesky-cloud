@@ -96,7 +96,7 @@
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
 		@template._components.card(title = "설정 조회", body = @`
-			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). 지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다" + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". 확인했으면 위의 refresh 요청을 누르세요.")}</p>
+			<p class="hint mb-3">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". 확인했으면 위의 refresh 요청을 누르세요.")}</p>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
 					<summary class="text-sm cursor-pointer"><span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
@@ -114,10 +114,11 @@
 							@elseif(snapshot.pending().isEmpty())
 								<p class="text-sm">refresh 해도 바뀌는 값이 없습니다. <span class="hint mono">${snapshot.configServer()}</span></p>
 							@else
-								<p class="text-sm font-medium mb-1">refresh 하면 바뀔 값 ${snapshot.pending().size()}개
+								<p class="text-sm font-medium mb-1">refresh 하면 바뀔 값 <span data-pending-count data-total="${snapshot.pending().size()}">${snapshot.pending().size()}개</span>
 									@template._components.help(text = "앱이 예전에 config server 에서 받아 둔 값과, config server 가 지금 주는 값을 비교합니다. config server 에는 앱이 refresh 때 쓰는 주소(spring.cloud.config.uri · name · profile · label) 그대로 물어봅니다. 같은 키를 환경 변수나 실행 인자로도 주고 있으면, refresh 해도 앱은 그 값을 계속 씁니다.", label = "바뀔 값 도움말")
 									<span class="hint mono font-normal">${snapshot.configServer()}</span></p>
-								<div class="overflow-x-auto">
+								<p class="text-sm" data-pending-empty hidden>검색한 키 · 값 중에는 refresh 하면 바뀔 값이 없습니다.</p>
+								<div class="overflow-x-auto" data-pending-table>
 									<table class="table table-xs table-fixed min-w-[48rem]" aria-label="${snapshot.instance().uri()} refresh 하면 바뀔 값">
 										<colgroup><col class="w-2/5"><col><col></colgroup>
 										<thead><tr><th>키</th><th>지금(앱이 받아 둔 값)</th><th>refresh 뒤</th></tr></thead>
@@ -136,6 +137,7 @@
 							@endif
 						</div>
 						<div data-all-props>
+						<p class="text-sm mb-1" data-props-empty hidden>검색한 키 · 값이 전체 설정에 없습니다.</p>
 						<p class="hint mb-1">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p>
 						@for(var group : snapshot.bySource().entrySet())
 							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
