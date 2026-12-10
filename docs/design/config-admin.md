@@ -65,6 +65,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 인스턴스 주소는 pod IP 라 클러스터 안에서만 닿는다. 로컬(localdev)에서 띄운 Config Admin 은 목록은 보이지만 보내면 실패한다 - 실제 발송은 k8s 에 배포된 Config Admin 에서.
 - 지금은 Eureka 구현체. brick 쪽은 그쪽 config server 에서 Kubernetes 구현체 등으로 따로 푼다(이번 범위 밖).
 - `blueskyRefresh` 는 바뀐 키를 돌려준다(bluesky-boot `27ed217`). refresh 화면이 인스턴스마다 바뀐 키를 보인다.
+- 보내기 바로 전 · 뒤에 앱의 `/actuator/env`(bootstrap 이 `show-values: always` 로 연다)를 읽어, 돌려받은 키마다 앱에서 이긴 값의 전 → 후를 보인다. password · secret · token · credential 키는 값을 가리고 바뀜 여부만. env 를 못 읽어도 refresh 는 보낸다.
 
 ## 4. 미리보기
 

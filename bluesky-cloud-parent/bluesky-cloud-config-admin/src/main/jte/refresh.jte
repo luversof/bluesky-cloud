@@ -21,7 +21,7 @@
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}
 		@template._components.ui.card(title = "보낸 결과", description = results.size() + "곳에 " + mode.endpoint() + " 를 보냈습니다. 실패 " + failed + "곳.", cssClass = "mb-4 overflow-x-auto", content = @`
 			<table class="table table-sm" aria-label="보낸 결과">
-				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 오류</th></tr></thead>
+				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 보내기 전 → 후 @template._components.ui.help(text = "보내기 바로 전과 바로 뒤에 앱의 /actuator/env 를 읽어, 앱이 바뀌었다고 돌려준 키마다 앱에서 이긴 값을 보입니다. password · secret · token 같은 키는 값을 가리고 바뀌었는지만 보입니다. (없음)은 그 키가 없다는 뜻입니다.", label = "전 · 후 값 도움말", alignEnd = true)</th></tr></thead>
 				<tbody>
 				@for(var result : results)
 					<tr>
@@ -31,7 +31,26 @@
 						<td>
 							@if(!result.ok())<span class="text-error text-sm">${result.error()}</span>
 							@elseif(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>
-							@else<code class="mono">${String.join(", ", result.changedKeys())}</code>@endif
+							@elseif(result.changes().isEmpty())
+								<code class="mono">${String.join(", ", result.changedKeys())}</code>
+								<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>
+							@else
+								<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
+									<tbody>
+									@for(var change : result.changes())
+										<tr>
+											<td class="mono font-medium align-top">${change.key()}</td>
+											@if(change.masked())
+												<td class="hint" colspan="2">값 가림 · ${java.util.Objects.equals(change.before(), change.after()) ? "같음" : "바뀜"}</td>
+											@else
+												<td class="align-top">@template._components.ui.value(value = change.before())</td>
+												<td class="align-top">→ @template._components.ui.value(value = change.after())</td>
+											@endif
+										</tr>
+									@endfor
+									</tbody>
+								</table>
+							@endif
 						</td>
 					</tr>
 				@endfor

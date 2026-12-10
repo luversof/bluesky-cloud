@@ -3,9 +3,12 @@ package io.github.luversof.cloud.config.admin;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.regex.Pattern;
 
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
@@ -52,13 +55,29 @@ public class RefreshService {
     }
   }
 
-  /** 인스턴스 하나의 결과. 성공이면 바뀐 키, 실패면 error. */
-  public record Result(Instance instance, List<String> changedKeys, String error) {
+  /**
+   * 인스턴스 하나의 결과. 성공이면 바뀐 키와 키마다 보내기 전 · 후 값, 실패면 error.
+   *
+   * @param envError 앞뒤 값을 읽는 {@code /actuator/env} 가 실패한 까닭(refresh 자체는 성공일 수 있다)
+   */
+  public record Result(
+      Instance instance,
+      List<String> changedKeys,
+      List<Change> changes,
+      String envError,
+      String error) {
 
     public boolean ok() {
       return error == null;
     }
   }
+
+  /** 바뀐 키 하나의 앞뒤 값(앱 Environment 에서 이긴 값). null 은 그 키가 없음. masked 면 비밀값이라 값을 보이지 않는다. */
+  public record Change(String key, String before, String after, boolean masked) {}
+
+  /** 값을 화면에 보이지 않을 키(Spring 의 기본 가림 규칙과 비슷하게). */
+  private static final Pattern SECRET_KEY =
+      Pattern.compile("(?i).*(password|secret|token|credential|private-key).*");
 
   private final DiscoveryClient discoveryClient;
 
@@ -119,18 +138,65 @@ public class RefreshService {
   }
 
   private Result send(Instance instance, Mode mode) {
+    Map<String, String> before;
+    String envError = null;
     try {
-      List<String> changed =
+      before = env(instance);
+    } catch (Exception exception) {
+      before = null;
+      envError = exception.getMessage();
+    }
+    List<String> changed;
+    try {
+      var body =
           restClient
               .post()
               .uri(instance.uri() + "/actuator/" + mode.endpoint())
               .retrieve()
               .body(new ParameterizedTypeReference<List<String>>() {});
-      return new Result(
-          instance, changed == null ? List.of() : changed.stream().sorted().toList(), null);
+      changed = body == null ? List.of() : body.stream().sorted().toList();
     } catch (Exception exception) {
-      return new Result(instance, List.of(), exception.getMessage());
+      return new Result(instance, List.of(), List.of(), envError, exception.getMessage());
     }
+    Map<String, String> after = null;
+    if (before != null) {
+      try {
+        after = env(instance);
+      } catch (Exception exception) {
+        envError = exception.getMessage();
+      }
+    }
+    var changes = new java.util.ArrayList<Change>();
+    if (before != null && after != null) {
+      for (var key : changed) {
+        changes.add(
+            new Change(key, before.get(key), after.get(key), SECRET_KEY.matcher(key).matches()));
+      }
+    }
+    return new Result(instance, changed, List.copyOf(changes), envError, null);
+  }
+
+  /**
+   * 앱 Environment 의 키마다 이긴 값. {@code /actuator/env} 는 property source 를 우선순위 순으로 주므로 처음 나온 값이 이긴다.
+   * 앱에서 {@code management.endpoint.env.show-values} 가 always 가 아니면 값은 가려진 채로 온다.
+   */
+  @SuppressWarnings("unchecked")
+  private Map<String, String> env(Instance instance) {
+    var body = restClient.get().uri(instance.uri() + "/actuator/env").retrieve().body(Map.class);
+    var values = new HashMap<String, String>();
+    var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
+    if (sources == null) {
+      throw new IllegalStateException("/actuator/env 응답에 propertySources 가 없습니다.");
+    }
+    for (var source : sources) {
+      var properties = (Map<String, Map<String, Object>>) source.get("properties");
+      if (properties == null) {
+        continue;
+      }
+      properties.forEach(
+          (key, property) -> values.putIfAbsent(key, String.valueOf(property.get("value"))));
+    }
+    return values;
   }
 
   private static Instance toInstance(ServiceInstance instance) {

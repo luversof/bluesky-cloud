@@ -37,7 +37,17 @@ class RefreshServiceTests {
         "/actuator/",
         exchange -> {
           received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
-          var body = "[\"b.key\",\"a.key\"]".getBytes(StandardCharsets.UTF_8);
+          // env: the first source wins; values change once a refresh has been posted
+          var refreshed = received.stream().anyMatch(line -> line.startsWith("POST"));
+          var json =
+              exchange.getRequestURI().getPath().endsWith("/env")
+                  ? "{\"propertySources\":[{\"name\":\"top\",\"properties\":{\"a.key\":{\"value\":\""
+                      + (refreshed ? "new" : "old")
+                      + "\"},\"db.password\":{\"value\":\""
+                      + (refreshed ? "p2" : "p1")
+                      + "\"}}},{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1}}}]}"
+                  : "[\"b.key\",\"a.key\",\"db.password\"]";
+          var body = json.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
           exchange.getResponseBody().write(body);
@@ -106,10 +116,16 @@ class RefreshServiceTests {
             Set.of("board-service/board-1", "gate-service/gate-2", "evil/http://attacker"),
             Mode.BLUESKY);
 
-    assertThat(received).containsExactly("POST /actuator/blueskyRefresh");
+    assertThat(received)
+        .containsExactly("GET /actuator/env", "POST /actuator/blueskyRefresh", "GET /actuator/env");
     assertThat(results).hasSize(2);
     assertThat(results.get(0).ok()).isTrue();
-    assertThat(results.get(0).changedKeys()).containsExactly("a.key", "b.key");
+    assertThat(results.get(0).changedKeys()).containsExactly("a.key", "b.key", "db.password");
+    assertThat(results.get(0).changes())
+        .containsExactly(
+            new RefreshService.Change("a.key", "old", "new", false),
+            new RefreshService.Change("b.key", "1", "1", false),
+            new RefreshService.Change("db.password", "p1", "p2", true));
     assertThat(results.get(1).ok()).as("연결이 안 되는 인스턴스는 실패로 남고 나머지를 막지 않는다").isFalse();
   }
 
@@ -117,7 +133,7 @@ class RefreshServiceTests {
   void refreshModeCallsRefreshEndpoint() {
     service.send(Set.of("gate-service/gate-1"), Mode.REFRESH);
 
-    assertThat(received).containsExactly("POST /actuator/refresh");
+    assertThat(received).contains("POST /actuator/refresh");
   }
 
   private static ServiceInstance instance(String serviceId, String instanceId, String uri) {
