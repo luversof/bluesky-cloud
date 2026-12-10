@@ -102,6 +102,56 @@
 			}),
 		);
 		sync();
+		renderFinal(lines);
+	};
+
+	// 최종 값: 받는 순서대로 쌓아 마지막 것이 이기고, 앞의 것은 "덮어쓴 값" 으로 남긴다
+	const finalBody = document.querySelector("[data-final]");
+	const valueOf = (line) => line.slice(line.indexOf("=") + 1).trimStart();
+	const cell = (text, className) => {
+		const td = document.createElement("td");
+		if (className) td.className = className;
+		td.textContent = text;
+		return td;
+	};
+	const renderFinal = (lines) => {
+		if (!finalBody) return;
+		const stack = new Map();
+		const push = (key, source, value) => {
+			if (!stack.has(key)) stack.set(key, []);
+			stack.get(key).push({ source, value });
+		};
+		for (const layer of layers) {
+			for (const row of layer.querySelectorAll("[data-key]")) push(row.dataset.key, layer.dataset.layer, valueOf(row.textContent));
+		}
+		const values = new Map();
+		for (const line of lines) {
+			const key = keyOf(line);
+			if (key) values.set(key, valueOf(line)); // 같은 글 안에서는 뒤 줄이 이긴다
+		}
+		values.forEach((value, key) => push(key, THIS, value));
+		const rows = [...stack.keys()].sort().map((key) => {
+			const entries = stack.get(key);
+			const winner = entries.at(-1);
+			const tr = document.createElement("tr");
+			tr.dataset.finalKey = key;
+			tr.append(
+				cell(key, "mono"),
+				cell(winner.value, "mono"),
+				cell(winner.source, "mono"),
+				cell(entries.slice(0, -1).reverse().map((entry) => `${entry.source} = ${entry.value}`).join("\n"), "mono hint"),
+			);
+			tr.lastChild.style.whiteSpace = "pre-line"; // 덮어쓴 값은 한 줄에 하나
+			return tr;
+		});
+		if (rows.length === 0) {
+			const tr = document.createElement("tr");
+			const td = cell("값이 없습니다.", "hint");
+			td.colSpan = 4;
+			tr.append(td);
+			rows.push(tr);
+		}
+		finalBody.replaceChildren(...rows);
 	};
 	const sync = () => {
 		backdrop.scrollTop = textarea.scrollTop;

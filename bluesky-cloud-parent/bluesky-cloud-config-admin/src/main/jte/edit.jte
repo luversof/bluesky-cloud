@@ -108,6 +108,13 @@
 			</div>
 		</form>
 	`)
+	@template._components.ui.card(title = "최종 값", description = "위 출처와 이 화면의 글을 받는 순서대로 합친, 앱이 실제로 받는 값입니다. 고치는 대로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값을 함께 보입니다.", cssClass = "mt-4 overflow-x-auto", content = @`
+		<table class="table table-sm table-fixed min-w-[48rem]" aria-label="최종 값">
+			<colgroup><col class="w-[28%]"><col class="w-[34%]"><col class="w-[14%]"><col class="w-[24%]"></colgroup>
+			<thead><tr><th>키</th><th>값</th><th>출처</th><th>덮어쓴 값</th></tr></thead>
+			<tbody data-final></tbody>
+		</table>
+	`)
 	<script src="/js/config-layers.js"></script>
 	@if(decrypted != null)
 		@template._components.ui.card(title = "복호화한 값", description = "{cipher} 값을 config server 와 같은 keystore 로 푼 값입니다. 읽기만 합니다 - 위 글에는 암호문 그대로 둡니다.", cssClass = "mt-4 overflow-x-auto", content = @`
