@@ -56,16 +56,20 @@ document.addEventListener("DOMContentLoaded", () => {
 		timer = setTimeout(preview, 600);
 	};
 	// 보기 방식: 두 방식이 결과에 함께 들어 있어 다시 계산하지 않는다
-	const by = form.querySelector("[data-module-by]");
-	const showBy = () => (result.dataset.by = by.value);
-	if (new URLSearchParams(location.search).get("by") === "property") by.value = "property";
-	else by.value = "module"; // 새로고침 때 브라우저가 되살린 선택보다 주소가 먼저다
-	showBy();
-	by.addEventListener("change", () => {
-		showBy();
-		search();
-		keepInUrl("by", by.value === "module" ? "" : by.value);
-	});
+	const byButtons = form.querySelectorAll("[data-module-by]");
+	const showBy = (by) => {
+		result.dataset.by = by;
+		byButtons.forEach((button) => button.setAttribute("aria-selected", button.dataset.moduleBy === by));
+	};
+	if (new URLSearchParams(location.search).get("by") === "property") showBy("property");
+	byButtons.forEach((button) =>
+		button.addEventListener("click", () => {
+			const by = button.dataset.moduleBy;
+			showBy(by);
+			search();
+			keepInUrl("by", by === "module" ? "" : by);
+		}),
+	);
 	own.addEventListener("change", () => {
 		result.toggleAttribute("data-own-only", own.checked);
 		search();
@@ -89,7 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			});
 			if (!byProperty) item.querySelectorAll("tbody").forEach((body) => (body.hidden = !body.querySelector("tr[data-own]:not([hidden])")));
 			item.hidden = matches === 0 && (query !== "" || (byProperty && own.checked));
-			if (byProperty === (by.value === "property")) count += matches;
+			if (byProperty === (result.dataset.by === "property")) count += matches;
 			// 접힌 모듈에서 찾았으면 펼치고, 검색어를 지우면 다시 접는다
 			if (query !== "" && matches > 0 && !item.open) {
 				item.open = true;
