@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,7 +15,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(useMainMethod = SpringBootTest.UseMainMethod.ALWAYS)
 @AutoConfigureMockMvc
 class PreviewControllerTests {
 
@@ -42,6 +44,20 @@ class PreviewControllerTests {
         .andExpect(
             jsonPath("$.blueskyProperties.blueskyCoreProperties.properties.greeting")
                 .value("hello bluesky"));
+  }
+
+  /** 계산할 때 쓴 context 는 닫힌다. 그 뒤의 요청이 닫힌 context 를 보면 500 이 된다. */
+  @Test
+  void requestsStillWorkAfterPreview() throws Exception {
+    for (var properties : List.of("{}", "{\"bluesky-boot.core.module-info\": \"not-an-object\"}")) {
+      mvc.perform(
+              post("/preview")
+                  .header("User-Agent", "test")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"profiles\": [], \"properties\": " + properties + "}"))
+          .andExpect(status().isOk());
+      mvc.perform(get("/metadata").header("User-Agent", "test")).andExpect(status().isOk());
+    }
   }
 
   @Test

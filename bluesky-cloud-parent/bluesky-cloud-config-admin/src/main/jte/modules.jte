@@ -41,7 +41,7 @@
 		</div>
 		<div data-module-message role="alert" class="alert alert-error" hidden></div>
 		<div class="grid gap-4 lg:grid-cols-2 items-start">
-			@template._components.card(title = "설정", cssClass = "min-w-0", help = "한 줄에 key=value 하나. 키나 값을 치면 후보가 뜹니다. ↑ ↓ 로 고르고 Enter 나 Tab 으로 넣습니다. Ctrl+Space 로 언제든 후보를 엽니다. # 으로 시작하는 줄은 무시합니다.", body = @`<div class="relative" data-module-editor>
+			@template._components.card(title = "설정", cssClass = "min-w-0", help = "비어 있을 때 Tab 을 누르면 예시가 채워집니다. 한 줄에 key=value 하나. 키나 값을 치면 후보가 뜹니다. ↑ ↓ 로 고르고 Enter 나 Tab 으로 넣습니다. Ctrl+Space 로 언제든 후보를 엽니다. # 으로 시작하는 줄은 무시합니다.", body = @`<div class="relative" data-module-editor>
 				<textarea class="textarea mono w-full leading-relaxed" name="text" rows="22" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="bluesky-boot 설정" aria-autocomplete="list" aria-controls="module-suggest" placeholder="${"bluesky-boot.core.module-names=board,blog\nbluesky-boot.web.domain.modules.board.web=https://board.example.com"}" data-module-text></textarea>
 				<ul id="module-suggest" class="combobox-list module-suggest" role="listbox" aria-label="후보" data-module-suggest hidden></ul>
 			</div>`)

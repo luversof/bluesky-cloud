@@ -259,18 +259,20 @@ document.addEventListener("DOMContentLoaded", () => {
 		mark(0);
 	};
 
+	// insertText 는 Ctrl+Z 로 되돌릴 수 있다(못 쓰면 직접 바꾼다)
+	const insert = (text, start, end) => {
+		area.focus();
+		area.setSelectionRange(start, end);
+		if (document.execCommand("insertText", false, text)) return;
+		area.setRangeText(text, start, end, "end");
+		area.dispatchEvent(new Event("input", { bubbles: true }));
+	};
+
 	const accept = (item) => {
 		const value = item.dataset.value;
 		const isKey = range.key; // 글을 넣으면 값 후보로 바뀐다
 		const more = isKey && !value.endsWith(".") && !range.equals;
-		area.focus();
-		area.setSelectionRange(range.start, range.end);
-		const text = value + (more ? "=" : "");
-		// insertText 는 Ctrl+Z 로 되돌릴 수 있다(못 쓰면 직접 바꾼다)
-		if (!document.execCommand("insertText", false, text)) {
-			area.setRangeText(text, range.start, range.end, "end");
-			area.dispatchEvent(new Event("input", { bubbles: true }));
-		}
+		insert(value + (more ? "=" : ""), range.start, range.end);
 		if (!isKey) close();
 	};
 
@@ -283,6 +285,14 @@ document.addEventListener("DOMContentLoaded", () => {
 		if (event.ctrlKey && event.code === "Space") {
 			event.preventDefault();
 			suggest(true);
+			return;
+		}
+		// 비어 있으면 Tab 으로 흐리게 보이는 예시를 그대로 채운다
+		if (event.key === "Tab" && !event.shiftKey && !isOpen() && area.value === "") {
+			event.preventDefault();
+			insert(area.placeholder, 0, 0);
+			close();
+			preview();
 			return;
 		}
 		if (!isOpen()) return;
