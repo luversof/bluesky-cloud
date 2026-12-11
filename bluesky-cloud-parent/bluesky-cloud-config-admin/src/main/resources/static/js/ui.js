@@ -247,6 +247,7 @@ document.addEventListener('click', (event) => {
 
 // 추가형 목록([data-picklist]): 항목([data-pick-key])은 고르지 않은 것도 숨긴 채(입력 disabled) 그려 두고,
 // 안의 combobox 에서 고르면 그 항목을 보이며 맨 끝으로, × ([data-pick-remove]) 를 누르면 숨기고 후보로 되돌린다.
+// 모두 지우기([data-pick-clear])는 둘 이상 골랐을 때만 보인다.
 // 폼으로 가는 순서는 화면 순서다(⠿ 로 바꾼 순서 포함).
 (() => {
   const escapeKey = (key) => (window.CSS && CSS.escape ? CSS.escape(key) : key.replace(/"/g, '\\"'));
@@ -257,7 +258,10 @@ document.addEventListener('click', (event) => {
   const refreshEmpty = (picklist) => {
     const items = picklist.querySelector('[data-picklist-items]');
     const empty = picklist.querySelector('[data-picklist-empty]');
-    if (empty) empty.hidden = !!items.querySelector('[data-pick-key]:not([hidden])');
+    const picked = items.querySelectorAll('[data-pick-key]:not([hidden])').length;
+    if (empty) empty.hidden = picked > 0;
+    const clear = picklist.querySelector('[data-pick-clear]');
+    if (clear) clear.hidden = picked < 2;
   };
 
   document.addEventListener('change', (event) => {
@@ -278,11 +282,7 @@ document.addEventListener('click', (event) => {
     (item.querySelector('select') || item.querySelector('[data-pick-remove]'))?.focus();
   });
 
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-pick-remove]');
-    const picklist = button && button.closest('[data-picklist]');
-    if (!picklist) return;
-    const item = button.closest('[data-pick-key]');
+  const remove = (picklist, item) => {
     item.hidden = true;
     setEnabled(item, false);
     // 후보 목록으로 되돌린다(_components/pickOption 과 같은 모양)
@@ -300,6 +300,17 @@ document.addEventListener('click', (event) => {
       li.append(sub);
     }
     list.prepend(li);
+  };
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pick-remove], [data-pick-clear]');
+    const picklist = button && button.closest('[data-picklist]');
+    if (!picklist) return;
+    // 모두 지울 때는 뒤에서부터: 후보 맨 앞에 넣으므로 순서가 그대로 남는다
+    const items = button.matches('[data-pick-clear]')
+      ? [...picklist.querySelectorAll('[data-pick-key]:not([hidden])')].reverse()
+      : [button.closest('[data-pick-key]')];
+    items.forEach((item) => remove(picklist, item));
     refreshEmpty(picklist);
     picklist.querySelector('[data-combobox-input]')?.focus();
   });

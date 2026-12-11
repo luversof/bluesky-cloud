@@ -335,12 +335,12 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(
             content().string(containsString("data-read-keys=\"web-test-service/web-test-1\"")))
-        // 읽지 못한 곳은 바뀔 값을 모르므로 refresh 요청에 넣은 채로 시작한다
+        // 읽지 못한 곳은 refresh 요청에서 뺀 채로 시작한다
         .andExpect(
             content()
                 .string(
                     containsString(
-                        "name=\"send\" value=\"web-test-service/web-test-1\" form=\"refresh-form\" data-send-pick data-pending=\"-1\" checked")))
+                        "name=\"send\" value=\"web-test-service/web-test-1\" form=\"refresh-form\" data-send-pick data-pending=\"-1\">")))
         .andExpect(content().string(not(containsString("refresh 결과"))));
   }
 
