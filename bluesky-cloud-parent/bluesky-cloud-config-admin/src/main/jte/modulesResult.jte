@@ -22,7 +22,7 @@
 	<div class="module-view" data-module-view="module">
 	@for(var module : response.modules())
 		<details class="module-item ${module.name() == null ? "module-common" : ""}" data-module="${module.name() == null ? "" : module.name()}" open="${module.name() != null || response.modules().size() < 2}">
-			<summary class="cursor-pointer py-1 text-sm">
+			<summary class="module-title">
 				@if(module.name() == null)
 					<span class="font-medium">공통</span> <span class="hint">모든 모듈이 물려받는 값</span>
 				@else
@@ -31,18 +31,17 @@
 					<span class="hint">${module.ownCount() == 0 ? "공통 값 그대로" : "공통과 다른 값 " + module.ownCount() + "개"}</span>
 				@endif
 			</summary>
-			<table class="table table-sm table-fixed" aria-label="${module.name() == null ? "공통 설정" : module.name() + " 설정"}">
-				<colgroup><col class="w-[42%]"><col></colgroup>
-				@for(var section : module.sections().entrySet())
-					!{var settings = section.getValue();}
-					<tbody data-own="${settings.stream().anyMatch(setting -> setting.own()) ? "true" : "false"}">
-						<tr><th colspan="2" scope="rowgroup"><code class="mono">${section.getKey()}</code></th></tr>
-						@for(var setting : settings)
+			@for(var section : module.sections().entrySet())
+				<details class="module-section" data-section="${module.name()}:${section.getKey()}" open>
+					<summary><code class="mono">${section.getKey()}</code></summary>
+					<table class="table table-sm table-fixed" aria-label="${module.name() == null ? "공통" : module.name()} ${section.getKey()}">
+						<colgroup><col class="w-[42%]"><col></colgroup>
+						@for(var setting : section.getValue())
 							<tr data-own="${setting.own() ? "true" : "false"}"><td><code class="mono">${setting.key()}</code></td><td><code class="mono">${setting.value().isEmpty() ? "(비움)" : setting.value()}</code></td></tr>
 						@endfor
-					</tbody>
-				@endfor
-			</table>
+					</table>
+				</details>
+			@endfor
 		</details>
 	@endfor
 	</div>
@@ -50,24 +49,24 @@
 	@for(var section : response.properties().entrySet())
 		!{var differing = section.getValue().stream().filter(property -> !property.own().isEmpty()).count();}
 		<details class="module-item" data-module="${section.getKey()}" data-own="${differing > 0 ? "true" : "false"}" open>
-			<summary class="cursor-pointer py-1 text-sm">
+			<summary class="module-title">
 				<span class="mono font-semibold">${section.getKey()}</span>
 				@if(differing > 0)<span class="hint">모듈마다 다른 설정 ${differing}개</span>@endif
 			</summary>
-			<table class="table table-sm table-fixed" aria-label="${section.getKey()} 설정">
-				<colgroup><col class="w-[42%]"><col></colgroup>
-				@for(var property : section.getValue())
-					<tbody data-own="${property.own().isEmpty() ? "false" : "true"}">
-						<tr><th colspan="2" scope="rowgroup"><code class="mono">${property.key()}</code></th></tr>
+			@for(var property : section.getValue())
+				<details class="module-section" data-section="${section.getKey()}:${property.key()}" data-own="${property.own().isEmpty() ? "false" : "true"}" open>
+					<summary><code class="mono">${property.key()}</code></summary>
+					<table class="table table-sm table-fixed" aria-label="${section.getKey()}.${property.key()}">
+						<colgroup><col class="w-[42%]"><col></colgroup>
 						@if(property.common() != null)
 							<tr><td>공통@for(var module : property.same())<span class="hint mono"> · ${module}</span>@endfor</td><td><code class="mono">${property.common().isEmpty() ? "(비움)" : property.common()}</code></td></tr>
 						@endif
 						@for(var own : property.own().entrySet())
 							<tr data-own="true"><td><code class="mono">${own.getKey()}</code></td><td><code class="mono">${own.getValue().isEmpty() ? "(비움)" : own.getValue()}</code></td></tr>
 						@endfor
-					</tbody>
-				@endfor
-			</table>
+					</table>
+				</details>
+			@endfor
 		</details>
 	@endfor
 	</div>

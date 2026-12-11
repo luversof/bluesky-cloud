@@ -149,8 +149,9 @@ class ConfigAdminWebTests {
             "data-module=\"\"",
             "data-module=\"board\"",
             "그룹 site",
-            "<tbody data-own=\"true\">",
-            "<tbody data-own=\"false\">")
+            "data-section=\"board:bluesky-boot.web.cookie\"",
+            "<tr data-own=\"true\">",
+            "<tr data-own=\"false\">")
         .contains("&lt;b&gt;", "modules.typo");
   }
 

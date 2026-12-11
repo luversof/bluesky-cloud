@@ -39,10 +39,13 @@ document.addEventListener("DOMContentLoaded", () => {
 			body.set("text", finishedText());
 			const html = await (await request("/modules/preview", { method: "POST", body, signal: mine.signal })).text();
 			// 사용자가 접거나 편 모듈은 다시 그려도 그대로 둔다
-			const opened = new Map([...result.querySelectorAll("[data-module]")].map((item) => [item.dataset.module, item.open && !("searchOpened" in item.dataset)]));
+			// (모듈이 하나도 없다가 생기면 공통은 처음대로 접힌다)
+			const key = (item) => item.dataset.section ?? item.dataset.module;
+			const alone = result.querySelectorAll('[data-module-view="module"] > *').length < 2;
+			const opened = new Map([...result.querySelectorAll("details")].map((item) => [key(item), item.open && !("searchOpened" in item.dataset)]));
 			result.innerHTML = html;
-			result.querySelectorAll("[data-module]").forEach((item) => {
-				if (opened.has(item.dataset.module) && opened.size > 1) item.open = opened.get(item.dataset.module);
+			result.querySelectorAll("details").forEach((item) => {
+				if (opened.has(key(item)) && !(alone && item.matches(".module-common"))) item.open = opened.get(key(item));
 			});
 			search();
 		} catch (error) {
@@ -75,9 +78,19 @@ document.addEventListener("DOMContentLoaded", () => {
 		search();
 	});
 
-	// 검색: 모듈별은 설정 줄, Properties별은 설정 묶음(tbody)이 한 건이다. 키는 bluesky-boot 부터 이어 붙인 이름으로도 찾는다
+	// 검색: 모듈별은 설정 줄, Properties별은 설정 하나(section)가 한 건이다. 키는 bluesky-boot 부터 이어 붙인 이름으로도 찾는다
 	const filter = form.querySelector("[data-module-filter]");
 	const found = form.querySelector("[data-module-found]");
+	// 접힌 곳에서 찾았으면 펼치고, 검색어를 지우면 다시 접는다
+	const unfold = (item, query, matches) => {
+		if (query !== "" && matches > 0 && !item.open) {
+			item.open = true;
+			item.dataset.searchOpened = "";
+		} else if (query === "" && "searchOpened" in item.dataset) {
+			item.open = false;
+			delete item.dataset.searchOpened;
+		}
+	};
 	const search = () => {
 		const query = filter.value.trim().toLowerCase();
 		let count = 0;
@@ -85,29 +98,32 @@ document.addEventListener("DOMContentLoaded", () => {
 			const byProperty = item.closest("[data-module-view]").dataset.moduleView === "property";
 			const common = item.classList.contains("module-common");
 			let matches = 0;
-			item.querySelectorAll(byProperty ? "tbody" : "tr[data-own]").forEach((row) => {
-				const prefix = byProperty ? item.dataset.module : row.parentNode.querySelector("th").textContent;
-				const text = `${byProperty ? "" : item.dataset.module || "공통"} ${prefix}.${row.textContent.trim()}`;
-				row.hidden = query !== "" && !text.toLowerCase().includes(query);
-				if (!row.hidden && (!own.checked || common || row.dataset.own === "true")) matches++;
+			item.querySelectorAll(".module-section").forEach((section) => {
+				const name = section.querySelector("summary").textContent.trim();
+				const prefix = byProperty ? item.dataset.module : `${item.dataset.module || "공통"} ${name}`;
+				let shown = 0;
+				(byProperty ? [section] : section.querySelectorAll("tr")).forEach((unit) => {
+					unit.hidden = !`${prefix}.${unit.textContent.trim()}`.toLowerCase().includes(query);
+					if (!unit.hidden && (!own.checked || common || unit.dataset.own === "true")) shown++;
+				});
+				section.hidden = shown === 0;
+				unfold(section, query, shown);
+				matches += shown;
 			});
-			if (!byProperty) item.querySelectorAll("tbody").forEach((body) => (body.hidden = !body.querySelector("tr[data-own]:not([hidden])")));
 			item.hidden = matches === 0 && (query !== "" || (byProperty && own.checked));
+			unfold(item, query, matches);
 			if (byProperty === (result.dataset.by === "property")) count += matches;
-			// 접힌 모듈에서 찾았으면 펼치고, 검색어를 지우면 다시 접는다
-			if (query !== "" && matches > 0 && !item.open) {
-				item.open = true;
-				item.dataset.searchOpened = "";
-			} else if (query === "" && "searchOpened" in item.dataset) {
-				item.open = false;
-				delete item.dataset.searchOpened;
-			}
 		});
 		boldMatches(result, result.querySelectorAll(".module-item .mono"), query);
 		const searching = query !== "" && result.querySelector(".module-item") !== null;
 		found.textContent = !searching ? "" : count === 0 ? "찾는 설정이 없습니다." : `${count}건`;
 		document.dispatchEvent(new Event("toggle")); // 보이는 것이 바뀌었으니 모두 접기 단추(ui.js)를 맞춘다
 	};
+	// 모두 펼치기(ui.js 가 먼저 모듈을 편다)는 그 안의 제목까지 편다
+	form.querySelector("[data-all-toggle]").addEventListener("click", (event) => {
+		if (event.currentTarget.hasAttribute("data-all-closed")) return;
+		result.querySelectorAll(`[data-module-view="${result.dataset.by}"] .module-section:not([hidden])`).forEach((section) => (section.open = true));
+	});
 	filter.value = new URLSearchParams(location.search).get("q") ?? "";
 	filter.addEventListener("input", () => {
 		search();
