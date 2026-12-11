@@ -35,7 +35,8 @@ final class SelfCall {
   }
 
   static boolean matches(HttpServletRequest request) {
+    var path = request.getRequestURI();
     return KEY.equals(request.getHeader(HEADER))
-        && request.getRequestURI().startsWith("/actuator/");
+        && (path.equals("/actuator") || path.startsWith("/actuator/"));
   }
 }

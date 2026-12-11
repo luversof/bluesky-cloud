@@ -354,6 +354,7 @@ class ConfigAdminWebTests {
     mvc.perform(get("/actuator/env").header(SelfCall.HEADER, SelfCall.KEY))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("propertySources")));
+    mvc.perform(get("/actuator").header(SelfCall.HEADER, SelfCall.KEY)).andExpect(status().isOk());
   }
 
   @Test
