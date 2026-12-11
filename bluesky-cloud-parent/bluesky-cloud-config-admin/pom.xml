@@ -57,13 +57,13 @@
 		<!-- (s) jte: the starter does not bring jte itself -->
 		<dependency>
 			<groupId>gg.jte</groupId>
-			<artifactId>jte-spring-boot-starter-3</artifactId>
-			<version>3.1.12</version>
+			<artifactId>jte-spring-boot-starter-4</artifactId>
+			<version>3.2.5</version>
 		</dependency>
 		<dependency>
 			<groupId>gg.jte</groupId>
 			<artifactId>jte</artifactId>
-			<version>3.1.12</version>
+			<version>3.2.5</version>
 		</dependency>
 		<!-- (e) jte -->
 
@@ -104,7 +104,7 @@
 			<plugin>
 				<groupId>gg.jte</groupId>
 				<artifactId>jte-maven-plugin</artifactId>
-				<version>3.1.12</version>
+				<version>3.2.5</version>
 				<executions>
 					<execution>
 						<id>jte-generate</id>
