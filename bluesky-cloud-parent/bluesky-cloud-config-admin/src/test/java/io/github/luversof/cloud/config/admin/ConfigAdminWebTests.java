@@ -155,6 +155,42 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void modulePreviewComparesOnePropertyAcrossModules() {
+    var none = java.util.List.<String>of();
+    var common = new PreviewService.Setting("p", "name", "base", false);
+    var empty = new PreviewService.Setting("p", "empty", "", false);
+    var response =
+        new PreviewService.Response(
+            "9",
+            null,
+            java.util.Map.of(),
+            java.util.Map.of(),
+            java.util.List.of(
+                new PreviewService.Module(null, none, java.util.List.of(common, empty)),
+                new PreviewService.Module("blog", none, java.util.List.of(common, empty)),
+                new PreviewService.Module(
+                    "board",
+                    none,
+                    java.util.List.of(
+                        new PreviewService.Setting("p", "name", "mine", true),
+                        empty,
+                        new PreviewService.Setting("p", "only", "x", true)))),
+            none);
+    assertThat(response.properties())
+        .isEqualTo(
+            java.util.Map.of(
+                "p",
+                java.util.List.of(
+                    new PreviewService.Property(
+                        "name",
+                        "base",
+                        java.util.List.of("blog"),
+                        java.util.Map.of("board", "mine")),
+                    new PreviewService.Property(
+                        "only", null, none, java.util.Map.of("board", "x")))));
+  }
+
+  @Test
   void bundlesAreSavedAndShown() throws Exception {
     mvc.perform(
             post("/bundles")

@@ -54,6 +54,16 @@ document.addEventListener("DOMContentLoaded", () => {
 		clearTimeout(timer);
 		timer = setTimeout(preview, 600);
 	};
+	// 보기 방식: 두 방식이 결과에 함께 들어 있어 다시 계산하지 않는다
+	const by = form.querySelector("[data-module-by]");
+	const showBy = () => (result.dataset.by = by.value);
+	if (new URLSearchParams(location.search).get("by") === "property") by.value = "property";
+	else by.value = "module"; // 새로고침 때 브라우저가 되살린 선택보다 주소가 먼저다
+	showBy();
+	by.addEventListener("change", () => {
+		showBy();
+		keepInUrl("by", by.value === "module" ? "" : by.value);
+	});
 	own.addEventListener("change", () => result.toggleAttribute("data-own-only", own.checked));
 	form.addEventListener("submit", (event) => event.preventDefault());
 	form.elements.profiles.addEventListener("input", previewSoon);

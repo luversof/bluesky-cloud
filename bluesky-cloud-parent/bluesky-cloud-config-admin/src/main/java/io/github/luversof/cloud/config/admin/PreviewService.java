@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -40,7 +41,58 @@ public class PreviewService {
       Map<String, String> environment,
       Map<String, JsonNode> blueskyProperties,
       List<Module> modules,
-      List<String> warnings) {}
+      List<String> warnings) {
+
+    /** 같은 결과를 설정 묶음(prefix)마다 설정별로 모은다. 어느 모듈에도 보일 값이 없는 설정은 뺀다. */
+    public Map<String, List<Property>> properties() {
+      var found = new TreeMap<String, Map<String, Map<String, Setting>>>();
+      for (var module : modules) {
+        for (var setting : module.values()) {
+          found
+              .computeIfAbsent(setting.prefix(), _ -> new LinkedHashMap<>())
+              .computeIfAbsent(setting.key(), _ -> new LinkedHashMap<>())
+              .put(module.name(), setting);
+        }
+      }
+      var properties = new LinkedHashMap<String, List<Property>>();
+      found.forEach((prefix, keys) ->
+          keys.forEach((key, settings) -> {
+            if (!settings.values().stream().allMatch(Setting::blank)) {
+              properties
+                  .computeIfAbsent(prefix, _ -> new ArrayList<>())
+                  .add(Property.of(key, settings));
+            }
+          }));
+      return properties;
+    }
+  }
+
+  /**
+   * 설정 하나를 모듈끼리 견준 것.
+   *
+   * @param common 공통 값, 공통에 없는 설정이면 null
+   * @param same 공통 값을 그대로 쓰는 모듈
+   * @param own 공통과 다른 모듈 → 그 값
+   */
+  public record Property(String key, String common, List<String> same, Map<String, String> own) {
+
+    private static Property of(String key, Map<String, Setting> settings) {
+      var common = settings.get(null);
+      var same = new ArrayList<String>();
+      var own = new LinkedHashMap<String, String>();
+      settings.forEach((module, setting) -> {
+        if (module == null) {
+          return;
+        }
+        if (setting.own() || common == null) {
+          own.put(module, setting.value());
+        } else {
+          same.add(module);
+        }
+      });
+      return new Property(key, common == null ? null : common.value(), same, own);
+    }
+  }
 
   /** 모듈 하나의 합쳐진 설정. name 이 null 이면 모든 모듈이 물려받는 공통 값. */
   public record Module(String name, List<String> groups, List<Setting> values) {

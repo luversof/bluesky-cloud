@@ -19,7 +19,7 @@
 	@if(response.modules().size() < 2)
 		@template._components.emptyState(message = "선언한 모듈이 없습니다. bluesky-boot.core.module-names 에 모듈 이름을 넣으세요.", cssClass = "mb-3")
 	@endif
-	<div class="flex flex-col gap-2">
+	<div class="flex flex-col gap-2" data-module-view="module">
 	@for(var module : response.modules())
 		<details class="module-item ${module.name() == null ? "module-common" : ""}" data-module="${module.name() == null ? "" : module.name()}" open="${module.name() != null || response.modules().size() < 2}">
 			<summary class="cursor-pointer py-1 text-sm">
@@ -39,6 +39,31 @@
 						<tr><th colspan="2" scope="rowgroup"><code class="mono">${section.getKey()}</code></th></tr>
 						@for(var setting : settings)
 							<tr data-own="${setting.own() ? "true" : "false"}"><td><code class="mono">${setting.key()}</code></td><td><code class="mono">${setting.value().isEmpty() ? "(비움)" : setting.value()}</code></td></tr>
+						@endfor
+					</tbody>
+				@endfor
+			</table>
+		</details>
+	@endfor
+	</div>
+	<div class="flex flex-col gap-2" data-module-view="property">
+	@for(var section : response.properties().entrySet())
+		!{var differing = section.getValue().stream().filter(property -> !property.own().isEmpty()).count();}
+		<details class="module-item" data-module="${section.getKey()}" data-own="${differing > 0 ? "true" : "false"}" open>
+			<summary class="cursor-pointer py-1 text-sm">
+				<span class="mono font-semibold">${section.getKey()}</span>
+				@if(differing > 0)<span class="hint">모듈마다 다른 설정 ${differing}개</span>@endif
+			</summary>
+			<table class="table table-sm table-fixed" aria-label="${section.getKey()} 설정">
+				<colgroup><col class="w-[42%]"><col></colgroup>
+				@for(var property : section.getValue())
+					<tbody data-own="${property.own().isEmpty() ? "false" : "true"}">
+						<tr><th colspan="2" scope="rowgroup"><code class="mono">${property.key()}</code></th></tr>
+						@if(property.common() != null)
+							<tr><td>공통@for(var module : property.same())<span class="hint mono"> · ${module}</span>@endfor</td><td><code class="mono">${property.common().isEmpty() ? "(비움)" : property.common()}</code></td></tr>
+						@endif
+						@for(var own : property.own().entrySet())
+							<tr data-own="true"><td><code class="mono">${own.getKey()}</code></td><td><code class="mono">${own.getValue().isEmpty() ? "(비움)" : own.getValue()}</code></td></tr>
 						@endfor
 					</tbody>
 				@endfor

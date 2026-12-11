@@ -45,7 +45,7 @@
 				<textarea class="textarea mono w-full leading-relaxed" name="text" rows="22" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="bluesky-boot 설정" aria-autocomplete="list" aria-controls="module-suggest" placeholder="${"bluesky-boot.core.module-names=board,blog\nbluesky-boot.web.domain.modules.board.web=https://board.example.com"}" data-module-text></textarea>
 				<ul id="module-suggest" class="combobox-list module-suggest" role="listbox" aria-label="후보" data-module-suggest hidden></ul>
 			</div>`)
-			@template._components.card(title = "모듈 구성", cssClass = "min-w-0", actions = @`<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-module-own> 모듈마다 다른 값만</label>`, body = @`<div data-module-result aria-live="polite">
+			@template._components.card(title = "모듈 구성", cssClass = "min-w-0", actions = @`<select class="input input-sm w-36" aria-label="모듈 구성 보기 방식" data-module-by><option value="module">모듈별</option><option value="property">Properties별</option></select><label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-module-own> 모듈마다 다른 값만</label>`, body = @`<div data-module-result data-by="module" aria-live="polite">
 				@template._components.emptyState(message = "왼쪽에 설정을 쓰거나 기존 설정을 불러오면 여기에 모듈마다 적용될 값이 나옵니다.")
 			</div>`)
 		</div>
