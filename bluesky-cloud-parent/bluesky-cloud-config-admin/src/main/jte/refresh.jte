@@ -97,7 +97,7 @@
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
 		@template._components.card(title = "설정 조회", body = @`<div data-snapshots>
-			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". refresh 요청은 아래에서 「refresh 요청에 넣기」를 체크한 곳에만 갑니다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되어 있습니다.")}</p></div>
+			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ". refresh 요청은 아래에서 「refresh 요청에 넣기」를 체크한 곳에만 갑니다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되어 있습니다.")}</p></div>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
 					<summary class="text-sm cursor-pointer">@if(results == null)<label class="inline-flex items-center gap-1 mr-2 font-normal"><input type="checkbox" class="checkbox checkbox-sm" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${!snapshot.ok() || snapshot.pendingError() != null || !snapshot.pending().isEmpty()}"> refresh 요청에 넣기</label>@endif<span class="font-medium">${snapshot.instance().serviceId()}</span> <span class="mono">${snapshot.instance().uri()}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
@@ -114,6 +114,8 @@
 						<div class="mt-2 mb-3" data-pending>
 							@if(snapshot.pendingError() != null)
 								@template._components.alert(message = "refresh 하면 바뀔 값을 알아보지 못했습니다(" + (snapshot.configServer() == null ? "config server 주소 없음" : snapshot.configServer()) + "): " + snapshot.pendingError(), tone = "warning", cssClass = "")
+							@elseif(snapshot.configServer() == null)
+								<p class="text-sm">이 앱은 config server 를 쓰지 않습니다. refresh 해도 config server 의 값은 들어오지 않습니다.</p>
 							@elseif(snapshot.pending().isEmpty())
 								<p class="text-sm">refresh 해도 바뀌는 값이 없습니다. <span class="hint mono">${snapshot.configServer()}</span></p>
 							@else

@@ -255,6 +255,57 @@ class RefreshServiceTests {
   }
 
   @Test
+  void appsWithoutConfigServerHaveNothingPending() {
+    // both carry spring.cloud.config.uri; only the second one imports the config server
+    env("/plain/actuator/env", "https://example.com/common.yml");
+    env("/imports/actuator/env", "optional:configserver:");
+    var up = "http://127.0.0.1:" + app.getAddress().getPort();
+    var snapshots =
+        new RefreshService(
+                discovery(
+                    Map.of(
+                        "board-service",
+                        List.of(
+                            instance(
+                                "board-service",
+                                "1",
+                                up,
+                                Map.of("management.context-path", "/plain/actuator")),
+                            instance(
+                                "board-service",
+                                "2",
+                                up,
+                                Map.of("management.context-path", "/imports/actuator"))))),
+                "",
+                up)
+            .read(Set.of("board-service/1", "board-service/2"));
+
+    assertThat(snapshots.get(0).configServer()).isNull();
+    assertThat(snapshots.get(0).pending()).isEmpty();
+    assertThat(snapshots.get(0).pendingError()).isNull();
+    assertThat(snapshots.get(1).configServer()).endsWith("/board/default");
+    assertThat(snapshots.get(1).pending()).as("앱이 아직 config server 값을 못 받았어도 비교한다").hasSize(4);
+  }
+
+  private void env(String path, String configImport) {
+    app.createContext(
+        path,
+        exchange -> {
+          var body =
+              ("{\"propertySources\":[{\"name\":\"app\",\"properties\":{\"spring.application.name\":{\"value\":\"board\"},\"spring.config.import\":{\"value\":\""
+                      + configImport
+                      + "\"},\"spring.cloud.config.uri\":{\"value\":\"http://127.0.0.1:"
+                      + app.getAddress().getPort()
+                      + "\"}}}]}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+  }
+
+  @Test
   void endpointsComeFromTheActuatorIndexLinks() {
     var found = service.endpoints(Set.of("board-service/board-1", "gate-service/gate-2"));
 

@@ -104,7 +104,7 @@ public class RefreshService {
   /**
    * 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error.
    *
-   * @param configServer refresh 가 읽을 config server 주소(앱 설정으로 만든 것)
+   * @param configServer refresh 가 읽을 config server 주소(앱 설정으로 만든 것). config server 를 쓰지 않는 앱이면 null
    * @param pending refresh 하면 바뀔 키(키 이름 순)
    * @param pendingError config server 를 읽지 못한 까닭(설정 조회 자체는 성공일 수 있다)
    */
@@ -304,6 +304,9 @@ public class RefreshService {
             .sorted(Comparator.comparingInt(property -> env.sources().indexOf(property.source())))
             .map(Property::shown)
             .toList();
+    if (!env.usesConfigServer()) {
+      return new Snapshot(instance, properties, null, List.of(), null, null);
+    }
     String url = null;
     try {
       url = configServerUrl(env);
@@ -403,11 +406,14 @@ public class RefreshService {
   /**
    * @param winners 키마다 이긴 값
    * @param fromConfigServer 키마다 config server 가 준 property source 에서 앞선 값
+   * @param usesConfigServer config server 에서 받은 출처가 있거나 {@code spring.config.import} 로 부르는 앱인가.
+   *     {@code spring.cloud.config.uri} 는 공통 bootstrap 파일이 모든 앱에 넣어 판단에 쓸 수 없다
    * @param activeProfiles 켠 profile
    */
   private record Env(
       Map<String, Property> winners,
       Map<String, String> fromConfigServer,
+      boolean usesConfigServer,
       List<String> activeProfiles,
       List<String> sources) {}
 
@@ -491,6 +497,7 @@ public class RefreshService {
     var values = new java.util.TreeMap<String, Property>();
     var fromConfigServer = new java.util.HashMap<String, String>();
     var names = new java.util.ArrayList<String>();
+    var usesConfigServer = false;
     var sources = body == null ? null : (List<Map<String, Object>>) body.get("propertySources");
     if (sources == null) {
       throw new IllegalStateException("/actuator/env 응답에 propertySources 가 없습니다.");
@@ -502,6 +509,14 @@ public class RefreshService {
       }
       var name = String.valueOf(source.get("name"));
       names.add(name);
+      // 앞선 출처에 가려진 import 도 앱은 읽으므로, 이긴 값이 아니라 모든 출처를 본다
+      usesConfigServer |=
+          name.startsWith(CONFIG_SERVER_SOURCE)
+              || properties.entrySet().stream()
+                  .anyMatch(property ->
+                      property.getKey().startsWith("spring.config.import")
+                          && String.valueOf(property.getValue().get("value"))
+                              .contains(CONFIG_SERVER_SOURCE));
       properties.forEach((key, property) -> {
         var value = String.valueOf(property.get("value"));
         values.putIfAbsent(key, new Property(key, value, name, false));
@@ -511,7 +526,8 @@ public class RefreshService {
       });
     }
     var profiles = (List<String>) body.get("activeProfiles");
-    return new Env(values, fromConfigServer, profiles == null ? List.of() : profiles, names);
+    return new Env(
+        values, fromConfigServer, usesConfigServer, profiles == null ? List.of() : profiles, names);
   }
 
   /** /actuator/env 를 못 읽은 까닭. 엔드포인트를 안 연 앱(404)은 응답 원문 대신 알아보기 쉽게. */
