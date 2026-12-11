@@ -46,6 +46,7 @@
 				<ul id="module-suggest" class="combobox-list module-suggest" role="listbox" aria-label="후보" data-module-suggest hidden></ul>
 			</div>`)
 			@template._components.card(title = "모듈 구성", cssClass = "min-w-0", actions = @`<select class="input input-sm w-36" aria-label="모듈 구성 보기 방식" data-module-by><option value="module">모듈별</option><option value="property">Properties별</option></select><label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-module-own> 모듈마다 다른 값만</label>`, body = @`<div class="flex items-center gap-3 mb-3">
+					@template._components.allToggle(scope = ".card", items = "[data-by='module'] [data-module-view='module'] .module-item, [data-by='property'] [data-module-view='property'] .module-item", what = "모듈 구성")
 					<input type="search" class="input input-sm flex-1 min-w-0 max-w-sm" placeholder="모듈, 키, 값 검색" autocomplete="off" aria-label="모듈 구성 검색" data-module-filter>
 					<span class="hint whitespace-nowrap" role="status" data-module-found></span>
 				</div>

@@ -88,7 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				if (!row.hidden && (!own.checked || common || row.dataset.own === "true")) matches++;
 			});
 			if (!byProperty) item.querySelectorAll("tbody").forEach((body) => (body.hidden = !body.querySelector("tr[data-own]:not([hidden])")));
-			item.hidden = query !== "" && matches === 0;
+			item.hidden = matches === 0 && (query !== "" || (byProperty && own.checked));
 			if (byProperty === (by.value === "property")) count += matches;
 			// 접힌 모듈에서 찾았으면 펼치고, 검색어를 지우면 다시 접는다
 			if (query !== "" && matches > 0 && !item.open) {
@@ -102,6 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		boldMatches(result, result.querySelectorAll(".module-item .mono"), query);
 		const searching = query !== "" && result.querySelector(".module-item") !== null;
 		found.textContent = !searching ? "" : count === 0 ? "찾는 설정이 없습니다." : `${count}건`;
+		document.dispatchEvent(new Event("toggle")); // 보이는 것이 바뀌었으니 모두 접기 단추(ui.js)를 맞춘다
 	};
 	filter.value = new URLSearchParams(location.search).get("q") ?? "";
 	filter.addEventListener("input", () => {
