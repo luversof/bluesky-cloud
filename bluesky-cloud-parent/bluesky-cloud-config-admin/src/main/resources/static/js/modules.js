@@ -292,6 +292,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	let active = -1;
 	let range = null;
+	let placed = [0, 0];
 	const isOpen = () => !list.hidden;
 	const close = () => {
 		list.hidden = true;
@@ -352,7 +353,8 @@ document.addEventListener("DOMContentLoaded", () => {
 		);
 		boldMatches(list, list.querySelectorAll(".mono"), word.toLowerCase());
 		list.hidden = false;
-		place(area.value.slice(0, start).split("\n").length - 1, before.length - word.length);
+		placed = [area.value.slice(0, start).split("\n").length - 1, before.length - word.length];
+		place(...placed);
 		list.scrollTop = 0;
 		mark(0);
 	};
@@ -406,7 +408,13 @@ document.addEventListener("DOMContentLoaded", () => {
 		} else if (["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) close();
 	});
 	area.addEventListener("blur", close);
-	area.addEventListener("scroll", close);
+	// 긴 키를 치면 글상자가 옆으로 움직인다: 닫지 않고 따라가고, 그 줄이 위아래로 벗어나면 닫는다
+	area.addEventListener("scroll", () => {
+		if (!isOpen()) return;
+		place(...placed);
+		const top = parseFloat(list.style.top);
+		if (top < area.offsetTop || top > area.offsetTop + area.offsetHeight) close();
+	});
 	area.addEventListener("click", close);
 	list.addEventListener("mousedown", (event) => {
 		event.preventDefault(); // 글상자가 초점을 잃지 않게
