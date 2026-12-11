@@ -391,6 +391,7 @@ function boldMatches(root, elements, query) {
 
 // 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다.
 // 맞은 글자는 굵게 하고, 접힌 <details> 안에 있으면 펼친다(검색어를 지우면 다시 접는다).
+// data-row-query="이름" 을 달면 검색어를 주소의 그 이름에 남겨, 새로고침하거나 주소로 열어도 같은 결과가 나온다.
 // 건수 문구는 검색칸의 data-row-count-all("{n}건") · data-row-count-some("{shown}건 (전체 {n}건 중)")
 document.querySelectorAll('[data-row-filter]').forEach((input) => {
   const table = document.querySelector(input.dataset.rowFilter);
@@ -405,12 +406,26 @@ document.querySelectorAll('[data-row-filter]').forEach((input) => {
     if (count) count.textContent = rows.length === 0 ? '' : text(query === '' ? input.dataset.rowCountAll : input.dataset.rowCountSome);
     if (empty) empty.hidden = rows.length === 0 || shown > 0;
   };
-  input.addEventListener('input', () => {
+  const search = () => {
     apply();
     boldMatches(table, rows.filter((row) => !row.hidden), input.value.trim().toLowerCase());
     table.querySelectorAll('tr[data-row] details').forEach((details) => {
       details.open = details.querySelector(':scope > :not(summary) b[data-hit], :scope > b[data-hit]') !== null;
     });
+  };
+  const name = input.dataset.rowQuery;
+  input.addEventListener('input', () => {
+    search();
+    if (!name) return;
+    const url = new URL(location.href);
+    const query = input.value.trim();
+    if (query === '') url.searchParams.delete(name);
+    else url.searchParams.set(name, query);
+    history.replaceState(history.state, '', url);
   });
-  apply();
+  const saved = name && new URLSearchParams(location.search).get(name);
+  if (saved) {
+    input.value = saved;
+    search();
+  } else apply();
 });
