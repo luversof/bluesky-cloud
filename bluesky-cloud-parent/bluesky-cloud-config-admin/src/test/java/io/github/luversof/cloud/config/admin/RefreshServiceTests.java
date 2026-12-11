@@ -284,6 +284,9 @@ class RefreshServiceTests {
     assertThat(snapshots.get(0).pending()).isEmpty();
     assertThat(snapshots.get(0).pendingError()).isNull();
     assertThat(snapshots.get(1).configServer()).endsWith("/board/default");
+    assertThat(snapshots.get(1).request().application()).isEqualTo("board");
+    assertThat(snapshots.get(1).request().profile()).isEqualTo("default");
+    assertThat(snapshots.get(1).request().label()).isNull();
     assertThat(snapshots.get(1).pending()).as("앱이 아직 config server 값을 못 받았어도 비교한다").hasSize(4);
   }
 

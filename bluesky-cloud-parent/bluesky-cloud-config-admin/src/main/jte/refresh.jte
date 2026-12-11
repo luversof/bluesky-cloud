@@ -55,7 +55,17 @@
 					<summary class="text-sm cursor-pointer">@if(results == null)<input type="checkbox" class="checkbox checkbox-sm mr-2 align-middle" aria-label="refresh 요청에 넣기" title="refresh 요청에 넣기" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${snapshot.ok()}">@endif<span class="text-xs font-medium">${snapshot.instance().serviceId()}</span> <span class="hint mono">${snapshot.instance().uri().replaceFirst("^http://", "")}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
 						@if(snapshot.ok())<span class="hint whitespace-nowrap">키 ${snapshot.properties().size()}개</span>
 							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif
-						@else<span class="text-error">${snapshot.error()}</span>@endif</summary>
+						@else<span class="text-error">${snapshot.error()}</span>@endif
+						@if(snapshot.request() != null)
+							!{var request = snapshot.request();}
+							<span class="hint flex flex-wrap gap-x-3 mt-1 ml-10" title="이 앱이 config server 에 묻는 설정">
+								<span>application <span class="mono text-base-content">${request.application()}</span></span>
+								<span>profile <span class="mono text-base-content">${request.profile()}</span></span>
+								<span>label <span class="mono text-base-content">${request.label() == null ? ConfigTarget.DEFAULT_LABEL : request.label()}</span>@if(request.label() == null) (기본값)@endif</span>
+							</span>
+						@elseif(snapshot.ok() && snapshot.pendingError() == null)
+							<span class="hint block mt-1 ml-10">config server 를 쓰지 않음</span>
+						@endif</summary>
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">
 							<input type="search" class="input input-sm w-full max-w-sm" placeholder="키, 값 검색" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 검색" data-prop-filter>

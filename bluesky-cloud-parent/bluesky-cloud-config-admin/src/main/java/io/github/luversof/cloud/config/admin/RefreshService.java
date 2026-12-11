@@ -104,20 +104,25 @@ public class RefreshService {
   /**
    * 인스턴스 하나의 설정 조회 결과(키 이름 순). 실패면 error.
    *
-   * @param configServer refresh 가 읽을 config server 주소(앱 설정으로 만든 것). config server 를 쓰지 않는 앱이면 null
+   * @param request 앱이 config server 에 묻는 설정(앱 설정으로 만든 것). config server 를 쓰지 않는 앱이면 null
    * @param pending refresh 하면 바뀔 키(키 이름 순)
    * @param pendingError config server 를 읽지 못한 까닭(설정 조회 자체는 성공일 수 있다)
    */
   public record Snapshot(
       Instance instance,
       List<Property> properties,
-      String configServer,
+      ConfigRequest request,
       List<Pending> pending,
       String pendingError,
       String error) {
 
     public boolean ok() {
       return error == null;
+    }
+
+    /** refresh 가 읽을 config server 주소. */
+    public String configServer() {
+      return request == null ? null : request.url();
     }
 
     /** 출처별로 묶은 키(출처는 앱에서 앞서는 순, 안에서는 키 이름 순). */
@@ -128,6 +133,18 @@ public class RefreshService {
                   Property::source,
                   java.util.LinkedHashMap::new,
                   java.util.stream.Collectors.toList()));
+    }
+  }
+
+  /**
+   * 앱이 config server 에 묻는 설정.
+   *
+   * @param label 앱이 정하지 않았으면 null(config server 기본 label 을 쓴다)
+   */
+  public record ConfigRequest(String base, String application, String profile, String label) {
+
+    String url() {
+      return base + "/" + application + "/" + profile + (label == null ? "" : "/" + label);
     }
   }
 
@@ -283,7 +300,9 @@ public class RefreshService {
         .findFirst()
         .map(instance -> {
           var uri =
-              raw == Raw.ENV ? instance.actuator() + "/env" : configServerUrl(readEnv(instance));
+              raw == Raw.ENV
+                  ? instance.actuator() + "/env"
+                  : configRequest(readEnv(instance)).url();
           return mask(restClient.get().uri(URI.create(uri)).retrieve().body(Map.class));
         });
   }
@@ -314,21 +333,22 @@ public class RefreshService {
     if (!env.usesConfigServer()) {
       return new Snapshot(instance, properties, null, List.of(), null, null);
     }
-    String url = null;
+    ConfigRequest request = null;
     try {
-      url = configServerUrl(env);
-      return new Snapshot(instance, properties, url, pending(env, configServer(url)), null, null);
+      request = configRequest(env);
+      return new Snapshot(
+          instance, properties, request, pending(env, configServer(request.url())), null, null);
     } catch (Exception exception) {
-      return new Snapshot(instance, properties, url, List.of(), exception.getMessage(), null);
+      return new Snapshot(instance, properties, request, List.of(), exception.getMessage(), null);
     }
   }
 
   /**
-   * 앱이 refresh 때 읽을 config server 주소: {@code spring.cloud.config.uri}(여럿이면 처음) / name / profile [/
-   * label]. name · profile · label 은 앱 설정 그대로(없으면 spring.application.name · 켠 profile · config
+   * 앱이 refresh 때 config server 에 묻는 설정: {@code spring.cloud.config.uri}(여럿이면 처음) / name / profile
+   * [/ label]. name · profile · label 은 앱 설정 그대로(없으면 spring.application.name · 켠 profile · config
    * server 기본 label).
    */
-  private String configServerUrl(Env env) {
+  private ConfigRequest configRequest(Env env) {
     var name = first(env, "spring.cloud.config.name", "spring.application.name");
     if (name == null) {
       throw new IllegalStateException("앱 설정에 spring.application.name 이 없습니다.");
@@ -351,7 +371,7 @@ public class RefreshService {
                   + (parsed.getPort() < 0 ? "" : ":" + parsed.getPort());
     }
     base = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-    return base + "/" + name + "/" + profile + (label == null ? "" : "/" + label);
+    return new ConfigRequest(base, name, profile, label);
   }
 
   private static String first(Env env, String... keys) {
