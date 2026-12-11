@@ -124,7 +124,7 @@
 	@else
 		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">설정 조회를 누르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
 	@endif
-	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
+	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
 		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
 		@endfor
