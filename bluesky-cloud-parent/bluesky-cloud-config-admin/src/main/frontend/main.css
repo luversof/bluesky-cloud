@@ -99,6 +99,8 @@
 	.module-item td:first-child .mono { overflow-wrap: break-word; }
 	.module-item tbody > tr > th { text-align: left; background-color: var(--color-base-200); }
 	[data-own-only] .module-item:not(.module-common) [data-own="false"], [data-own-only] .module-item[data-own="false"] { display: none; }
+	/* 유틸리티(flex)를 같이 쓰면 아래 숨김 규칙이 진다 */
+	.module-view { display: flex; flex-direction: column; gap: 0.5rem; }
 	[data-by="module"] [data-module-view="property"], [data-by="property"] [data-module-view="module"] { display: none; }
 	/* 고른 값 칩(_components/pickChip) */
 	.chip {

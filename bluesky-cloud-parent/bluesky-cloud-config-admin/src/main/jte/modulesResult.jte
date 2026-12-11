@@ -19,7 +19,7 @@
 	@if(response.modules().size() < 2)
 		@template._components.emptyState(message = "선언한 모듈이 없습니다. bluesky-boot.core.module-names 에 모듈 이름을 넣으세요.", cssClass = "mb-3")
 	@endif
-	<div class="flex flex-col gap-2" data-module-view="module">
+	<div class="module-view" data-module-view="module">
 	@for(var module : response.modules())
 		<details class="module-item ${module.name() == null ? "module-common" : ""}" data-module="${module.name() == null ? "" : module.name()}" open="${module.name() != null || response.modules().size() < 2}">
 			<summary class="cursor-pointer py-1 text-sm">
@@ -46,7 +46,7 @@
 		</details>
 	@endfor
 	</div>
-	<div class="flex flex-col gap-2" data-module-view="property">
+	<div class="module-view" data-module-view="property">
 	@for(var section : response.properties().entrySet())
 		!{var differing = section.getValue().stream().filter(property -> !property.own().isEmpty()).count();}
 		<details class="module-item" data-module="${section.getKey()}" data-own="${differing > 0 ? "true" : "false"}" open>
