@@ -6,10 +6,7 @@
 		<a class="btn btn-sm" href="/refresh">Pod 로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
-	<div class="flex flex-wrap items-center gap-3 mb-3">
-		<input type="search" class="input input-sm w-full max-w-sm" placeholder="서비스, 인스턴스, 요청한 사람, 바뀐 키 검색" autocomplete="off" aria-label="refresh 이력 검색" data-row-filter="#refresh-history" data-row-count-all="{n}건" data-row-count-some="{shown}건 (전체 {n}건 중)">
-		<span class="hint" data-row-count="#refresh-history"></span>
-	</div>
+	@template._components.ui.rowFilter(table = "#refresh-history", label = "refresh 이력 검색", placeholder = "서비스, 인스턴스, 요청한 사람, 바뀐 키 검색")
 	<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="refresh 이력" id="refresh-history">
 			<thead><tr><th class="w-40">요청 시각</th><th class="w-32">요청한 사람</th><th>종류</th><th>서비스</th><th>인스턴스</th><th class="w-20">결과</th><th>바뀐 키</th></tr></thead>

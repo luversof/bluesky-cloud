@@ -93,10 +93,12 @@ class ConfigAdminWebTests {
                 .single())
         .isEqualTo("<b>hi</b>");
     mvc.perform(get("/history?" + TARGET).with(ALLOWED))
-        .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")));
+        .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")))
+        .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")));
     mvc.perform(get("/").with(ALLOWED))
         .andExpect(content().string(containsString("data-entry=\"web-test\"")))
         .andExpect(content().string(containsString("전체 반영 이력")))
+        .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")))
         .andExpect(content().string(containsString(">web-test / (profile 없음) / master</a>")));
   }
 

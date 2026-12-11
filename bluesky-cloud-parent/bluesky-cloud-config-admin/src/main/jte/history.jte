@@ -9,12 +9,14 @@
 		<a class="btn btn-sm" href="/refresh?${target.query()}">refresh 요청</a>
 		<a class="btn btn-sm" href="/edit?${target.query()}">편집으로</a>
 	`)
-	@template._components.card(cssClass = "mb-4", body = @`<div class="overflow-x-auto">
-		<table class="table table-sm" aria-label="반영 이력">
+	@template._components.card(cssClass = "mb-4", body = @`
+	@template._components.ui.rowFilter(table = "#publish-history", label = "반영 이력 검색", placeholder = "반영한 사람, 키, 전 · 후 값 검색")
+	<div class="overflow-x-auto">
+		<table class="table table-sm" aria-label="반영 이력" id="publish-history">
 			<thead><tr><th class="w-40">반영 시각</th><th class="w-32">반영한 사람</th><th>키</th><th>전</th><th>후</th></tr></thead>
 			<tbody>
 			@for(var entry : history)
-				<tr>
+				<tr data-row>
 					<td class="whitespace-nowrap tabular-nums">${entry.publishedAtText()}</td>
 					<td data-published-by>@if(entry.publishedBy() == null)<span class="hint">(없음)</span>@else${entry.publishedBy()}@endif</td>
 					<td><code class="mono font-medium">${entry.key()}</code></td>
@@ -22,6 +24,7 @@
 					<td>@template._components.ui.value(value = entry.afterValue())</td>
 				</tr>
 			@endfor
+			<tr data-row-empty hidden><td colspan="5" class="hint">검색한 글자가 들어간 이력이 없습니다.</td></tr>
 			@if(history.isEmpty())
 				@template._components.emptyState(message = "반영 이력이 없습니다.", colspan = 5)
 			@endif
