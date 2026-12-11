@@ -96,6 +96,7 @@
 	.module-suggest [aria-selected="true"] { box-shadow: inset 2px 0 0 var(--color-primary); }
 	.module-item tr[data-own="true"] { background-color: color-mix(in oklab, var(--color-primary) 10%, transparent); font-weight: 600; }
 	.module-item td { vertical-align: top; overflow-wrap: break-word; }
+	.module-item b[data-hit] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
 	.module-item td:first-child .mono { overflow-wrap: break-word; }
 	.module-item tbody > tr > th { text-align: left; background-color: var(--color-base-200); }
 	[data-own-only] .module-item:not(.module-common) [data-own="false"], [data-own-only] .module-item[data-own="false"] { display: none; }
