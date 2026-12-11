@@ -25,31 +25,22 @@
 	@endif
 	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
+	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "")));}
 	!{var readKeys = snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList());}
 	<div class="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] items-start">
-	@template._components.card(title = "인스턴스", cssClass = "min-w-0 lg:sticky lg:top-4", help = "지금 Eureka 에 등록된 앱입니다. 골라서 설정 조회를 누르면 오른쪽에 설정이 나오고, 거기서 refresh 를 요청합니다.", actions = @`
+	@template._components.card(title = "인스턴스", cssClass = "min-w-0 lg:sticky lg:top-4", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 골라서 설정 조회를 누르면 오른쪽에 설정이 나오고, 거기서 refresh 를 요청합니다.", actions = @`
 		<span class="hint">${instances.size()}개</span>
 		<button type="submit" form="refresh-form" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
 	`, body = @`
-		@if(instances.isEmpty())
-			<p class="hint">등록된 인스턴스가 없습니다.</p>
-		@else
-			<div class="flex items-center gap-2 pl-2 mb-2">
-				<input type="checkbox" class="checkbox checkbox-sm" aria-label="보이는 인스턴스 모두 고르기" title="모두 고르기 · 지우기" data-instance-all>
-				<input type="search" class="input input-sm flex-1 min-w-0" placeholder="서비스 이름 · 주소 검색" autocomplete="off" aria-label="인스턴스 검색" data-instance-filter>
-			</div>
-		@endif
 		<form method="post" action="/refresh" id="refresh-form" autocomplete="off" data-instance-picker data-read-keys="${readKeys}">
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
-			<div class="lg:max-h-[calc(100vh-9rem)] overflow-y-auto">
-			@for(var instance : instances)
-				<label class="flex items-start gap-2 px-2 py-1 rounded-box cursor-pointer hover:bg-base-200 [&[hidden]]:hidden" data-instance>
-					<input type="checkbox" class="checkbox checkbox-sm mt-0.5 shrink-0" name="instance" value="${instance.key()}" data-pick-key="${instance.key()}" checked="${selected.contains(instance.key())}">
-					<span class="min-w-0"><span class="block text-xs font-medium break-all">${instance.serviceId()}</span><span class="hint mono block break-all">${instance.uri().replaceFirst("^http://", "")}</span><span class="block text-xs text-warning" data-instance-warn hidden></span></span>
-				</label>
-			@endfor
+			<%-- 많이 골라도 칩 줄만 스크롤하고, 좁은 칸에서도 주소까지 보이게 칩을 두 줄로 접는다 --%>
+			<div class="[&_[data-picklist-items]]:max-h-[60vh] [&_[data-picklist-items]]:overflow-y-auto [&_.chip]:h-auto [&_.chip]:py-0.5 [&_.chip]:rounded-box [&_.chip]:text-xs [&_.chip_.truncate]:whitespace-normal">
+			@template._components.multiPick(id = "instance-pick", name = "instance", keys = instances.stream().map(Instance::key).toList(), labelOf = labels::get,
+				selected = instances.stream().map(Instance::key).filter(selected::contains).toList(), placeholder = "서비스 이름 · 주소로 찾기")
 			</div>
+			@if(instances.isEmpty())<p class="hint mt-2">등록된 인스턴스가 없습니다.</p>@endif
 		</form>
 	`)
 	<div class="min-w-0 grid gap-4">
@@ -180,7 +171,7 @@
 			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif</div>
 		`)
 	@else
-		@template._components.emptyState(message = "왼쪽에서 인스턴스를 고르고 설정 조회를 누르면 여기에 지금 설정과 바뀔 값이 나옵니다.")
+		@template._components.emptyState(message = "왼쪽에서 인스턴스를 찾아 고르고 설정 조회를 누르면 여기에 지금 설정과 바뀔 값이 나옵니다.")
 	@endif
 	</div>
 	</div>

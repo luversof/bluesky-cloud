@@ -419,7 +419,8 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(
             content()
-                .string(containsString("data-pick-key=\"web-test-service/web-test-1\" checked")))
+                .string(
+                    containsString("name=\"instance\" value=\"web-test-service/web-test-1\" />")))
         .andExpect(content().string(containsString("data-read-keys=\"\"")));
   }
 
