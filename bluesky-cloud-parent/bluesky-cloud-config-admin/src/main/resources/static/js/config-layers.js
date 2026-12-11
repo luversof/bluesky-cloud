@@ -147,9 +147,10 @@
 		summary.className = "cursor-pointer";
 		summary.textContent = `${text.slice(0, 48)}… (${text.length}자)`;
 		details.append(summary, text);
-		const remember = `config-admin.open.final.${key}`;
-		details.open = localStorage.getItem(remember) === "1";
-		details.addEventListener("toggle", () => localStorage.setItem(remember, details.open ? "1" : "0"));
+		details.dataset.remember = `config-admin.open.final.${key}`;
+		details.open = localStorage.getItem(details.dataset.remember) === "1";
+		// 검색이 펼친 것은 기억하지 않도록 toggle 이 아니라 누른 것만 본다(누르는 순간에는 아직 바뀌기 전이다)
+		summary.addEventListener("click", () => localStorage.setItem(details.dataset.remember, details.open ? "0" : "1"));
 		td.append(details);
 		return td;
 	};
@@ -158,6 +159,11 @@
 		const query = filter?.value.trim().toLowerCase() ?? "";
 		for (const row of finalBody.querySelectorAll("tr[data-final-key]")) {
 			row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query);
+		}
+		boldMatches(finalBody, [...finalBody.querySelectorAll("tr[data-final-key]:not([hidden])")], query);
+		// 맞은 글자가 접힌 긴 값에만 있으면 펼친다
+		for (const details of finalBody.querySelectorAll("details")) {
+			details.open = localStorage.getItem(details.dataset.remember) === "1" || (details.querySelector(":scope > b[data-hit]") !== null && !details.querySelector("summary b[data-hit]"));
 		}
 	};
 	filter?.addEventListener("input", applyFilter);

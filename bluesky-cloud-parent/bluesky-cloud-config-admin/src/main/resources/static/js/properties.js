@@ -12,6 +12,7 @@
 			row.hidden = (kind.value !== "" && row.dataset.kind !== kind.value) || !row.dataset.entry.toLowerCase().includes(query);
 			if (!row.hidden) shown++;
 		}
+		boldMatches(empty.parentNode, rows.filter((row) => !row.hidden).map((row) => row.querySelector("[data-entry-name]")), query);
 		empty.hidden = shown > 0;
 		count.textContent = shown === rows.length ? "" : `${shown} / ${rows.length}`;
 	};

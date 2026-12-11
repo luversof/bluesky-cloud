@@ -166,7 +166,7 @@
 			<tbody data-final></tbody>
 		</table>
 	</div>`)
-	<script src="/js/config-layers.js"></script>
+	<script src="/js/config-layers.js" defer></script>
 	@template._components.card(title = "값 암호화", cssClass = "mt-4", help = "{cipher} 값은 config server 가 복호화해 평문으로 내려줍니다(예전 방식). {text} 값은 암호문 그대로 내려가고 앱의 bluesky-boot-crypto 가 복호화합니다. 새 비밀값은 {text} 로 넣으세요.", body = @`<p class="hint mb-3">${"비밀값은 앱이 직접 복호화하는 {text} 형식으로 넣습니다. 평문을 입력하면 위 글에 붙여 넣을 암호문을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 복호화할 수 있습니다."}</p>
 		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">
 			@template._components.ui.targetFields(target = target)

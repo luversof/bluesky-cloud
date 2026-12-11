@@ -45,7 +45,7 @@
 					!{var common = entry == directory.common(); var bundle = directory.isBundle(entry.name()); var links = common ? List.<String>of() : bundle ? entry.usedBy() : entry.bundles();}
 					<tr data-entry="${entry.name()}" data-kind="${common ? "common" : bundle ? "bundle" : "application"}">
 						<td class="hint whitespace-nowrap">${common ? "공통 설정" : bundle ? "Bundle" : "Application"}</td>
-						<td><a class="link font-medium" href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a></td>
+						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a></td>
 						<td>@template._components.ui.profileLinks(entry = entry)</td>
 						<td>
 							@if(!links.isEmpty())
