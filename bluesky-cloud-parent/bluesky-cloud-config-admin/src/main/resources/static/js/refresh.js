@@ -43,9 +43,10 @@
 		sendCount.textContent = sameAsRead && picks.length > 0 ? ` (${picks.length}곳)` : "";
 		// 꺼진 단추에는 title 이 뜨지 않으므로 까닭을 고른 개수 옆에 글로 보인다
 		const why = !sameAsRead ? "설정 조회를 하면 refresh 요청을 할 수 있습니다"
-			: picks.length === 0 ? "아래 설정 조회 결과에서 refresh 요청에 넣을 곳을 체크하세요"
+			: document.querySelector("[data-refresh-result]") ? "요청을 보냈습니다. 다시 보내려면 설정 조회를 하세요"
+			: picks.length === 0 ? "위 설정 조회에서 refresh 요청에 넣을 곳을 체크하세요"
 			: nothingChanges ? "체크한 곳은 바뀔 값이 없습니다. 그래도 요청할 수 있습니다" : "";
-		count.textContent = keys.length === 0 ? "왼쪽에서 인스턴스를 찾아 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
+		count.textContent = keys.length === 0 ? "먼저 위에서 인스턴스를 찾아 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
 		// 고른 인스턴스 · refresh 종류 · 조회 여부를 주소에 남긴다(주소로 열면 같은 화면, 보낸 뒤 새로 고침해도 다시 보내지 않고 다시 읽는다)
 		const params = new URLSearchParams();
 		new FormData(form).forEach((value, name) => {
@@ -76,6 +77,8 @@
 	// picklist 가 칩을 보이고 숨길 때(hidden 속성)마다
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
+	// 보낸 결과는 맨 아래 단계라, 열자마자 그 자리로 내려간다
+	document.querySelector("[data-refresh-result]")?.scrollIntoView({ block: "center" });
 	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
 	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {

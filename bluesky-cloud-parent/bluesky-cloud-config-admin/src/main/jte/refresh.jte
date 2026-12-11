@@ -27,77 +27,28 @@
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "")));}
 	!{var readKeys = snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList());}
-	<div class="grid gap-4 lg:grid-cols-[21rem_minmax(0,1fr)] items-start">
-	@template._components.card(title = "인스턴스", cssClass = "min-w-0 lg:sticky lg:top-4", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 골라서 설정 조회를 누르면 오른쪽에 설정이 나오고, 거기서 refresh 를 요청합니다.", actions = @`
-		<span class="hint">${instances.size()}개</span>
-		<button type="submit" form="refresh-form" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
-	`, body = @`
+	<%-- 단계 순서대로 위에서 아래로만 흐른다: 고르기 → 조회 → 요청 → 결과 --%>
+	<div class="flex flex-col gap-4">
+	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 골라서 설정 조회를 누르면 아래에 설정이 나오고, 거기서 refresh 를 요청합니다.", body = @`
 		<form method="post" action="/refresh" id="refresh-form" autocomplete="off" data-instance-picker data-read-keys="${readKeys}">
 			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
-			<%-- 많이 골라도 칩 줄만 스크롤하고, 좁은 칸에서도 주소까지 보이게 칩을 두 줄로 접는다 --%>
-			<div class="[&_[data-picklist-items]]:max-h-[60vh] [&_[data-picklist-items]]:overflow-y-auto [&_.chip]:h-auto [&_.chip]:py-0.5 [&_.chip]:rounded-box [&_.chip]:text-xs [&_.chip_.truncate]:whitespace-normal">
+			<%-- 고른 칩은 검색칸 아래(흐름이 거꾸로 가지 않게), 많이 골라도 칩 줄만 스크롤한다 --%>
+			<div class="max-w-3xl [&_[data-picklist-items]]:order-last [&_[data-picklist-items]]:mt-1.5 [&_[data-picklist-items]]:max-h-[30vh] [&_[data-picklist-items]]:overflow-y-auto">
 			@template._components.multiPick(id = "instance-pick", name = "instance", keys = instances.stream().map(Instance::key).toList(), labelOf = labels::get,
 				selected = instances.stream().map(Instance::key).filter(selected::contains).toList(), placeholder = "서비스 이름 · 주소로 찾기")
 			</div>
 			@if(instances.isEmpty())<p class="hint mt-2">등록된 인스턴스가 없습니다.</p>@endif
+			<div class="flex items-center gap-3 mt-3">
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
+				<span class="hint">등록된 인스턴스 ${instances.size()}개</span>
+			</div>
 		</form>
 	`)
-	<div class="min-w-0 grid gap-4">
-	@template._components.card(title = "refresh 요청", cssClass = "lg:sticky lg:top-0 z-10", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
-		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
-			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
-		@endfor
-		<button type="submit" form="refresh-form" class="btn btn-sm btn-primary ml-1" name="action" value="send" data-send>refresh 요청<span data-send-count></span></button>
-	`, body = @`<p class="flex flex-wrap gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>`)
-	@if(results != null)
-		!{var failed = results.stream().filter(result -> !result.ok()).count();}
-		@template._components.card(title = "refresh 결과", cssClass = "min-w-0", help = "refresh 요청 바로 전과 바로 뒤에 앱의 설정(/actuator/env)을 읽어 비교했습니다. 앱이 바뀌었다고 알려 준 키와 실제로 값이 달라진 키를 보여 주고, 값이 달라진 줄은 색으로 표시합니다. password · secret · token 같은 키는 값을 숨기고 바뀌었는지만 보여 줍니다. (없음)은 그 키가 아예 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 요청했습니다. 실패 " + failed + "곳."}</p>
-			<div class="overflow-x-auto">
-			<table class="table table-sm" aria-label="refresh 결과">
-				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 요청 전 → 후</th></tr></thead>
-				<tbody>
-				@for(var result : results)
-					<tr>
-						<td>@if(result.ok())<span class="badge badge-sm badge-success">성공</span>@else<span class="badge badge-sm badge-error">실패</span>@endif</td>
-						<td class="whitespace-nowrap">${result.instance().serviceId()}</td>
-						<td class="mono">${result.instance().uri()}</td>
-						<td>
-							@if(!result.ok())<span class="text-error text-sm">${result.error()}</span>
-							@else
-								@if(result.envError() != null)<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>@endif
-								@if(result.changes().isEmpty())
-									@if(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@else<code class="mono">${String.join(", ", result.changedKeys())}</code>@endif
-								@else
-									<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
-										<thead><tr><th>키</th><th>요청 전</th><th>요청 뒤</th></tr></thead>
-										<tbody>
-										@for(var change : result.changes())
-											<tr class="${change.changed() ? "bg-warning/10" : ""}">
-												<td class="mono font-medium align-top">${change.key()}</td>
-												@if(change.masked())<td class="hint" colspan="2">값 숨김 · ${change.changed() ? "바뀜" : "같음"}</td>
-												@elseif(!change.changed())<td class="align-top" colspan="2">@template._components.ui.value(value = change.after()) <span class="hint">같음</span></td>
-												@else<td class="align-top">@template._components.ui.value(value = change.before())</td><td class="align-top">@template._components.ui.value(value = change.after())</td>@endif
-											</tr>
-										@endfor
-										</tbody>
-									</table>
-								@endif
-							@endif
-						</td>
-					</tr>
-				@endfor
-				@if(results.isEmpty())
-					@template._components.emptyState(message = "고른 인스턴스가 없습니다.", colspan = 4)
-				@endif
-				</tbody>
-			</table></div>
-		`)
-	@endif
 	@if(snapshots != null)
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
-		@template._components.card(title = "설정 조회", cssClass = "min-w-0", help = "refresh 요청은 왼쪽에 체크한 서비스에만 갑니다. 설정을 읽은 곳은 처음부터 체크되어 있고, 읽지 못한 곳은 빠져 있습니다.", body = @`<div data-snapshots>
+		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", help = "refresh 요청은 체크한 서비스에만 갑니다. 설정을 읽은 곳은 처음부터 체크되어 있고, 읽지 못한 곳은 빠져 있습니다.", body = @`<div data-snapshots>
 			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ".")}</p></div>
 			@for(var snapshot : snapshots)
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
@@ -171,9 +122,60 @@
 			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif</div>
 		`)
 	@else
-		@template._components.emptyState(message = "왼쪽에서 인스턴스를 찾아 고르고 설정 조회를 누르면 여기에 지금 설정과 바뀔 값이 나옵니다.")
+		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">설정 조회를 누르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
 	@endif
-	</div>
+	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
+		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
+			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
+		@endfor
+		<button type="submit" form="refresh-form" class="btn btn-sm btn-primary ml-1" name="action" value="send" data-send>refresh 요청<span data-send-count></span></button>
+	`, body = @`<p class="flex flex-wrap gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>`)
+	@if(results != null)
+		<div id="refresh-result" class="min-w-0" data-refresh-result>
+		!{var failed = results.stream().filter(result -> !result.ok()).count();}
+		@template._components.card(title = "4. refresh 결과", cssClass = "min-w-0", help = "refresh 요청 바로 전과 바로 뒤에 앱의 설정(/actuator/env)을 읽어 비교했습니다. 앱이 바뀌었다고 알려 준 키와 실제로 값이 달라진 키를 보여 주고, 값이 달라진 줄은 색으로 표시합니다. password · secret · token 같은 키는 값을 숨기고 바뀌었는지만 보여 줍니다. (없음)은 그 키가 아예 없다는 뜻입니다.", body = @`<p class="hint mb-3">${results.size() + "곳에 " + mode.endpoint() + " 를 요청했습니다. 실패 " + failed + "곳."}</p>
+			<div class="overflow-x-auto">
+			<table class="table table-sm" aria-label="refresh 결과">
+				<thead><tr><th class="w-20">결과</th><th>서비스</th><th>인스턴스</th><th>바뀐 키 · 요청 전 → 후</th></tr></thead>
+				<tbody>
+				@for(var result : results)
+					<tr>
+						<td>@if(result.ok())<span class="badge badge-sm badge-success">성공</span>@else<span class="badge badge-sm badge-error">실패</span>@endif</td>
+						<td class="whitespace-nowrap">${result.instance().serviceId()}</td>
+						<td class="mono">${result.instance().uri()}</td>
+						<td>
+							@if(!result.ok())<span class="text-error text-sm">${result.error()}</span>
+							@else
+								@if(result.envError() != null)<p class="hint">전 · 후 값을 읽지 못했습니다: ${result.envError()}</p>@endif
+								@if(result.changes().isEmpty())
+									@if(result.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>@else<code class="mono">${String.join(", ", result.changedKeys())}</code>@endif
+								@else
+									<table class="table table-xs" aria-label="${result.instance().uri()} 전 · 후 값">
+										<thead><tr><th>키</th><th>요청 전</th><th>요청 뒤</th></tr></thead>
+										<tbody>
+										@for(var change : result.changes())
+											<tr class="${change.changed() ? "bg-warning/10" : ""}">
+												<td class="mono font-medium align-top">${change.key()}</td>
+												@if(change.masked())<td class="hint" colspan="2">값 숨김 · ${change.changed() ? "바뀜" : "같음"}</td>
+												@elseif(!change.changed())<td class="align-top" colspan="2">@template._components.ui.value(value = change.after()) <span class="hint">같음</span></td>
+												@else<td class="align-top">@template._components.ui.value(value = change.before())</td><td class="align-top">@template._components.ui.value(value = change.after())</td>@endif
+											</tr>
+										@endfor
+										</tbody>
+									</table>
+								@endif
+							@endif
+						</td>
+					</tr>
+				@endfor
+				@if(results.isEmpty())
+					@template._components.emptyState(message = "고른 인스턴스가 없습니다.", colspan = 4)
+				@endif
+				</tbody>
+			</table></div>
+		`)
+		</div>
+	@endif
 	</div>
 	<script src="/js/refresh.js"></script>
 `)
