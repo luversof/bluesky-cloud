@@ -37,7 +37,30 @@ public class PreviewService {
       String blueskyBootVersion,
       String error,
       Map<String, String> environment,
-      Map<String, JsonNode> blueskyProperties) {}
+      Map<String, JsonNode> blueskyProperties,
+      List<Module> modules,
+      List<String> warnings) {}
+
+  /** 모듈 하나의 합쳐진 설정. name 이 null 이면 모든 모듈이 물려받는 공통 값. */
+  public record Module(String name, List<String> groups, List<Setting> values) {
+
+    /** 공통 값과 다른 설정 수. */
+    public long ownCount() {
+      return values.stream().filter(Setting::own).count();
+    }
+  }
+
+  /** own 은 공통 값과 다르면 true. */
+  public record Setting(String prefix, String key, String value, boolean own) {
+
+    /** 공통 값 그대로인데 비어 있어 보일 것이 없는 설정. */
+    public boolean blank() {
+      return !own && (value.isEmpty() || value.equals("{}"));
+    }
+  }
+
+  /** Runner 가 아는 설정 키 하나(MetadataController.Property 와 같은 모양). */
+  public record Metadata(String name, String type, String description, List<String> values) {}
 
   /** 빈 하나의 계산 결과(보기 좋게 편 JSON). changed 는 운영 값으로 계산한 것과 다르면 true. */
   public record Bean(String name, String json, boolean changed) {}
@@ -95,12 +118,7 @@ public class PreviewService {
    * @return Runner 가 없으면 null
    */
   public Result preview(ConfigTarget target, String instanceId) {
-    var runners = runners();
-    var runner =
-        runners.stream()
-            .filter(candidate -> candidate.instanceId().equals(instanceId))
-            .findFirst()
-            .orElse(runners.isEmpty() ? null : runners.getFirst());
+    var runner = runner(instanceId);
     if (runner == null) {
       return null;
     }
@@ -125,6 +143,47 @@ public class PreviewService {
                     live.error() == null
                         && !Objects.equals(value, live.blueskyProperties().get(name)))));
     return new Result(runner, draft.error(), live.error(), draft.environment(), beans);
+  }
+
+  /**
+   * 화면에 쓴 설정 그대로 모듈 구성을 계산한다(DB 를 읽지 않는다).
+   *
+   * @throws IllegalStateException Runner 가 없을 때
+   */
+  public Response modules(
+      String instanceId, List<String> profiles, Map<String, String> properties) {
+    return call(requireRunner(instanceId), profiles, properties);
+  }
+
+  /**
+   * Runner 의 bluesky-boot 가 아는 설정 키.
+   *
+   * @throws IllegalStateException Runner 가 없을 때
+   */
+  public List<Metadata> metadata(String instanceId) {
+    var metadata =
+        restClient
+            .get()
+            .uri(requireRunner(instanceId).uri() + "/metadata")
+            .retrieve()
+            .body(Metadata[].class);
+    return metadata == null ? List.of() : List.of(metadata);
+  }
+
+  private Runner requireRunner(String instanceId) {
+    var runner = runner(instanceId);
+    if (runner == null) {
+      throw new IllegalStateException("Preview Runner 가 discovery 에 없습니다.");
+    }
+    return runner;
+  }
+
+  private Runner runner(String instanceId) {
+    var runners = runners();
+    return runners.stream()
+        .filter(candidate -> candidate.instanceId().equals(instanceId))
+        .findFirst()
+        .orElse(runners.isEmpty() ? null : runners.getFirst());
   }
 
   /** 대상 아래에 깔리는 출처 하나와 그 운영 값. */

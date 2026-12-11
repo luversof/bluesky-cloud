@@ -91,6 +91,11 @@
 	.combobox-list li[role="option"]:hover, .combobox-list li[aria-selected="true"] { background-color: var(--color-base-200); }
 	.combobox-list li[aria-disabled="true"], .combobox-empty { cursor: default; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
 	.combobox-list .combobox-sub { font-size: 0.75rem; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
+	/* 모듈 미리보기(modules.jte): 커서 옆에 뜨는 후보(자리는 js/modules.js), 모듈마다 다른 값 강조 */
+	.module-suggest { right: auto; width: 30rem; max-width: 100%; }
+	.module-suggest [aria-selected="true"] { box-shadow: inset 2px 0 0 var(--color-primary); }
+	.module-item tr[data-own="true"] { background-color: color-mix(in oklab, var(--color-primary) 10%, transparent); font-weight: 600; }
+	[data-own-only] .module-item:not([data-module=""]) tr[data-own="false"] { display: none; }
 	/* 고른 값 칩(_components/pickChip) */
 	.chip {
 		display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; height: 1.75rem;

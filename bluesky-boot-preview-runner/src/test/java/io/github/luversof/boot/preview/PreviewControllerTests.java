@@ -1,5 +1,6 @@
 package io.github.luversof.boot.preview;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,5 +55,55 @@ class PreviewControllerTests {
                     """))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.error").value(Matchers.containsString("bluesky-boot.core")));
+  }
+
+  @Test
+  void modulesShowTheirMergedValues() throws Exception {
+    mvc.perform(
+            post("/preview")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"profiles": [], "properties": {
+                      "bluesky-boot.core.module-names": "board,blog",
+                      "bluesky-boot.core.module-groups.site": "board",
+                      "bluesky-boot.web.cookie.name": "common",
+                      "bluesky-boot.web.cookie.modules.blog.name": "blog-cookie",
+                      "bluesky-boot.web.cookie.modules.typo.name": "lost"
+                    }}
+                    """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.error").doesNotExist())
+        .andExpect(jsonPath("$.modules[0].name").doesNotExist())
+        .andExpect(jsonPath("$.modules[*].name", Matchers.hasItems("blog", "board")))
+        .andExpect(jsonPath("$.modules[?(@.name == 'board')].groups[0]").value("site"))
+        .andExpect(
+            jsonPath(
+                    "$.modules[?(@.name == 'blog')].values[?(@.prefix == 'bluesky-boot.web.cookie' && @.key == 'name' && @.own == true)].value")
+                .value("blog-cookie"))
+        .andExpect(
+            jsonPath(
+                    "$.modules[?(@.name == 'board')].values[?(@.prefix == 'bluesky-boot.web.cookie' && @.key == 'name' && @.own == false)].value")
+                .value("common"))
+        .andExpect(jsonPath("$.warnings").value("bluesky-boot.web.cookie.modules.typo"));
+  }
+
+  @Test
+  void metadataExpandsModuleKeys() throws Exception {
+    mvc.perform(get("/metadata"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$[*].name",
+                Matchers.hasItems(
+                    "bluesky-boot.core.module-names",
+                    "bluesky-boot.core.module-groups.*",
+                    "bluesky-boot.core.modules.*.module-info",
+                    "bluesky-boot.web.cookie.modules.*.name",
+                    "bluesky-boot.web.cookie.groups.*.max-age")))
+        .andExpect(
+            jsonPath("$[*].name", Matchers.not(Matchers.hasItem("bluesky-boot.core.parent"))))
+        .andExpect(
+            jsonPath("$[?(@.name == 'bluesky-boot.core.resolve-type')].values[0]").value("domain"));
   }
 }

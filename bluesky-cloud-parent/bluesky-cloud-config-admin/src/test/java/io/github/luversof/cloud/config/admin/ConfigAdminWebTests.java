@@ -103,6 +103,52 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void modulePreviewIsAMenuAndShowsErrorsInPlace() throws Exception {
+    mvc.perform(get("/modules?source=service:web-test-service").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    containsString("value=\"service:web-test-service\" selected>web-test-service")))
+        .andExpect(content().string(containsString("href=\"/modules\" aria-current=\"page\"")));
+    mvc.perform(post("/modules/preview").param("text", "# 주석\n").with(ALLOWED).with(csrf()))
+        .andExpect(content().string(containsString("왼쪽에 설정을 쓰거나")));
+    mvc.perform(post("/modules/preview").param("text", "a=1\nbroken").with(ALLOWED).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")));
+    mvc.perform(post("/modules/preview").param("text", "a=1").with(ALLOWED).with(csrf()))
+        .andExpect(content().string(containsString("Preview Runner 가 discovery 에 없습니다")));
+  }
+
+  @Test
+  void modulePreviewListsModulesWithTheirOwnValues() {
+    var engine = gg.jte.TemplateEngine.createPrecompiled(gg.jte.ContentType.Html);
+    var output = new gg.jte.output.StringOutput();
+    var params = new java.util.HashMap<String, Object>();
+    params.put("error", null);
+    params.put(
+        "response",
+        new PreviewService.Response(
+            "9",
+            null,
+            java.util.Map.of(),
+            java.util.Map.of(),
+            java.util.List.of(
+                new PreviewService.Module(null, java.util.List.of(), java.util.List.of()),
+                new PreviewService.Module(
+                    "board",
+                    java.util.List.of("site"),
+                    java.util.List.of(
+                        new PreviewService.Setting(
+                            "bluesky-boot.web.cookie", "name", "<b>", true)))),
+            java.util.List.of("bluesky-boot.web.cookie.modules.typo")));
+    engine.render("modulesResult.jte", params, output);
+    assertThat(output.toString())
+        .contains("data-module=\"\"", "data-module=\"board\"", "그룹 site", "data-own=\"true\"")
+        .contains("&lt;b&gt;", "modules.typo");
+  }
+
+  @Test
   void bundlesAreSavedAndShown() throws Exception {
     mvc.perform(
             post("/bundles")

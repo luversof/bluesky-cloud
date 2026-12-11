@@ -530,6 +530,30 @@ public class RefreshService {
         values, fromConfigServer, usesConfigServer, profiles == null ? List.of() : profiles, names);
   }
 
+  /** 떠 있는 서비스의 Environment 에서 이긴 값과 켠 profile. */
+  public record ServiceEnvironment(Map<String, String> values, List<String> profiles) {}
+
+  /**
+   * 서비스 인스턴스 하나의 {@code /actuator/env} 를 읽는다.
+   *
+   * @throws IllegalStateException 떠 있지 않거나 읽지 못했을 때
+   */
+  public ServiceEnvironment environment(String serviceId) {
+    var instance =
+        instances().stream()
+            .filter(candidate -> candidate.serviceId().equals(serviceId))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(serviceId + " 가 떠 있지 않습니다."));
+    try {
+      var env = readEnv(instance);
+      var values = new java.util.TreeMap<String, String>();
+      env.winners().forEach((key, property) -> values.put(key, property.value()));
+      return new ServiceEnvironment(values, env.activeProfiles());
+    } catch (Exception exception) {
+      throw new IllegalStateException(envFailure(exception), exception);
+    }
+  }
+
   /** /actuator/env 를 못 읽은 까닭. 엔드포인트를 안 연 앱(404)은 응답 원문 대신 알아보기 쉽게. */
   private static String envFailure(Exception exception) {
     return exception instanceof org.springframework.web.client.HttpClientErrorException.NotFound

@@ -1,0 +1,287 @@
+// 모듈 미리보기(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
+document.addEventListener("DOMContentLoaded", () => {
+	const form = document.querySelector("[data-module-form]");
+	const area = form.querySelector("[data-module-text]");
+	const list = form.querySelector("[data-module-suggest]");
+	const result = form.querySelector("[data-module-result]");
+	const message = form.querySelector("[data-module-message]");
+	const source = form.querySelector("[data-module-source]");
+	const own = form.querySelector("[data-module-own]");
+	const runner = form.elements.runner;
+	const say = (text) => {
+		message.textContent = text ?? "";
+		message.hidden = !text;
+	};
+	// 로그인이 풀리면 로그인 화면으로 돌려보내진다: 그 HTML 을 결과로 쓰지 않는다
+	const request = async (url, options) => {
+		const response = await fetch(url, options);
+		if (response.redirected || !response.ok) throw new Error(`요청이 실패했습니다(${response.status}). 새로고침해 보세요.`);
+		return response;
+	};
+
+	// 결과 ---------------------------------------------------------------
+	let running = null;
+	let timer = 0;
+	const preview = async () => {
+		clearTimeout(timer);
+		running?.abort();
+		const mine = (running = new AbortController());
+		result.setAttribute("aria-busy", "true");
+		try {
+			const html = await (await request("/modules/preview", { method: "POST", body: new URLSearchParams(new FormData(form)), signal: mine.signal })).text();
+			// 사용자가 접거나 편 모듈은 다시 그려도 그대로 둔다
+			const opened = new Map([...result.querySelectorAll("[data-module]")].map((item) => [item.dataset.module, item.open]));
+			result.innerHTML = html;
+			result.querySelectorAll("[data-module]").forEach((item) => {
+				if (opened.has(item.dataset.module) && opened.size > 1) item.open = opened.get(item.dataset.module);
+			});
+		} catch (error) {
+			if (error.name === "AbortError") return;
+			result.textContent = error.message;
+		}
+		if (running === mine) result.removeAttribute("aria-busy");
+	};
+	const previewSoon = () => {
+		clearTimeout(timer);
+		timer = setTimeout(preview, 600);
+	};
+	own.addEventListener("change", () => result.toggleAttribute("data-own-only", own.checked));
+	form.addEventListener("submit", (event) => event.preventDefault());
+	form.elements.profiles.addEventListener("input", previewSoon);
+
+	// 기존 설정 불러오기 ---------------------------------------------------
+	let loadedText = "";
+	let picked = source.value;
+	const load = async () => {
+		const at = source.value.indexOf(":");
+		const [kind, id] = [source.value.slice(0, at), source.value.slice(at + 1)];
+		const query = kind === "service" ? new URLSearchParams({ id }) : new URLSearchParams(id);
+		query.set("runner", runner.value);
+		say("");
+		source.setAttribute("aria-busy", "true");
+		try {
+			const loaded = await (await request(`/modules/${kind}?${query}`)).json();
+			if (loaded.error) throw new Error(loaded.error);
+			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
+			area.value = loadedText = loaded.text;
+			form.elements.profiles.value = loaded.profiles;
+			area.scrollTop = area.scrollLeft = 0;
+			preview();
+		} catch (error) {
+			say(`설정을 불러오지 못했습니다: ${error.message}`);
+		}
+		source.removeAttribute("aria-busy");
+	};
+	source.addEventListener("change", () => {
+		if (source.value !== "" && area.value.trim() !== "" && area.value !== loadedText && !confirm("쓰던 내용을 불러온 설정으로 바꿀까요?")) {
+			source.value = picked;
+			return;
+		}
+		picked = source.value;
+		keepInUrl("source", picked);
+		if (picked !== "") load();
+	});
+
+	// 자동완성 -------------------------------------------------------------
+	let metadata = [];
+	const loadMetadata = async () => {
+		try {
+			const loaded = await (await request(`/modules/metadata?${new URLSearchParams({ runner: runner.value })}`)).json();
+			metadata = loaded.properties;
+			if (loaded.error) say(`자동완성 목록을 읽지 못했습니다: ${loaded.error}`);
+		} catch (error) {
+			say(`자동완성 목록을 읽지 못했습니다: ${error.message}`);
+		}
+	};
+	runner.addEventListener("change", () => {
+		loadMetadata();
+		preview();
+	});
+
+	// 지금 줄: 줄 앞부터 커서까지
+	const current = () => {
+		const caret = area.selectionStart;
+		const start = area.value.lastIndexOf("\n", caret - 1) + 1;
+		const end = (area.value + "\n").indexOf("\n", caret);
+		return { caret, start, end, before: area.value.slice(start, caret), line: area.value.slice(start, end) };
+	};
+
+	// 다른 줄에 쓴 키 · 모듈 이름 · 그룹 이름
+	const written = (except) => {
+		const keys = new Set();
+		const modules = new Set();
+		const groups = new Set();
+		let offset = 0;
+		for (const line of area.value.split("\n")) {
+			const mine = offset === except;
+			offset += line.length + 1;
+			const at = line.indexOf("=");
+			if (mine || at < 0 || line.trimStart().startsWith("#")) continue;
+			const key = line.slice(0, at).trim();
+			keys.add(key);
+			if (/^bluesky-boot\.core\.module-names(\[\d+\])?$/.test(key)) line.slice(at + 1).split(",").forEach((name) => name.trim() && modules.add(name.trim()));
+			const module = key.match(/\.modules\.([^.]+)\./);
+			if (module) modules.add(module[1]);
+			const group = key.match(/\.(?:module-groups|groups)\.([^.]+)/);
+			if (group) groups.add(group[1]);
+		}
+		return { keys, modules, groups };
+	};
+
+	// metadata 의 * 자리를 아는 모듈 · 그룹 이름(또는 지금 친 이름)으로 채운다. 채울 것이 없으면 그 앞까지만 권한다
+	const expand = (name, typed, names) => {
+		let heads = [[]];
+		const done = new Set();
+		for (const part of name.split(".")) {
+			if (part !== "*") {
+				heads.forEach((head) => head.push(part));
+				continue;
+			}
+			heads = heads.flatMap((head) => {
+				const before = head.at(-1);
+				const known = new Set(before === "modules" ? names.modules : before === "groups" ? names.groups : []);
+				const at = head.join(".") + ".";
+				if (typed.startsWith(at) && typed.slice(at.length).includes(".")) known.add(typed.slice(at.length).split(".")[0]);
+				if (known.size === 0) done.add(at);
+				return [...known].map((value) => [...head, value]);
+			});
+		}
+		heads.forEach((head) => done.add(head.join(".")));
+		return [...done];
+	};
+
+	const keyOptions = (typed, start) => {
+		const names = written(start);
+		const found = new Map();
+		for (const property of metadata) {
+			for (const key of expand(property.name, typed, names)) {
+				if (!names.keys.has(key) && !found.has(key)) found.set(key, key.endsWith(".") ? "이름을 이어서 쓰세요" : (property.description ?? ""));
+			}
+		}
+		const word = typed.toLowerCase();
+		const rank = (key) => (key.startsWith(word) ? 0 : 1);
+		return [...found]
+			.filter(([key]) => key.toLowerCase().includes(word) && key !== typed)
+			.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+			.slice(0, 60)
+			.map(([text, sub]) => ({ text, sub }));
+	};
+
+	const valueOptions = (key, typed) => {
+		const property = metadata.find((item) => new RegExp(`^${item.name.replace(/[.]/g, "\\.").replace(/\*/g, "[^.]+")}$`).test(key));
+		return (property?.values ?? []).filter((value) => value.includes(typed.toLowerCase()) && value !== typed).map((text) => ({ text, sub: "" }));
+	};
+
+	let active = -1;
+	let range = null;
+	const isOpen = () => !list.hidden;
+	const close = () => {
+		list.hidden = true;
+		active = -1;
+		area.removeAttribute("aria-activedescendant");
+	};
+	const mark = (index) => {
+		const items = [...list.children];
+		active = (index + items.length) % items.length;
+		items.forEach((item, at) => item.setAttribute("aria-selected", String(at === active)));
+		items[active].scrollIntoView({ block: "nearest" });
+		area.setAttribute("aria-activedescendant", items[active].id);
+	};
+
+	// 고정폭 글꼴 · 줄바꿈 없음이라 커서 자리는 줄 · 칸 수로 나온다
+	const place = (line, column) => {
+		const style = getComputedStyle(area);
+		const canvas = document.createElement("canvas").getContext("2d");
+		canvas.font = `${style.fontSize} ${style.fontFamily}`;
+		const height = parseFloat(style.lineHeight);
+		const top = area.offsetTop + area.clientTop + parseFloat(style.paddingTop) + (line + 1) * height - area.scrollTop;
+		const left = area.offsetLeft + parseFloat(style.paddingLeft) + column * canvas.measureText("x").width - area.scrollLeft;
+		list.style.top = `${top}px`;
+		list.style.left = `${Math.max(0, Math.min(left, area.offsetWidth - list.offsetWidth))}px`;
+	};
+
+	const suggest = (always) => {
+		const { start, end, before, line } = current();
+		const at = before.indexOf("=");
+		if (before.trimStart().startsWith("#") || (!always && before.trim() === "")) return close();
+		const word = at < 0 ? before.trimStart() : before.slice(at + 1).trimStart();
+		const options = at < 0 ? keyOptions(word, start) : valueOptions(before.slice(0, at).trim(), word);
+		if (options.length === 0) return close();
+		const equals = line.indexOf("=");
+		range = { start: start + before.length - word.length, end: at < 0 && equals >= 0 ? start + equals : end, key: at < 0, equals: equals >= 0 };
+		list.replaceChildren(
+			...options.map(({ text, sub }, index) => {
+				const item = document.createElement("li");
+				item.id = `module-suggest-${index}`;
+				item.setAttribute("role", "option");
+				item.dataset.value = text;
+				const name = document.createElement("span");
+				name.className = "mono";
+				name.textContent = text;
+				item.append(name);
+				if (sub) {
+					const more = document.createElement("div");
+					more.className = "combobox-sub";
+					more.textContent = sub;
+					item.append(more);
+				}
+				return item;
+			}),
+		);
+		boldMatches(list, list.querySelectorAll(".mono"), word.toLowerCase());
+		list.hidden = false;
+		place(area.value.slice(0, start).split("\n").length - 1, before.length - word.length);
+		list.scrollTop = 0;
+		mark(0);
+	};
+
+	const accept = (item) => {
+		const value = item.dataset.value;
+		const more = range.key && !value.endsWith(".") && !range.equals;
+		area.focus();
+		area.setSelectionRange(range.start, range.end);
+		const text = value + (more ? "=" : "");
+		// insertText 는 Ctrl+Z 로 되돌릴 수 있다(못 쓰면 직접 바꾼다)
+		if (!document.execCommand("insertText", false, text)) {
+			area.setRangeText(text, range.start, range.end, "end");
+			area.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+		if (!range.key) close();
+	};
+
+	area.addEventListener("input", () => {
+		previewSoon();
+		suggest(false);
+	});
+	area.addEventListener("keydown", (event) => {
+		if (event.isComposing) return;
+		if (event.ctrlKey && event.code === "Space") {
+			event.preventDefault();
+			suggest(true);
+			return;
+		}
+		if (!isOpen()) return;
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault();
+			mark(active + (event.key === "ArrowDown" ? 1 : -1));
+		} else if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
+			event.preventDefault();
+			accept(list.children[active]);
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			close();
+		} else if (["ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) close();
+	});
+	area.addEventListener("blur", close);
+	area.addEventListener("scroll", close);
+	area.addEventListener("click", close);
+	list.addEventListener("mousedown", (event) => {
+		event.preventDefault(); // 글상자가 초점을 잃지 않게
+		const item = event.target.closest("li");
+		if (item) accept(item);
+	});
+
+	loadMetadata();
+	if (source.value !== "") load();
+	else if (area.value.trim() !== "") preview();
+});

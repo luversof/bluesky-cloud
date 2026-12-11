@@ -81,6 +81,17 @@ class PreviewServiceTests {
           exchange.getResponseBody().write(body);
           exchange.close();
         });
+    runner.createContext(
+        "/metadata",
+        exchange -> {
+          var body =
+              "[{\"name\":\"bluesky-boot.core.module-names\",\"type\":\"x\",\"description\":null,\"values\":[]}]"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
     runner.start();
     var uri = URI.create("http://127.0.0.1:" + runner.getAddress().getPort());
     var instance =
@@ -104,6 +115,22 @@ class PreviewServiceTests {
   void tearDown() {
     runner.stop(0);
     database.shutdown();
+  }
+
+  @Test
+  void modulePreviewLoadsOnlyTheSettingsBlueskyBootKnows() {
+    live("bundle-a", null, "bluesky-boot.core.module-names", "board");
+    live("my-app", "k8sdev", "bluesky-boot.core.module-names[0]", "blog");
+    live("my-app", null, "bluesky-boot.connection-info.url", "other library");
+    var controller = new ModuleController(service, null, editService);
+
+    var loaded = controller.properties(APP_K8S, null);
+
+    assertThat(loaded.error()).isNull();
+    assertThat(loaded.text())
+        .isEqualTo(
+            "bluesky-boot.core.module-names=board\nbluesky-boot.core.module-names[0]=blog\n");
+    assertThat(loaded.profiles()).isEqualTo("k8sdev");
   }
 
   @Test
