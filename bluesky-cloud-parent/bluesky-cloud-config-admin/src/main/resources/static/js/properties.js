@@ -16,8 +16,17 @@
 		empty.hidden = shown > 0;
 		count.textContent = shown === rows.length ? "" : `${shown} / ${rows.length}`;
 	};
-	kind.addEventListener("change", apply);
-	filter.addEventListener("input", apply);
+	// 구분 · 이름을 주소에 남긴다. 오류로 POST 주소에 그려진 화면은 새로고침이 깨지지 않게 그대로 둔다
+	const keep = (name, control) => {
+		if (location.pathname === "/") keepInUrl(name, control.value.trim());
+		apply();
+	};
+	kind.addEventListener("change", () => keep("kind", kind));
+	filter.addEventListener("input", () => keep("name", filter));
+	const params = new URLSearchParams(location.search);
+	if ([...kind.options].some((option) => option.value === params.get("kind"))) kind.value = params.get("kind");
+	if (params.get("name")) filter.value = params.get("name");
+	apply();
 
 	const names = rows.map((row) => row.dataset.entry);
 	for (const button of document.querySelectorAll("[data-open-dialog]")) {

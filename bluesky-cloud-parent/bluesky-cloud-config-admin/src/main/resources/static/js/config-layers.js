@@ -166,7 +166,13 @@
 			details.open = localStorage.getItem(details.dataset.remember) === "1" || (details.querySelector(":scope > b[data-hit]") !== null && !details.querySelector("summary b[data-hit]"));
 		}
 	};
-	filter?.addEventListener("input", applyFilter);
+	filter?.addEventListener("input", () => {
+		// 오류로 POST 주소(/stage 등)에 그려진 화면은 새로고침이 깨지지 않게 주소를 그대로 둔다
+		if (location.pathname === "/edit") keepInUrl("q", filter.value.trim());
+		applyFilter();
+	});
+	const saved = new URLSearchParams(location.search).get("q");
+	if (filter && saved) filter.value = saved;
 	const renderFinal = (lines) => {
 		if (!finalBody) return;
 		const stack = new Map();

@@ -389,6 +389,14 @@ function boldMatches(root, elements, query) {
   });
 }
 
+// 값을 주소의 name 에 남긴다(빈 값이면 뺀다). 방문 기록은 늘리지 않는다
+function keepInUrl(name, value) {
+  const url = new URL(location.href);
+  if (value === '') url.searchParams.delete(name);
+  else url.searchParams.set(name, value);
+  history.replaceState(history.state, '', url);
+}
+
 // 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다.
 // 맞은 글자는 굵게 하고, 접힌 <details> 안에 있으면 펼친다(검색어를 지우면 다시 접는다).
 // data-row-query="이름" 을 달면 검색어를 주소의 그 이름에 남겨, 새로고침하거나 주소로 열어도 같은 결과가 나온다.
@@ -416,12 +424,7 @@ document.querySelectorAll('[data-row-filter]').forEach((input) => {
   const name = input.dataset.rowQuery;
   input.addEventListener('input', () => {
     search();
-    if (!name) return;
-    const url = new URL(location.href);
-    const query = input.value.trim();
-    if (query === '') url.searchParams.delete(name);
-    else url.searchParams.set(name, query);
-    history.replaceState(history.state, '', url);
+    if (name) keepInUrl(name, input.value.trim());
   });
   const saved = name && new URLSearchParams(location.search).get(name);
   if (saved) {

@@ -99,5 +99,5 @@
 			</tbody>
 		</table>
 	</div>`)
-	<script src="/js/properties.js"></script>
+	<script src="/js/properties.js" defer></script>
 `)
