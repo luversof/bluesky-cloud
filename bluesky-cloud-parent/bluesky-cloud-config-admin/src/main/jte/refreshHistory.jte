@@ -21,7 +21,7 @@
 					<td class="mono align-top">${entry.endpoint()}</td>
 					<td class="whitespace-nowrap align-top">${entry.serviceId()}</td>
 					<td class="mono align-top">${entry.instanceUri()}</td>
-					<td class="align-top">@if(entry.ok())<span class="badge badge-sm badge-success">성공</span>@else<span class="badge badge-sm badge-error">실패</span>@endif</td>
+					<td class="align-top">@if(entry.ok())<span class="badge badge-sm badge-success"><span>성공</span></span>@else<span class="badge badge-sm badge-error"><span>실패</span></span>@endif</td>
 					<td class="align-top">
 						@if(!entry.ok())<span class="text-error text-sm break-all">${entry.error()}</span>
 						@elseif(entry.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>

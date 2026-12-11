@@ -361,7 +361,33 @@ document.addEventListener('focusin', placeHelp);
   document.addEventListener('toggle', () => buttons.forEach(sync), true);
 })();
 
+// elements 안에서 query(소문자)와 같은 글자를 굵게(<b data-hit>) 감싼다. root 안의 앞선 굵은 표시는 먼저 푼다
+function boldMatches(root, elements, query) {
+  root.querySelectorAll('b[data-hit]').forEach((b) => {
+    const parent = b.parentNode;
+    b.replaceWith(...b.childNodes);
+    parent.normalize();
+  });
+  if (query === '') return;
+  elements.forEach((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    texts.forEach((text) => {
+      for (let at; (at = text.data.toLowerCase().indexOf(query)) >= 0; ) {
+        const hit = text.splitText(at);
+        text = hit.splitText(query.length);
+        const b = document.createElement('b');
+        b.dataset.hit = '';
+        hit.replaceWith(b);
+        b.append(hit);
+      }
+    });
+  });
+}
+
 // 표 줄 검색(data-row-filter="표 고르개"): 칸 글자에 검색어가 있는 줄만 보이고, 남은 줄 수 · 없음 안내를 맞춘다.
+// 맞은 글자는 굵게 하고, 접힌 <details> 안에 있으면 펼친다(검색어를 지우면 다시 접는다).
 // 건수 문구는 검색칸의 data-row-count-all("{n}건") · data-row-count-some("{shown}건 (전체 {n}건 중)")
 document.querySelectorAll('[data-row-filter]').forEach((input) => {
   const table = document.querySelector(input.dataset.rowFilter);
@@ -376,6 +402,12 @@ document.querySelectorAll('[data-row-filter]').forEach((input) => {
     if (count) count.textContent = rows.length === 0 ? '' : text(query === '' ? input.dataset.rowCountAll : input.dataset.rowCountSome);
     if (empty) empty.hidden = rows.length === 0 || shown > 0;
   };
-  input.addEventListener('input', apply);
+  input.addEventListener('input', () => {
+    apply();
+    boldMatches(table, rows.filter((row) => !row.hidden), input.value.trim().toLowerCase());
+    table.querySelectorAll('tr[data-row] details').forEach((details) => {
+      details.open = details.querySelector(':scope > :not(summary) b[data-hit], :scope > b[data-hit]') !== null;
+    });
+  });
   apply();
 });
