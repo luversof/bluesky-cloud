@@ -355,6 +355,8 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("propertySources")));
     mvc.perform(get("/actuator").header(SelfCall.HEADER, SelfCall.KEY)).andExpect(status().isOk());
+    mvc.perform(post("/actuator/blueskyRefresh").header(SelfCall.HEADER, SelfCall.KEY))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -417,8 +419,7 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(
             content()
-                .string(
-                    containsString("name=\"instance\" value=\"web-test-service/web-test-1\" />")))
+                .string(containsString("data-pick-key=\"web-test-service/web-test-1\" checked")))
         .andExpect(content().string(containsString("data-read-keys=\"\"")));
   }
 

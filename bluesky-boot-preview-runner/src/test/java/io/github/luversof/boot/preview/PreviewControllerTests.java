@@ -54,6 +54,13 @@ class PreviewControllerTests {
         .andExpect(jsonPath("$.propertySources").isNotEmpty());
   }
 
+  @Test
+  void blueskyRefreshIsOpen() throws Exception {
+    mvc.perform(post("/actuator/blueskyRefresh"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+  }
+
   /** 계산할 때 쓴 context 는 닫힌다. 그 뒤의 요청이 닫힌 context 를 보면 500 이 된다. */
   @Test
   void requestsStillWorkAfterPreview() throws Exception {

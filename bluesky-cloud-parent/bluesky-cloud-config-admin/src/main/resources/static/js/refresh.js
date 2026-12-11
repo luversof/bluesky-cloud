@@ -1,18 +1,18 @@
-// Pod: 인스턴스 고르기는 공통 multiPick(js/ui.js picklist). 여기서는 고른 칩을 보고 단추 · refresh 종류를 맞춘다
+// Pod: 왼쪽에서 고른 인스턴스를 보고 단추 · refresh 종류를 맞춘다
 (() => {
 	const form = document.querySelector("[data-instance-picker]");
 	if (!form) return;
-	const items = form.querySelector("[data-picklist-items]");
-	const count = form.querySelector("[data-chip-count]");
-	const send = form.querySelector("[data-send]");
-	const sendCount = form.querySelector("[data-send-count]");
-	const read = form.querySelector("[data-read]");
-	const modes = [...form.querySelectorAll("input[name=mode]")];
-	const note = form.querySelector("[data-endpoint-note]");
+	const rows = [...form.querySelectorAll("[data-instance]")];
+	const boxOf = (row) => row.querySelector("[name=instance]");
+	const count = document.querySelector("[data-chip-count]");
+	const send = document.querySelector("[data-send]");
+	const sendCount = document.querySelector("[data-send-count]");
+	const read = document.querySelector("[data-read]");
+	const modes = [...document.querySelectorAll("input[name=mode]")];
+	const note = document.querySelector("[data-endpoint-note]");
 	// 고른 인스턴스가 열어 둔 actuator 엔드포인트(key -> 이름 Set, 못 읽으면 null). 한 번 물은 것은 다시 묻지 않는다
 	const known = new Map();
-	// 고르지 않은 칩도 숨긴 채(입력 disabled) 그려져 있다
-	const chosen = () => [...items.querySelectorAll("input[name=instance]:not(:disabled)")].map((input) => input.value);
+	const chosen = () => rows.map(boxOf).filter((box) => box.checked).map((box) => box.value);
 	// 고른 인스턴스 모두가 연 refresh 종류만 고를 수 있다. 하나도 없으면 보내기를 막는다
 	const applyEndpoints = () => {
 		const keys = chosen();
@@ -25,11 +25,13 @@
 		const unreachable = keys.filter((key) => known.has(key) && known.get(key) === null);
 		const closed = modes.filter((radio) => radio.disabled).map((radio) => `${radio.dataset.endpoint} 없음 ${missing(radio.dataset.endpoint).length}곳`);
 		note.textContent = [...closed, ...(unreachable.length ? [`엔드포인트 확인 못 함 ${unreachable.length}곳`] : [])].join(" · ");
-		items.querySelectorAll("[data-pick-key]").forEach((chip) => {
-			const names = known.get(chip.dataset.pickKey);
-			const lacks = names === null || (names !== undefined && modes.some((radio) => !names.has(radio.dataset.endpoint)));
-			chip.classList.toggle("chip-warn", lacks);
-			chip.title = names === undefined ? "" : names === null ? "엔드포인트를 확인하지 못했습니다" : `열린 엔드포인트: ${[...names].join(", ")}`;
+		rows.forEach((row) => {
+			const names = known.get(boxOf(row).value);
+			const lacks = names instanceof Set ? modes.filter((radio) => !names.has(radio.dataset.endpoint)).map((radio) => radio.dataset.endpoint) : [];
+			const warn = row.querySelector("[data-instance-warn]");
+			warn.textContent = names === null ? "엔드포인트 확인 못 함" : lacks.length ? `${lacks.join(" · ")} 없음` : "";
+			warn.hidden = warn.textContent === "";
+			row.title = names instanceof Set ? `열린 엔드포인트: ${[...names].join(", ")}` : "";
 		});
 		// 설정 조회로 바뀔 값을 본 인스턴스 그대로일 때만 보낼 수 있다
 		const readKeys = form.dataset.readKeys ? form.dataset.readKeys.split("\n") : [];
@@ -45,7 +47,7 @@
 		const why = !sameAsRead ? "설정 조회를 하면 refresh 요청을 할 수 있습니다"
 			: picks.length === 0 ? "아래 설정 조회 결과에서 refresh 요청에 넣을 곳을 체크하세요"
 			: nothingChanges ? "체크한 곳은 바뀔 값이 없습니다. 그래도 요청할 수 있습니다" : "";
-		count.textContent = keys.length === 0 ? "찾아서 인스턴스를 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
+		count.textContent = keys.length === 0 ? "왼쪽에서 인스턴스를 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
 		// 고른 인스턴스 · refresh 종류 · 조회 여부를 주소에 남긴다(주소로 열면 같은 화면, 보낸 뒤 새로 고침해도 다시 보내지 않고 다시 읽는다)
 		const params = new URLSearchParams();
 		new FormData(form).forEach((value, name) => {
@@ -73,8 +75,32 @@
 		applyEndpoints();
 		lookup();
 	};
-	// picklist 가 칩을 보이고 숨길 때(hidden 속성)마다
-	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
+	// 검색은 줄을 숨기기만 하고, 모두 고르기는 보이는 줄에만 듣는다
+	const all = document.querySelector("[data-instance-all]");
+	const filter = document.querySelector("[data-instance-filter]");
+	const visible = () => rows.filter((row) => !row.hidden).map(boxOf);
+	const syncAll = () => {
+		if (!all) return;
+		const boxes = visible();
+		const on = boxes.filter((box) => box.checked).length;
+		all.checked = on > 0 && on === boxes.length;
+		all.indeterminate = on > 0 && on < boxes.length;
+	};
+	filter?.addEventListener("input", () => {
+		const query = filter.value.trim().toLowerCase();
+		rows.forEach((row) => (row.hidden = !row.textContent.toLowerCase().includes(query)));
+		syncAll();
+	});
+	all?.addEventListener("change", () => {
+		visible().forEach((box) => (box.checked = all.checked));
+		syncAll();
+		refresh();
+	});
+	rows.forEach((row) => boxOf(row).addEventListener("change", () => {
+		syncAll();
+		refresh();
+	}));
+	syncAll();
 	refresh();
 	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
 	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
