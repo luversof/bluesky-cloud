@@ -139,12 +139,18 @@ class ConfigAdminWebTests {
                     "board",
                     java.util.List.of("site"),
                     java.util.List.of(
+                        new PreviewService.Setting("bluesky-boot.web.cookie", "name", "<b>", true),
                         new PreviewService.Setting(
-                            "bluesky-boot.web.cookie", "name", "<b>", true)))),
+                            "bluesky-boot.web", "check-not-supported-browser", "true", false)))),
             java.util.List.of("bluesky-boot.web.cookie.modules.typo")));
     engine.render("modulesResult.jte", params, output);
     assertThat(output.toString())
-        .contains("data-module=\"\"", "data-module=\"board\"", "그룹 site", "data-own=\"true\"")
+        .contains(
+            "data-module=\"\"",
+            "data-module=\"board\"",
+            "그룹 site",
+            "<tbody data-own=\"true\">",
+            "<tbody data-own=\"false\">")
         .contains("&lt;b&gt;", "modules.typo");
   }
 

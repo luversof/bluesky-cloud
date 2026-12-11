@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.ServiceInstance;
@@ -43,6 +44,13 @@ public class PreviewService {
 
   /** 모듈 하나의 합쳐진 설정. name 이 null 이면 모든 모듈이 물려받는 공통 값. */
   public record Module(String name, List<String> groups, List<Setting> values) {
+
+    /** 설정 묶음(prefix)마다 보일 설정. */
+    public Map<String, List<Setting>> sections() {
+      return values.stream()
+          .filter(setting -> !setting.blank())
+          .collect(Collectors.groupingBy(Setting::prefix, LinkedHashMap::new, Collectors.toList()));
+    }
 
     /** 공통 값과 다른 설정 수. */
     public long ownCount() {

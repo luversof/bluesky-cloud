@@ -20,6 +20,13 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 
 	// 결과 ---------------------------------------------------------------
+	// 지금 쓰고 있는 줄이 아직 덜 됐으면(= 나 값이 없음) 빼고 계산한다: 치는 동안 오류로 결과가 사라지지 않게
+	const finishedText = () => {
+		const { start, end, line } = current();
+		const at = line.indexOf("=");
+		const unfinished = document.activeElement === area && (at < 0 || line.slice(at + 1).trim() === "");
+		return unfinished ? area.value.slice(0, start) + area.value.slice(end) : area.value;
+	};
 	let running = null;
 	let timer = 0;
 	const preview = async () => {
@@ -28,7 +35,9 @@ document.addEventListener("DOMContentLoaded", () => {
 		const mine = (running = new AbortController());
 		result.setAttribute("aria-busy", "true");
 		try {
-			const html = await (await request("/modules/preview", { method: "POST", body: new URLSearchParams(new FormData(form)), signal: mine.signal })).text();
+			const body = new URLSearchParams(new FormData(form));
+			body.set("text", finishedText());
+			const html = await (await request("/modules/preview", { method: "POST", body, signal: mine.signal })).text();
 			// 사용자가 접거나 편 모듈은 다시 그려도 그대로 둔다
 			const opened = new Map([...result.querySelectorAll("[data-module]")].map((item) => [item.dataset.module, item.open]));
 			result.innerHTML = html;
@@ -53,14 +62,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	let loadedText = "";
 	let picked = source.value;
 	const load = async () => {
-		const at = source.value.indexOf(":");
-		const [kind, id] = [source.value.slice(0, at), source.value.slice(at + 1)];
-		const query = kind === "service" ? new URLSearchParams({ id }) : new URLSearchParams(id);
-		query.set("runner", runner.value);
 		say("");
 		source.setAttribute("aria-busy", "true");
 		try {
-			const loaded = await (await request(`/modules/${kind}?${query}`)).json();
+			const loaded = await (await request(sourceUrl(source.value))).json();
 			if (loaded.error) throw new Error(loaded.error);
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
 			area.value = loadedText = loaded.text;
@@ -72,6 +77,25 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 		source.removeAttribute("aria-busy");
 	};
+	// 고를 때 헛걸음하지 않게 항목마다 bluesky-boot 설정 수를 붙이고, 없거나 읽지 못하는 것은 못 고르게 한다
+	const sourceUrl = (value) => {
+		const at = value.indexOf(":");
+		const [kind, id] = [value.slice(0, at), value.slice(at + 1)];
+		const query = kind === "service" ? new URLSearchParams({ id }) : new URLSearchParams(id);
+		query.set("runner", runner.value);
+		return `/modules/${kind}?${query}`;
+	};
+	const countSources = () =>
+		[...source.options].filter((option) => option.value !== "").forEach(async (option) => {
+			try {
+				const loaded = await (await request(sourceUrl(option.value))).json();
+				const count = loaded.error ? 0 : loaded.text.split("\n").length - 1;
+				option.textContent += loaded.error ? " · 읽지 못함" : count === 0 ? " · 설정 없음" : ` · 설정 ${count}개`;
+				option.disabled = count === 0 && !option.selected;
+			} catch {
+				// 수를 못 붙여도 고르면 까닭이 나온다
+			}
+		});
 	source.addEventListener("change", () => {
 		if (source.value !== "" && area.value.trim() !== "" && area.value !== loadedText && !confirm("쓰던 내용을 불러온 설정으로 바꿀까요?")) {
 			source.value = picked;
@@ -237,7 +261,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	const accept = (item) => {
 		const value = item.dataset.value;
-		const more = range.key && !value.endsWith(".") && !range.equals;
+		const isKey = range.key; // 글을 넣으면 값 후보로 바뀐다
+		const more = isKey && !value.endsWith(".") && !range.equals;
 		area.focus();
 		area.setSelectionRange(range.start, range.end);
 		const text = value + (more ? "=" : "");
@@ -246,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			area.setRangeText(text, range.start, range.end, "end");
 			area.dispatchEvent(new Event("input", { bubbles: true }));
 		}
-		if (!range.key) close();
+		if (!isKey) close();
 	};
 
 	area.addEventListener("input", () => {
@@ -282,6 +307,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	});
 
 	loadMetadata();
+	countSources();
 	if (source.value !== "") load();
 	else if (area.value.trim() !== "") preview();
 });

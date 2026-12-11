@@ -95,7 +95,10 @@
 	.module-suggest { right: auto; width: 30rem; max-width: 100%; }
 	.module-suggest [aria-selected="true"] { box-shadow: inset 2px 0 0 var(--color-primary); }
 	.module-item tr[data-own="true"] { background-color: color-mix(in oklab, var(--color-primary) 10%, transparent); font-weight: 600; }
-	[data-own-only] .module-item:not([data-module=""]) tr[data-own="false"] { display: none; }
+	.module-item td { vertical-align: top; overflow-wrap: break-word; }
+	.module-item td:first-child .mono { overflow-wrap: break-word; }
+	.module-item tbody > tr > th { text-align: left; background-color: var(--color-base-200); }
+	[data-own-only] .module-item:not(.module-common) [data-own="false"] { display: none; }
 	/* 고른 값 칩(_components/pickChip) */
 	.chip {
 		display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; height: 1.75rem;

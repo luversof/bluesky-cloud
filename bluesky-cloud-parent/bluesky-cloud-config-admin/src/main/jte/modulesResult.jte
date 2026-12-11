@@ -21,7 +21,7 @@
 	@endif
 	<div class="flex flex-col gap-2">
 	@for(var module : response.modules())
-		<details class="module-item" data-module="${module.name() == null ? "" : module.name()}" open="${module.name() != null || response.modules().size() < 2}">
+		<details class="module-item ${module.name() == null ? "module-common" : ""}" data-module="${module.name() == null ? "" : module.name()}" open="${module.name() != null || response.modules().size() < 2}">
 			<summary class="cursor-pointer py-1 text-sm">
 				@if(module.name() == null)
 					<span class="font-medium">공통</span> <span class="hint">모든 모듈이 물려받는 값</span>
@@ -31,18 +31,18 @@
 					<span class="hint">${module.ownCount() == 0 ? "공통 값 그대로" : "공통과 다른 값 " + module.ownCount() + "개"}</span>
 				@endif
 			</summary>
-			<div class="overflow-x-auto">
-			<table class="table table-sm" aria-label="${module.name() == null ? "공통 설정" : module.name() + " 설정"}">
-				<thead><tr><th>설정</th><th>값</th></tr></thead>
-				<tbody>
-				@for(var setting : module.values())
-					@if(!setting.blank())
-						<tr data-own="${setting.own()}"><td><code class="mono"><span class="hint">${setting.prefix().replaceFirst("^bluesky-boot\\.", "")}.</span>${setting.key()}</code></td><td><code class="mono">${setting.value().isEmpty() ? "(비움)" : setting.value()}</code></td></tr>
-					@endif
+			<table class="table table-sm table-fixed" aria-label="${module.name() == null ? "공통 설정" : module.name() + " 설정"}">
+				<colgroup><col class="w-[42%]"><col></colgroup>
+				@for(var section : module.sections().entrySet())
+					!{var settings = section.getValue();}
+					<tbody data-own="${settings.stream().anyMatch(setting -> setting.own()) ? "true" : "false"}">
+						<tr><th colspan="2" scope="rowgroup"><code class="mono">${section.getKey()}</code></th></tr>
+						@for(var setting : settings)
+							<tr data-own="${setting.own() ? "true" : "false"}"><td><code class="mono">${setting.key()}</code></td><td><code class="mono">${setting.value().isEmpty() ? "(비움)" : setting.value()}</code></td></tr>
+						@endfor
+					</tbody>
 				@endfor
-				</tbody>
 			</table>
-			</div>
 		</details>
 	@endfor
 	</div>
