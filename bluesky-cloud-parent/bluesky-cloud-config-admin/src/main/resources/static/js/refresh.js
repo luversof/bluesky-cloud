@@ -78,12 +78,33 @@
 	refresh();
 	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
 	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
+	// 검색어와 같은 글자를 굵게(<b>) 감싼다
+	const bold = (element, query) => {
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		const texts = [];
+		while (walker.nextNode()) texts.push(walker.currentNode);
+		texts.forEach((text) => {
+			for (let at; (at = text.data.toLowerCase().indexOf(query)) >= 0; ) {
+				const hit = text.splitText(at);
+				text = hit.splitText(query.length);
+				const b = document.createElement("b");
+				b.dataset.hit = "";
+				hit.replaceWith(b);
+				b.append(hit);
+			}
+		});
+	};
 	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
 		const snapshot = input.closest("[data-snapshot]");
 		const groups = [...snapshot.querySelectorAll("[data-source]")];
 		const pending = [...snapshot.querySelectorAll("[data-pending-key]")];
 		input.addEventListener("input", () => {
 			const query = input.value.trim().toLowerCase();
+			snapshot.querySelectorAll("b[data-hit]").forEach((b) => {
+				const parent = b.parentNode;
+				b.replaceWith(...b.childNodes);
+				parent.normalize();
+			});
 			pending.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
 			// 바뀔 값 개수도 검색 결과에 맞추고, 하나도 안 남으면 표 대신 안내를 보인다
 			const count = snapshot.querySelector("[data-pending-count]");
@@ -104,6 +125,7 @@
 				group.hidden = shown === 0;
 				group.open = query !== "" && shown > 0;
 			});
+			if (query !== "") [...pending, ...snapshot.querySelectorAll("[data-prop], [data-source] > summary > .mono")].filter((found) => !found.hidden).forEach((found) => bold(found, query));
 			snapshot.querySelector("[data-props-empty]").hidden = groups.some((group) => !group.hidden);
 		});
 	});
