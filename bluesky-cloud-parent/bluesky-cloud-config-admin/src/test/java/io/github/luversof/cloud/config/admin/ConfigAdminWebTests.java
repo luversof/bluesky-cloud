@@ -344,6 +344,18 @@ class ConfigAdminWebTests {
         .andExpect(content().string(not(containsString("refresh 결과"))));
   }
 
+  /** 설정(비밀값 포함)은 Config Admin 이 스스로 보낸 요청에만 보인다. */
+  @Test
+  void onlyConfigAdminItselfReadsItsActuatorWithoutLogin() throws Exception {
+    mvc.perform(get("/actuator/env").header(SelfCall.HEADER, "guess"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/refresh").header(SelfCall.HEADER, SelfCall.KEY))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/actuator/env").header(SelfCall.HEADER, SelfCall.KEY))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("propertySources")));
+  }
+
   @Test
   void refreshGoesOnlyToTheCheckedInstances() throws Exception {
     mvc.perform(

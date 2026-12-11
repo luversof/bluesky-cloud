@@ -46,6 +46,14 @@ class PreviewControllerTests {
                 .value("hello bluesky"));
   }
 
+  /** Config Admin 의 Pod 화면이 Runner 의 설정도 읽는다. */
+  @Test
+  void environmentIsReadable() throws Exception {
+    mvc.perform(get("/actuator/env"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.propertySources").isNotEmpty());
+  }
+
   /** 계산할 때 쓴 context 는 닫힌다. 그 뒤의 요청이 닫힌 context 를 보면 500 이 된다. */
   @Test
   void requestsStillWorkAfterPreview() throws Exception {

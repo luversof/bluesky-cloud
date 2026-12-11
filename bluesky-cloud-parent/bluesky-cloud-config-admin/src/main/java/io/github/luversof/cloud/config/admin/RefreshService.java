@@ -171,7 +171,14 @@ public class RefreshService {
     var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     var factory = new JdkClientHttpRequestFactory(http);
     factory.setReadTimeout(Duration.ofSeconds(30));
-    this.restClient = RestClient.builder().requestFactory(factory).build();
+    this.restClient =
+        RestClient.builder()
+            .requestFactory(factory)
+            .requestInterceptor((request, body, execution) -> {
+              SelfCall.mark(request);
+              return execution.execute(request, body);
+            })
+            .build();
   }
 
   /** 지금 등록된 인스턴스 전부(서비스 · 인스턴스 순). */

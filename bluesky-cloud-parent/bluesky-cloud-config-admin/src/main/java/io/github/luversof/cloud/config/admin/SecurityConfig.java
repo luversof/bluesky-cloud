@@ -6,6 +6,7 @@ import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -20,6 +21,16 @@ import org.springframework.security.web.SecurityFilterChain;
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
+
+  /** Pod 화면이 자기 자신의 actuator 를 부르는 요청은 로그인 없이 통과시킨다. */
+  @Bean
+  @Order(1)
+  SecurityFilterChain selfCallFilterChain(HttpSecurity http) throws Exception {
+    return http.securityMatcher(SelfCall::matches)
+        .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+        .csrf(csrf -> csrf.disable())
+        .build();
+  }
 
   @Bean
   SecurityFilterChain securityFilterChain(
