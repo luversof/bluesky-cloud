@@ -133,8 +133,11 @@ document.addEventListener('click', (event) => {
   };
   const filter = (box) => {
     const { input, list } = parts(box);
-    if (box.dataset.local === undefined) return;
     const keyword = input.value.trim().toLowerCase();
+    if (box.dataset.local !== undefined) filterLocal(box, list, keyword);
+    boldMatches(list, options(list), keyword);
+  };
+  const filterLocal = (box, list, keyword) => {
     let shown = 0;
     list.querySelectorAll('li[role=option]').forEach((li) => {
       // 이름(data-label)으로만 거른다 - 작은 설명(인덱스 이름 등)에 걸려 엉뚱한 후보가 남지 않게
