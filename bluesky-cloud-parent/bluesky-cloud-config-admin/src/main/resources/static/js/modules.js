@@ -204,9 +204,11 @@ document.addEventListener("DOMContentLoaded", () => {
 		return { caret, start, end, before: area.value.slice(start, caret), line: area.value.slice(start, end) };
 	};
 
-	// 다른 줄에 쓴 키 · 모듈 이름 · 그룹 이름
+	// 값이 모듈 이름 목록(쉼표로 구분)인 키
+	const MODULE_LIST = /^bluesky-boot\.core\.(module-names|module-groups\.[^.=[]+)(\[\d+\])?$/;
+	// 다른 줄에 쓴 키(와 값) · 모듈 이름 · 그룹 이름
 	const written = (except) => {
-		const keys = new Set();
+		const keys = new Map();
 		const modules = new Set();
 		const groups = new Set();
 		let offset = 0;
@@ -216,8 +218,8 @@ document.addEventListener("DOMContentLoaded", () => {
 			const at = line.indexOf("=");
 			if (mine || at < 0 || line.trimStart().startsWith("#")) continue;
 			const key = line.slice(0, at).trim();
-			keys.add(key);
-			if (/^bluesky-boot\.core\.module-names(\[\d+\])?$/.test(key)) line.slice(at + 1).split(",").forEach((name) => name.trim() && modules.add(name.trim()));
+			keys.set(key, line.slice(at + 1).trim());
+			if (MODULE_LIST.test(key)) line.slice(at + 1).split(",").forEach((name) => name.trim() && modules.add(name.trim()));
 			const module = key.match(/\.modules\.([^.]+)\./);
 			if (module) modules.add(module[1]);
 			const group = key.match(/\.(?:module-groups|groups)\.([^.]+)/);
@@ -237,9 +239,11 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 			heads = heads.flatMap((head) => {
 				const before = head.at(-1);
-				const known = new Set(before === "modules" ? names.modules : before === "groups" ? names.groups : []);
+				const known = new Set(before === "modules" ? names.modules : before === "groups" || before === "module-groups" ? names.groups : []);
 				const at = head.join(".") + ".";
-				if (typed.startsWith(at) && typed.slice(at.length).includes(".")) known.add(typed.slice(at.length).split(".")[0]);
+				// 치는 중인 이름도 모듈 · 그룹으로 보고 그 아래 설정을 권한다. 아는 이름을 치는 중이면 그것만 권한다
+				const [naming, ...rest] = typed.startsWith(at) ? typed.slice(at.length).split(".") : [""];
+				if (naming !== "" && (rest.length > 0 || ![...known].some((value) => value.startsWith(naming)))) known.add(naming);
 				if (known.size === 0) done.add(at);
 				return [...known].map((value) => [...head, value]);
 			});
@@ -251,23 +255,39 @@ document.addEventListener("DOMContentLoaded", () => {
 	const keyOptions = (typed, start) => {
 		const names = written(start);
 		const found = new Map();
+		const below = new Map(); // 이름 자리에서 멈춘 키 → 이름 아래에 쓸 수 있는 설정
 		for (const property of metadata) {
 			for (const key of expand(property.name, typed, names)) {
-				if (!names.keys.has(key) && !found.has(key)) found.set(key, key.endsWith(".") ? "이름을 이어서 쓰세요" : (property.description ?? ""));
+				if (key.endsWith(".")) {
+					const child = property.name.split("*.").slice(1).join("*.");
+					below.set(key, [...(below.get(key) ?? []), ...(child ? [child] : [])]);
+					const what = /\.modules\.$/.test(key) ? "모듈 이름" : /groups\.$/.test(key) ? "그룹 이름" : "이름";
+					found.set(key, `${what}을 이어서 쓰세요${child ? `. 그 아래 설정: ${below.get(key).join(", ")}` : ""}`);
+				} else if (!names.keys.has(key) && !found.has(key)) found.set(key, property.description ?? "");
 			}
 		}
 		const word = typed.toLowerCase();
 		const rank = (key) => (key.startsWith(word) ? 0 : 1);
 		return [...found]
-			.filter(([key]) => key.toLowerCase().includes(word) && key !== typed)
+			.filter(([key]) => key.toLowerCase().includes(word) && (key !== typed || key.endsWith(".")))
 			.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 			.slice(0, 60)
 			.map(([text, sub]) => ({ text, sub }));
 	};
 
-	const valueOptions = (key, typed) => {
+	// 값 후보: 고를 수 있는 값(enum · boolean), 모듈 이름, 모듈 · 그룹이면 공통과 다른 모듈에 쓴 값
+	const valueOptions = (key, typed, start) => {
+		const names = written(start);
 		const property = metadata.find((item) => new RegExp(`^${item.name.replace(/[.]/g, "\\.").replace(/\*/g, "[^.]+")}$`).test(key));
-		return (property?.values ?? []).filter((value) => value.includes(typed.toLowerCase()) && value !== typed).map((text) => ({ text, sub: "" }));
+		const found = new Map((property?.values ?? []).map((value) => [value, ""]));
+		if (MODULE_LIST.test(key)) names.modules.forEach((name) => found.set(name, "모듈"));
+		const parent = key.replace(/\.(modules|groups)\.[^.]+\./, ".");
+		if (parent !== key) {
+			const add = (other, value) => value && found.set(value, [found.get(value), `${other} 에 쓴 값`].filter(Boolean).join(" · "));
+			names.keys.forEach((value, other) => other !== key && other !== parent && other.replace(/\.(modules|groups)\.[^.]+\./, ".") === parent && add(other, value));
+			add(parent, names.keys.get(parent));
+		}
+		return [...found].filter(([value]) => value.toLowerCase().includes(typed.toLowerCase()) && value !== typed).map(([text, sub]) => ({ text, sub }));
 	};
 
 	let active = -1;
@@ -302,11 +322,15 @@ document.addEventListener("DOMContentLoaded", () => {
 		const { start, end, before, line } = current();
 		const at = before.indexOf("=");
 		if (before.trimStart().startsWith("#") || (!always && before.trim() === "")) return close();
-		const word = at < 0 ? before.trimStart() : before.slice(at + 1).trimStart();
-		const options = at < 0 ? keyOptions(word, start) : valueOptions(before.slice(0, at).trim(), word);
+		const key = before.slice(0, at).trim();
+		// 모듈 이름 목록은 쉼표 다음 이름만 채운다
+		const isList = at >= 0 && MODULE_LIST.test(key);
+		const word = (at < 0 ? before : before.slice((isList ? Math.max(at, before.lastIndexOf(",")) : at) + 1)).trimStart();
+		const options = at < 0 ? keyOptions(word, start) : valueOptions(key, word, start);
 		if (options.length === 0) return close();
 		const equals = line.indexOf("=");
-		range = { start: start + before.length - word.length, end: at < 0 && equals >= 0 ? start + equals : end, key: at < 0, equals: equals >= 0 };
+		const comma = isList ? line.indexOf(",", before.length) : -1;
+		range = { start: start + before.length - word.length, end: at < 0 && equals >= 0 ? start + equals : comma >= 0 ? start + comma : end, key: at < 0, equals: equals >= 0 };
 		list.replaceChildren(
 			...options.map(({ text, sub }, index) => {
 				const item = document.createElement("li");
