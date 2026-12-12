@@ -185,6 +185,18 @@ class SharedUiCopyTest {
     }
   }
 
+  /**
+   * 공용 부품(themeToggle · allToggle · help)의 모양은 bluesky-web-ui/components/icon-help.css 한곳에
+   * 둔다(2026-12-13). 앱 main.css 는 자리 맞춤만 덧붙이고 기본 규칙을 다시 쓰지 않는다.
+   */
+  @Test
+  void sharedIconAndHelpStylesAreNotCopiedHere() throws IOException {
+    var base = Pattern.compile("(?m)^\\s*\\.(icon-btn|help|help-btn|help-tip)\\s*[{,]");
+    assertThat(base.matcher(read(Path.of("src/main/frontend/main.css"))).find())
+        .as("공용 icon-help.css 를 쓴다")
+        .isFalse();
+  }
+
   private static void check(Path copy, String expected) throws IOException {
     if (SYNC) {
       Files.writeString(copy, expected, StandardCharsets.UTF_8);
