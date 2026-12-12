@@ -81,6 +81,20 @@ public class ModuleController {
     model.addAttribute("target", target);
     model.addAttribute("text", text);
     model.addAttribute("error", error);
+    // 모듈 편집 대상의 profile 을 바꿔 열 수 있게, 같은 application · label 의 profile 들
+    model.addAttribute(
+        "targetProfiles",
+        target == null
+            ? List.of()
+            : editService.targets().stream()
+                .map(TargetSummary::target)
+                .filter(other ->
+                    other.application().equals(target.application())
+                        && other.label().equals(target.label()))
+                .map(ConfigTarget::profileKey)
+                .filter(profile -> !profile.isEmpty())
+                .distinct()
+                .toList());
     model.addAttribute("runners", previewService.runners());
     model.addAttribute(
         "services",
@@ -145,8 +159,8 @@ public class ModuleController {
     PreviewService.Response response = null;
     try {
       var properties = ConfigEditService.parse(text);
-      if (application != null && !properties.isEmpty()) {
-        // 모듈 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다
+      if (application != null) {
+        // 모듈 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
         var target = new ConfigTarget(application, profile, label);
         properties = new TreeMap<>(previewService.merged(target, properties));
         properties.keySet().removeIf(key -> !key.startsWith(PREFIX));

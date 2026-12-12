@@ -46,7 +46,7 @@
 					!{var common = entry == directory.common(); var bundle = directory.isBundle(entry.name()); var links = common ? List.<String>of() : bundle ? entry.usedBy() : entry.bundles();}
 					<tr data-entry="${entry.name()}" data-kind="${common ? "common" : bundle ? "bundle" : "application"}">
 						<td class="hint whitespace-nowrap">${common ? "공통 설정" : bundle ? "Bundle" : "Application"}</td>
-						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a> <a class="link hint text-xs ml-1" href="/modules?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}" title="${entry.name()} 의 bluesky-boot 설정만 고칩니다">모듈 편집</a></td>
+						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a> <a class="link hint text-xs ml-1 whitespace-nowrap" href="/modules?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}" title="${entry.name()} 의 bluesky-boot 설정만 고칩니다">모듈 편집</a></td>
 						<td>@template._components.ui.profileLinks(entry = entry)</td>
 						<td>
 							@if(!links.isEmpty())

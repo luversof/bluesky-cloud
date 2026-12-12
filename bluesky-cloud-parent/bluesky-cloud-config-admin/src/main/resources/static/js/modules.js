@@ -191,6 +191,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		editLink.href = `/modules?${picked.slice("properties:".length)}`;
 	};
 	showEdit();
+	form.querySelector("[data-module-target-profile]")?.addEventListener("change", (event) => {
+		const query = new URLSearchParams({ application: form.elements.application.value, profile: event.target.value, label: form.elements.label.value });
+		location.href = `/modules?${query}`;
+	});
 
 	// 자동완성 -------------------------------------------------------------
 	let metadata = [];
@@ -436,6 +440,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	loadMetadata();
 	countSources();
+	// 모듈 편집 대상: 쓴 것이 없어도 공통 설정 · Bundle 을 깐 모습을 보인다
 	if (source.value !== "") load();
-	else if (area.value.trim() !== "") preview();
+	else if (area.value.trim() !== "" || form.elements.application) preview();
 });

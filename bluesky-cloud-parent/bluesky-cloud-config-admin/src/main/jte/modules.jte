@@ -5,6 +5,7 @@
 @param ConfigTarget target
 @param String text
 @param String error
+@param List<String> targetProfiles
 @param List<Runner> runners
 @param List<String> services
 @param List<ConfigTarget> targets
@@ -42,9 +43,20 @@
 			</label>
 			<a class="btn btn-sm btn-primary" data-module-edit hidden>이 대상 편집</a>
 			@endif
+			@if(target == null)
 			<label class="flex flex-col gap-1 text-sm">profile
-				<input class="input input-sm w-40" name="profiles" placeholder="없으면 기본값" autocomplete="off" value="${target == null ? null : target.profile()}">
+				<input class="input input-sm w-40" name="profiles" placeholder="없으면 기본값" autocomplete="off">
 			</label>
+			@else
+			<%-- 대상의 profile 을 바꾸면 그 profile 의 설정을 연다 --%>
+			<label class="flex flex-col gap-1 text-sm">profile
+				<select class="input input-sm w-44" data-module-target-profile>
+					<option value="" selected="${target.profile() == null}">(profile 없음)</option>
+					@for(var profile : targetProfiles)<option value="${profile}" selected="${profile.equals(target.profile())}">${profile}</option>@endfor
+				</select>
+			</label>
+			<input type="hidden" name="profiles" value="${target.profileKey()}">
+			@endif
 			<label class="flex flex-col gap-1 text-sm">bluesky-boot 버전
 				<select class="input input-sm w-44" name="runner">
 				@for(var runner : runners)
