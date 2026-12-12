@@ -212,7 +212,8 @@ document.addEventListener('click', (event) => {
       event.preventDefault();
       move(box, event.key === 'ArrowDown' ? 1 : -1);
     } else if (event.key === 'Enter' && !list.hidden) {
-      const active = list.querySelector('li[aria-selected=true]');
+      // 짚은 후보가 없으면 보이는 첫 후보를 고른다. 고를 것이 있으면 Enter 가 폼을 보내지 않는다
+      const active = list.querySelector('li[aria-selected=true]') || options(list).find((li) => li.getAttribute('aria-disabled') !== 'true');
       if (active) {
         event.preventDefault();
         choose(box, active);
