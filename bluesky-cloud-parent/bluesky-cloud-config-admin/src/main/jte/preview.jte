@@ -27,12 +27,10 @@
 			<button type="submit" class="btn btn-sm">다시 계산</button>
 		</form>
 		@if(result.error() != null)
-			<div class="alert alert-error mb-4" role="alert">
-				<div class="min-w-0 flex-1">
-					<p class="font-medium">@if(result.liveError() == null)초안으로는 앱이 뜨지 못합니다(운영 값으로는 뜹니다).@else앱이 뜨지 못합니다(운영 값으로도 실패).@endif</p>
-					<pre class="mono mt-2 whitespace-pre-wrap text-sm">${result.error()}</pre>
-				</div>
-			</div>
+			@template._components.alert(content = @`
+				<p class="font-medium">@if(result.liveError() == null)초안으로는 앱이 뜨지 못합니다(운영 값으로는 뜹니다).@else앱이 뜨지 못합니다(운영 값으로도 실패).@endif</p>
+				<pre class="mono mt-2 whitespace-pre-wrap text-sm">${result.error()}</pre>
+			`)
 		@endif
 		@if(!result.beans().isEmpty())
 			!{var changed = result.beans().stream().filter(bean -> bean.changed()).count();}

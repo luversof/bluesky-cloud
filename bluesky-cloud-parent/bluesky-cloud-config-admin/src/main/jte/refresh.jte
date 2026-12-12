@@ -16,7 +16,9 @@
 	@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
 		<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 	`)
-	@if(notice != null)<div class="alert alert-info mb-4" role="status" data-refresh-notice>${notice}</div>@endif
+	@template._components.alert(message = notice, tone = "info", hook = "refresh-notice")
+	<%-- 설정을 저절로 읽다 실패하면 js/refresh.js 가 이것을 복제해 설정 조회 자리에 넣는다 --%>
+	<template data-read-failed>@template._components.alert(message = "설정을 읽지 못했습니다. 설정 다시 조회를 눌러 주세요.", cssClass = "")</template>
 	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "")));}

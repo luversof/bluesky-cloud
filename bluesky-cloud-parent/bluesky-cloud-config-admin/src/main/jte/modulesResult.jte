@@ -6,12 +6,10 @@
 @if(response == null && error == null)
 	@template._components.emptyState(message = "왼쪽에 설정을 쓰거나 기존 설정을 불러오면 여기에 모듈마다 적용될 값이 나옵니다.")
 @elseif(response != null && response.error() != null)
-	<div class="alert alert-error" role="alert">
-		<div class="min-w-0 flex-1">
-			<p class="font-medium">이 설정으로는 앱이 뜨지 못합니다.</p>
-			<pre class="mono mt-2 whitespace-pre-wrap">${response.error()}</pre>
-		</div>
-	</div>
+	@template._components.alert(cssClass = "", content = @`
+		<p class="font-medium">이 설정으로는 앱이 뜨지 못합니다.</p>
+		<pre class="mono mt-2 whitespace-pre-wrap">${response.error()}</pre>
+	`)
 @elseif(response != null && response.modules() != null)
 	@if(!response.warnings().isEmpty())
 		@template._components.alert(tone = "warning", message = "선언하지 않은 모듈이라 무시됩니다(bluesky-boot.core.module-names 에 넣으세요): " + String.join(", ", response.warnings()))

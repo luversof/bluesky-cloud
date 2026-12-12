@@ -104,10 +104,7 @@
 			} catch {
 				if (seq !== readSeq) return;
 				form.dataset.readKeys = "";
-				const failed = document.createElement("div");
-				failed.className = "alert alert-error";
-				failed.textContent = "설정을 읽지 못했습니다. 설정 다시 조회를 눌러 주세요.";
-				area.replaceChildren(failed);
+				area.replaceChildren(document.querySelector("template[data-read-failed]").content.cloneNode(true));
 			} finally {
 				if (seq === readSeq) {
 					reading = false;

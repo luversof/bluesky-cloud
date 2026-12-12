@@ -4,12 +4,12 @@ document.addEventListener("DOMContentLoaded", () => {
 	const area = form.querySelector("[data-module-text]");
 	const list = form.querySelector("[data-module-suggest]");
 	const result = form.querySelector("[data-module-result]");
-	const message = form.querySelector("[data-module-message]");
+	const message = form.querySelector("[data-alert=module-message]");
 	const source = form.querySelector("[data-module-source]");
 	const own = form.querySelector("[data-module-own]");
 	const runner = form.elements.runner;
 	const say = (text) => {
-		message.textContent = text ?? "";
+		message.querySelector("[data-alert-text]").textContent = text ?? "";
 		message.hidden = !text;
 	};
 	// 로그인이 풀리면 로그인 화면으로 돌려보내진다: 그 HTML 을 결과로 쓰지 않는다
