@@ -42,8 +42,8 @@
 		send.classList.toggle("btn-primary", !nothingChanges);
 		sendCount.textContent = sameAsRead && picks.length > 0 ? ` (${picks.length}곳)` : "";
 		// 꺼진 단추에는 title 이 뜨지 않으므로 까닭을 고른 개수 옆에 글로 보인다
-		const why = !sameAsRead ? "설정 조회를 하면 refresh 요청을 할 수 있습니다"
-			: document.querySelector("[data-refresh-result]") ? "요청을 보냈습니다. 다시 보내려면 설정 조회를 하세요"
+		const why = !sameAsRead ? (reading ? "고른 인스턴스의 설정을 읽는 중입니다" : "설정을 읽으면 refresh 요청을 할 수 있습니다")
+			: document.querySelector("[data-refresh-result]") ? "요청을 보냈습니다. 다시 보내려면 설정 다시 조회를 누르세요"
 			: picks.length === 0 ? "위 설정 조회에서 refresh 요청에 넣을 곳을 체크하세요"
 			: nothingChanges ? "체크한 곳은 바뀔 값이 없습니다. 그래도 요청할 수 있습니다" : "";
 		count.textContent = keys.length === 0 ? "먼저 위에서 인스턴스를 찾아 고르세요" : `${keys.length}개 고름` + (why ? ` · ${why}` : "");
@@ -69,8 +69,58 @@
 		}
 		applyEndpoints();
 	};
+	// 고른 인스턴스가 바뀌면 잠깐 뒤(칩을 잇달아 고르는 동안은 한 번만) 설정 조회 칸만 새로 받아 바꾼다
+	const area = document.querySelector("[data-read-area]");
+	const setOf = (keys) => [...keys].sort().join("\n");
+	let requested = setOf(form.dataset.readKeys ? form.dataset.readKeys.split("\n") : []);
+	let reading = false;
+	let readTimer;
+	let readSeq = 0;
+	const autoRead = () => {
+		const keys = chosen();
+		clearTimeout(readTimer);
+		// 마지막으로 읽은(읽으려던) 것과 같으면 다시 읽지 않는다 - 실패해도 같은 것을 되풀이해 묻지 않는다
+		reading = setOf(keys) !== requested;
+		if (!reading) return;
+		readTimer = setTimeout(async () => {
+			requested = setOf(keys);
+			const seq = ++readSeq;
+			area.setAttribute("aria-busy", "true");
+			area.style.opacity = "0.5";
+			try {
+				const params = new URLSearchParams(keys.map((key) => ["instance", key]));
+				params.set("read", "true");
+				const response = await fetch(`/refresh?${params}`, { headers: { Accept: "text/html" } });
+				if (!response.ok) throw new Error(response.status);
+				const page = new DOMParser().parseFromString(await response.text(), "text/html");
+				if (seq !== readSeq) return;
+				area.replaceChildren(...page.querySelector("[data-read-area]").childNodes);
+				form.dataset.readKeys = page.querySelector("[data-instance-picker]").dataset.readKeys;
+				// 앞서 보낸 refresh 결과는 이제 고른 인스턴스와 맞지 않는다
+				document.querySelector("[data-refresh-result]")?.remove();
+				bindSnapshots(area);
+				// js/ui.js 가 새로 들어온 조각에 도움말 · 접힘 기억을 다시 건다
+				area.dispatchEvent(new CustomEvent("htmx:afterSwap", { bubbles: true, detail: { target: area } }));
+			} catch {
+				if (seq !== readSeq) return;
+				form.dataset.readKeys = "";
+				const failed = document.createElement("div");
+				failed.className = "alert alert-error";
+				failed.textContent = "설정을 읽지 못했습니다. 설정 다시 조회를 눌러 주세요.";
+				area.replaceChildren(failed);
+			} finally {
+				if (seq === readSeq) {
+					reading = false;
+					area.removeAttribute("aria-busy");
+					area.style.opacity = "";
+					applyEndpoints();
+				}
+			}
+		}, 500);
+	};
 	const refresh = () => {
 		read.disabled = chosen().length === 0;
+		autoRead();
 		applyEndpoints();
 		lookup();
 	};
@@ -79,42 +129,46 @@
 	refresh();
 	// 보낸 결과는 맨 아래 단계라, 열자마자 그 자리로 내려간다
 	document.querySelector("[data-refresh-result]")?.scrollIntoView({ block: "center" });
-	document.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
-	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
-	document.querySelectorAll("[data-prop-filter]").forEach((input) => {
-		const snapshot = input.closest("[data-snapshot]");
-		const groups = [...snapshot.querySelectorAll("[data-source]")];
-		const pending = [...snapshot.querySelectorAll("[data-pending-key]")];
-		input.addEventListener("input", () => {
-			const query = input.value.trim().toLowerCase();
-			pending.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
-			// 바뀔 값 개수도 검색 결과에 맞추고, 하나도 안 남으면 표 대신 안내를 보인다
-			const count = snapshot.querySelector("[data-pending-count]");
-			if (count) {
-				const shown = pending.filter((row) => !row.hidden).length;
-				count.textContent = query === "" ? `${count.dataset.total}개` : `${shown}개 (전체 ${count.dataset.total}개 중)`;
-				snapshot.querySelector("[data-pending-table]").hidden = shown === 0;
-				snapshot.querySelector("[data-pending-empty]").hidden = shown > 0;
-			}
-			groups.forEach((group) => {
-				// 출처 이름이 맞으면 그 출처의 키를 모두 보인다.
-				const sourceHit = group.dataset.source.toLowerCase().includes(query);
-				let shown = 0;
-				group.querySelectorAll("[data-prop]").forEach((row) => {
-					row.hidden = !sourceHit && !row.textContent.toLowerCase().includes(query);
-					if (!row.hidden) shown++;
+	// 설정 조회 결과(처음 그린 것 · 새로 받은 것)에 검색 · 체크를 건다
+	function bindSnapshots(root) {
+		root.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
+		root.querySelectorAll("[data-prop-filter]").forEach((input) => {
+			const snapshot = input.closest("[data-snapshot]");
+			const groups = [...snapshot.querySelectorAll("[data-source]")];
+			const pending = [...snapshot.querySelectorAll("[data-pending-key]")];
+			input.addEventListener("input", () => {
+				const query = input.value.trim().toLowerCase();
+				pending.forEach((row) => (row.hidden = query !== "" && !row.textContent.toLowerCase().includes(query)));
+				// 바뀔 값 개수도 검색 결과에 맞추고, 하나도 안 남으면 표 대신 안내를 보인다
+				const count = snapshot.querySelector("[data-pending-count]");
+				if (count) {
+					const shown = pending.filter((row) => !row.hidden).length;
+					count.textContent = query === "" ? `${count.dataset.total}개` : `${shown}개 (전체 ${count.dataset.total}개 중)`;
+					snapshot.querySelector("[data-pending-table]").hidden = shown === 0;
+					snapshot.querySelector("[data-pending-empty]").hidden = shown > 0;
+				}
+				groups.forEach((group) => {
+					// 출처 이름이 맞으면 그 출처의 키를 모두 보인다.
+					const sourceHit = group.dataset.source.toLowerCase().includes(query);
+					let shown = 0;
+					group.querySelectorAll("[data-prop]").forEach((row) => {
+						row.hidden = !sourceHit && !row.textContent.toLowerCase().includes(query);
+						if (!row.hidden) shown++;
+					});
+					group.hidden = shown === 0;
+					group.open = query !== "" && shown > 0;
 				});
-				group.hidden = shown === 0;
-				group.open = query !== "" && shown > 0;
+				boldMatches(snapshot, [...pending, ...snapshot.querySelectorAll("[data-prop], [data-source] > summary > .mono")].filter((found) => !found.hidden), query);
+				snapshot.querySelector("[data-props-empty]").hidden = groups.some((group) => !group.hidden);
 			});
-			boldMatches(snapshot, [...pending, ...snapshot.querySelectorAll("[data-prop], [data-source] > summary > .mono")].filter((found) => !found.hidden), query);
-			snapshot.querySelector("[data-props-empty]").hidden = groups.some((group) => !group.hidden);
 		});
-	});
-	// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다
-	document.querySelectorAll("[data-only-pending]").forEach((box) => {
-		const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
-		box.addEventListener("change", apply);
-		apply();
-	});
+		// 바뀔 값만 보기: 그 인스턴스의 전체 설정 목록(출처별)을 숨긴다
+		root.querySelectorAll("[data-only-pending]").forEach((box) => {
+			const apply = () => box.closest("[data-snapshot]").querySelectorAll("[data-all-props]").forEach((list) => (list.hidden = box.checked));
+			box.addEventListener("change", apply);
+			apply();
+		});
+	}
+	bindSnapshots(document);
+	modes.forEach((radio) => radio.addEventListener("change", applyEndpoints));
 })();

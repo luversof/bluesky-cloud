@@ -461,7 +461,9 @@ class ConfigAdminWebTests {
                 .param("read", "true")
                 .with(ALLOWED))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("설정 조회")));
+        .andExpect(content().string(containsString("설정 조회")))
+        // 칩을 바꾸면 js/refresh.js 가 이 주소를 받아 이 칸만 바꾼다
+        .andExpect(content().string(containsString("data-read-area")));
   }
 
   @Test

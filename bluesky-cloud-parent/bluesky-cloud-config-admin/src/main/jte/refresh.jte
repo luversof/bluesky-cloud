@@ -23,7 +23,7 @@
 	!{var readKeys = snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList());}
 	<%-- 단계 순서대로 위에서 아래로만 흐른다: 고르기 → 조회 → 요청 → 결과 --%>
 	<div class="flex flex-col gap-4">
-	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 골라서 설정 조회를 누르면 아래에 설정이 나오고, 거기서 refresh 를 요청합니다.", body = @`
+	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 고르면 아래에 그 인스턴스들의 지금 설정이 바로 나오고, 거기서 refresh 를 요청합니다. 설정 조회 단추는 같은 인스턴스를 다시 읽을 때 씁니다.", body = @`
 		<form method="post" action="/refresh" id="refresh-form" autocomplete="off" data-instance-picker data-read-keys="${readKeys}">
 			@template._components.ui.csrf(csrf = csrf)
 			<%-- 고른 칩은 검색칸 아래(흐름이 거꾸로 가지 않게), 많이 골라도 칩 줄만 스크롤한다 --%>
@@ -33,11 +33,13 @@
 			</div>
 			@if(instances.isEmpty())<p class="hint mt-2">등록된 인스턴스가 없습니다.</p>@endif
 			<div class="flex items-center gap-3 mt-3">
-				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정만 봅니다">설정 조회</button>
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정을 다시 읽습니다">설정 다시 조회</button>
 				<span class="hint">등록된 인스턴스 ${instances.size()}개</span>
 			</div>
 		</form>
 	`)
+	<%-- 칩을 바꾸면 js/refresh.js 가 이 칸만 새로 받아 바꾼다 --%>
+	<div class="min-w-0" data-read-area>
 	@if(snapshots != null)
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
@@ -125,8 +127,9 @@
 			@if(snapshots.isEmpty())<p class="hint">고른 인스턴스가 없습니다.</p>@endif</div>
 		`)
 	@else
-		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">설정 조회를 누르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
+		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">인스턴스를 고르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
 	@endif
+	</div>
 	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
 		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
