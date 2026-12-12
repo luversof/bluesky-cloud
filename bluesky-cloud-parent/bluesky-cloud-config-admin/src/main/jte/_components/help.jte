@@ -13,11 +13,7 @@
 <%-- alignEnd: 오른쪽 끝 자리(표 마지막 열 머리 등)에서는 설명을 왼쪽으로 펼쳐 화면 · 스크롤 상자 밖으로 나가지 않게 --%>
 <span class="help ${alignEnd ? "help-end" : ""}">
 	<button type="button" class="help-btn" aria-label="${label}" aria-describedby="${tipId}" tabindex="${forId == null ? null : "-1"}">
-		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-			<circle cx="12" cy="12" r="10" />
-			<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
-			<path d="M12 17h.01" />
-		</svg>
+		@template._components.helpIcon()
 	</button>
 	<span id="${tipId}" role="tooltip" class="help-tip" data-describes="${forId}">${text}</span>
 </span>
