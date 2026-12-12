@@ -36,7 +36,7 @@
 			<ol>
 				<li><b>편집</b>: Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다. bluesky-boot 설정만 고칠 때는 <b>모듈 편집</b> 을 누르면 모듈 구성을 보며 고칠 수 있습니다.</li>
 				<li><b>바뀐 점 · 반영</b>: 추가 · 변경 · 삭제를 확인하고 반영하면 운영 값이 되고 반영 이력이 남습니다. 이때부터 새로 뜨는 앱은 새 값을 받습니다.</li>
-				<li><b>refresh</b>: 이미 떠 있는 앱은 refresh 를 받아야 새 값을 씁니다. 반영하면 그 대상을 받는 인스턴스를 미리 고른 <b>Pod</b> 화면이 열립니다. 설정 조회로 바뀔 값을 확인하고 보냅니다.
+				<li><b>refresh</b>: 이미 떠 있는 앱은 refresh 를 받아야 새 값을 씁니다. 반영하면 그 대상을 받는 인스턴스를 미리 고르고 설정 조회까지 한 <b>Pod</b> 화면이 열립니다. 바뀔 값을 확인하고 보냅니다.
 					<ul>
 						<li><code>refresh</code>: 설정 전체를 다시 읽습니다. Environment 와 <code>@ConfigurationProperties</code> · <code>@RefreshScope</code> 빈이 새 값을 씁니다. 뜰 때 <code>@Value</code> 로 넣은 값은 <code>@RefreshScope</code> 빈이 아니면 그대로입니다.</li>
 						<li><code>blueskyRefresh</code>: bluesky-boot 모듈 설정(<code>bluesky-boot.*</code>)만 다시 읽고 바뀐 키를 돌려줍니다. bluesky-boot 값만 바꿨으면 이것을 씁니다.</li>

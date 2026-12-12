@@ -262,7 +262,7 @@ public class ConfigAdminController {
     return "refreshHistory";
   }
 
-  /** 반영 뒤: 그 대상을 받는 인스턴스를 미리 고른 Pod 화면으로 보낸다. Bundle 이면 그 Bundle 을 포함하는 앱을 받는 인스턴스다. */
+  /** 반영 뒤: 그 대상을 받는 인스턴스를 미리 고르고 설정 조회까지 한 Pod 화면으로 보낸다. Bundle 이면 그 Bundle 을 포함하는 앱을 받는 인스턴스다. */
   @GetMapping("/refresh")
   public String refresh(@ModelAttribute ConfigTarget target, RedirectAttributes redirect) {
     var names = new java.util.HashSet<>(Set.of(target.application()));
@@ -274,14 +274,17 @@ public class ConfigAdminController {
         "notice",
         keys.isEmpty()
             ? target.displayName() + " 를 받는 인스턴스를 찾지 못했습니다. 직접 골라 주세요."
-            : target.displayName() + " 를 받는 인스턴스 " + keys.size() + "곳을 골랐습니다. 설정 조회로 바뀔 값을 확인하세요.");
+            : target.displayName()
+                + " 를 받는 인스턴스 "
+                + keys.size()
+                + "곳을 골라 설정을 조회했습니다. 바뀔 값을 확인하세요.");
     var query = new StringBuilder();
     keys.forEach(key ->
         query
             .append(query.isEmpty() ? "?" : "&")
             .append("instance=")
             .append(java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8)));
-    return "redirect:/refresh" + query;
+    return "redirect:/refresh" + query + (keys.isEmpty() ? "" : "&read=true");
   }
 
   /**
