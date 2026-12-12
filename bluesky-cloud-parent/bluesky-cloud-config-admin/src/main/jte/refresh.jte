@@ -13,7 +13,7 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "Pod", content = @`
 	@template._components.ui.flow(step = 3)
-	@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
+	@template._components.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
 		<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 	`)
 	@template._components.alert(message = notice, tone = "info", hook = "refresh-notice")

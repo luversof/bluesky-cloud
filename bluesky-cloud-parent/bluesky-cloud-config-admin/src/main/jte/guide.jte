@@ -1,6 +1,6 @@
 <%-- 가이드: 앱이 Properties 값을 받아 쓰는 길과 이 관리 화면의 순서. 우선순위는 PreviewService.layers · config server BundleEnvironmentRepository 와 같아야 한다 --%>
 @template._components.ui.layout(title = "가이드", content = @`
-	@template._components.ui.pageHeader(title = "가이드", description = "앱이 Properties 값을 어떻게 받아 쓰는지, 이 화면에서 무엇을 어떤 순서로 하는지 설명합니다.")
+	@template._components.pageHeader(title = "가이드", description = "앱이 Properties 값을 어떻게 받아 쓰는지, 이 화면에서 무엇을 어떤 순서로 하는지 설명합니다.")
 	<div class="grid gap-4 guide-body">
 		@template._components.card(title = "1. 앱이 값을 받는 길", body = @`
 			<ol>

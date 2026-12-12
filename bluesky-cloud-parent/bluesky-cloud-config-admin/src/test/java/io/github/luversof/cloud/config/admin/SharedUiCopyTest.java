@@ -163,6 +163,28 @@ class SharedUiCopyTest {
     }
   }
 
+  /** 화면 제목(h1)은 _components/pageHeader 로 그린다(2026-12-12). 화면 낭독기에만 두는 제목(sr-only)은 뺀다. */
+  @Test
+  void screensUseTheSharedPageHeader() throws IOException {
+    try (Stream<Path> files = Files.walk(APP)) {
+      var offenders =
+          files
+              .filter(path -> path.toString().endsWith(".jte"))
+              .filter(path -> !path.endsWith("pageHeader.jte"))
+              .filter(path -> {
+                try {
+                  return read(path)
+                      .lines()
+                      .anyMatch(line -> line.contains("<h1") && !line.contains("sr-only"));
+                } catch (IOException e) {
+                  throw new UncheckedIOException(e);
+                }
+              })
+              .toList();
+      assertThat(offenders).as("@template._components.pageHeader 를 쓴다").isEmpty();
+    }
+  }
+
   private static void check(Path copy, String expected) throws IOException {
     if (SYNC) {
       Files.writeString(copy, expected, StandardCharsets.UTF_8);

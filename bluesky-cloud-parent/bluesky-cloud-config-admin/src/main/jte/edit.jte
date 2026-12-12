@@ -17,7 +17,7 @@
 !{var lineCount = text.isEmpty() ? 0 : text.split("\n").length;}
 @template._components.ui.layout(title = target.displayName(), content = @`
 	@template._components.ui.flow(step = 1, target = target)
-	@template._components.ui.pageHeader(title = target.displayName(), heading = @`
+	@template._components.pageHeader(title = target.displayName(), heading = @`
 		<form method="get" action="/edit" class="flex flex-wrap items-center gap-x-1.5 gap-y-1" data-target-picker>
 			!{var app = target.application(); var known = app.equals(directory.common().name()) || directory.isBundle(app) || directory.applications().stream().anyMatch(entry -> entry.name().equals(app));}
 			<select class="input mono w-auto h-8 py-0 pr-8 font-semibold" name="application" aria-label="application" data-new-prompt="새 application 이름">

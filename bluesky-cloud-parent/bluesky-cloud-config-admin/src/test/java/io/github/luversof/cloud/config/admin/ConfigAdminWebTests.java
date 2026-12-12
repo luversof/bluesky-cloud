@@ -356,7 +356,8 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(
             content()
-                .string(containsString("<h1 class=\"text-xl font-semibold break-all\">Pod</h1>")))
+                .string(
+                    containsString("<h1 class=\"text-xl font-semibold wrap-anywhere\">Pod</h1>")))
         .andExpect(
             content().string(containsString("data-pick-key=\"web-test-service/web-test-1\"")))
         .andExpect(

@@ -13,10 +13,10 @@
 @template._components.ui.layout(title = target == null ? "모듈 편집" : "모듈 편집 · " + target.displayName(), content = @`
 	@template._components.ui.flow(step = 2, target = target)
 	@if(target == null)
-		@template._components.ui.pageHeader(title = "모듈 편집", description = "bluesky-boot 설정을 쓰면 모듈이 어떻게 구성되는지 바로 보여 줍니다. 저장하려면 Properties 대상을 불러와 '이 대상 편집'을 누르세요. 여기서 쓴 글은 그 전까지 저장되지 않습니다.")
+		@template._components.pageHeader(title = "모듈 편집", description = "bluesky-boot 설정을 쓰면 모듈이 어떻게 구성되는지 바로 보여 줍니다. 저장하려면 Properties 대상을 불러와 '이 대상 편집'을 누르세요. 여기서 쓴 글은 그 전까지 저장되지 않습니다.")
 	@else
-		@template._components.ui.pageHeader(title = "모듈 편집", description = "이 대상의 bluesky-boot 설정만 고칩니다. 아래 결과는 공통 설정 · Bundle 값을 깐 모습입니다. 저장하면 반영 안 한 변경이 되고, 바뀐 점을 확인한 뒤 반영합니다. 그 밖의 설정은 그대로 둡니다.",
-			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "모듈 편집"))
+		@template._components.breadcrumb(items = io.github.luversof.cloud.config.admin.Crumb.of(target, "모듈 편집"))
+		@template._components.pageHeader(title = "모듈 편집", description = "이 대상의 bluesky-boot 설정만 고칩니다. 아래 결과는 공통 설정 · Bundle 값을 깐 모습입니다. 저장하면 반영 안 한 변경이 되고, 바뀐 점을 확인한 뒤 반영합니다. 그 밖의 설정은 그대로 둡니다.")
 	@endif
 	@if(error != null)@template._components.alert(message = error)@endif
 	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage">
