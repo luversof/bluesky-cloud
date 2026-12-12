@@ -167,7 +167,8 @@ public class ModuleController {
         var isModule = moduleKey(runner);
         properties.keySet().removeIf(key -> !isModule.test(key));
       }
-      if (!properties.isEmpty()) {
+      // 모듈 편집은 쓴 것이 없어도 bluesky-boot 기본값으로 계산한다
+      if (!properties.isEmpty() || application != null) {
         response =
             previewService.modules(
                 runner,
