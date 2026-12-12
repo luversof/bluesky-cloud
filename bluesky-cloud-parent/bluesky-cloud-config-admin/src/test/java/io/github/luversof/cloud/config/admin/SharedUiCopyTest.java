@@ -138,6 +138,31 @@ class SharedUiCopyTest {
     }
   }
 
+  /**
+   * 구역 카드는 _components/card 로 그린다. div · section 에 class="card" 를 손으로 달면 제목 줄 · 여백이
+   * 갈라진다(2026-12-12). 폼 · 대화상자 · 접는 목록처럼 요소 자체가 카드인 곳(form · dialog · details)은 부품이 그 요소가 될 수 없어
+   * .card 클래스를 그대로 쓴다.
+   */
+  @Test
+  void screensUseTheSharedCard() throws IOException {
+    var raw = Pattern.compile("<(div|section)\\b[^>]*\\sclass=\"(?:[^\"]*\\s)?card[\\s\"]");
+    try (Stream<Path> files = Files.walk(APP)) {
+      var offenders =
+          files
+              .filter(path -> path.toString().endsWith(".jte"))
+              .filter(path -> !path.endsWith("card.jte"))
+              .filter(path -> {
+                try {
+                  return raw.matcher(read(path)).find();
+                } catch (IOException e) {
+                  throw new UncheckedIOException(e);
+                }
+              })
+              .toList();
+      assertThat(offenders).as("@template._components.card 를 쓴다").isEmpty();
+    }
+  }
+
   private static void check(Path copy, String expected) throws IOException {
     if (SYNC) {
       Files.writeString(copy, expected, StandardCharsets.UTF_8);
