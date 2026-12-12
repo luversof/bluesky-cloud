@@ -279,7 +279,8 @@ document.addEventListener('click', (event) => {
     setEnabled(item, true);
     items.append(item);
     refreshEmpty(picklist);
-    (item.querySelector('select') || item.querySelector('[data-pick-remove]'))?.focus();
+    // 항목에 정할 것(select)이 있으면 그리로 옮긴다. 없으면 이어서 찾아 고를 수 있게 초점을 검색칸에 둔다(Enter · 마우스 모두 검색칸에 있다)
+    item.querySelector('select')?.focus();
   });
 
   const remove = (picklist, item) => {
