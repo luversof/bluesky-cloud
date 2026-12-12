@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.SerializationFeature;
@@ -198,14 +199,14 @@ public class ConfigAdminController {
     return redirect("/refresh", target);
   }
 
-  /** 왼쪽 Pod 메뉴: 대상 없이 인스턴스를 보고 refresh 를 보낸다. */
+  /** 왼쪽 Pod 메뉴: 인스턴스를 보고 refresh 를 보낸다. */
   @GetMapping(value = "/refresh", params = "!application")
   public String pods(
       @RequestParam(name = "instance", required = false) Set<String> instances,
       @RequestParam(defaultValue = "false") boolean read,
       @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
       Model model) {
-    return pick(null, instances, read, mode, model);
+    return pick(instances, read, mode, model);
   }
 
   /** 고른 인스턴스가 열어 둔 actuator 엔드포인트(화면이 칩을 고를 때 묻는다). */
@@ -242,7 +243,7 @@ public class ConfigAdminController {
   }
 
   /** action=read 면 refresh 없이 설정만 읽는다(화면은 읽은 뒤에만 보내기를 연다). 그 밖(send)이면 보낸다. */
-  @PostMapping(value = "/refresh", params = "!application")
+  @PostMapping("/refresh")
   public String sendPodRefresh(
       @RequestParam(name = "instance", required = false) Set<String> instances,
       @RequestParam(name = "send", required = false) Set<String> sendTo,
@@ -251,7 +252,7 @@ public class ConfigAdminController {
       @RequestParam(required = false) String action,
       @AuthenticationPrincipal OAuth2User user,
       Model model) {
-    return sendOrRead(null, instances, sendTo, mode, action, user, model);
+    return sendOrRead(instances, sendTo, mode, action, user, model);
   }
 
   /** Pod 화면에서 보낸 refresh 요청의 결과(인스턴스마다 한 줄, 최근 것부터). */
@@ -261,48 +262,40 @@ public class ConfigAdminController {
     return "refreshHistory";
   }
 
-  /** 반영한 값을 앱에 알릴 인스턴스 고르기(반영 뒤 대상을 달고 온다). */
+  /** 반영 뒤: 그 대상을 받는 인스턴스를 미리 고른 Pod 화면으로 보낸다. Bundle 이면 그 Bundle 을 포함하는 앱을 받는 인스턴스다. */
   @GetMapping("/refresh")
-  public String refresh(
-      @ModelAttribute ConfigTarget target,
-      @RequestParam(name = "instance", required = false) Set<String> instances,
-      @RequestParam(defaultValue = "false") boolean read,
-      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
-      Model model) {
-    return pick(target, instances, read, mode, model);
+  public String refresh(@ModelAttribute ConfigTarget target, RedirectAttributes redirect) {
+    var names = new java.util.HashSet<>(Set.of(target.application()));
+    directory.load().bundles().stream()
+        .filter(entry -> entry.name().equals(target.application()))
+        .forEach(entry -> names.addAll(entry.usedBy()));
+    var keys = refreshService.usersOf(names, target.profile(), target.label());
+    redirect.addFlashAttribute(
+        "notice",
+        keys.isEmpty()
+            ? target.displayName() + " 를 받는 인스턴스를 찾지 못했습니다. 직접 골라 주세요."
+            : target.displayName() + " 를 받는 인스턴스 " + keys.size() + "곳을 골랐습니다. 설정 조회로 바뀔 값을 확인하세요.");
+    var query = new StringBuilder();
+    keys.forEach(key ->
+        query
+            .append(query.isEmpty() ? "?" : "&")
+            .append("instance=")
+            .append(java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8)));
+    return "redirect:/refresh" + query;
   }
 
   /**
    * 고른 인스턴스 · 설정 조회는 주소(instance · read · mode)에 남아, 주소로 열어도 같은 화면이 나온다. Pod 가 바뀌어 없어진 인스턴스는 같은
    * 서비스의 지금 인스턴스로 바꾼다.
    */
-  private String pick(
-      ConfigTarget target,
-      Set<String> instances,
-      boolean read,
-      RefreshService.Mode mode,
-      Model model) {
+  private String pick(Set<String> instances, boolean read, RefreshService.Mode mode, Model model) {
     var keys = refreshService.resolve(instances == null ? Set.of() : instances);
     model.addAttribute("chosen", List.copyOf(keys));
     return refreshView(
-        target, null, read && !keys.isEmpty() ? refreshService.read(keys) : null, mode, model);
-  }
-
-  @PostMapping("/refresh")
-  public String sendRefresh(
-      @ModelAttribute ConfigTarget target,
-      @RequestParam(name = "instance", required = false) Set<String> instances,
-      @RequestParam(name = "send", required = false) Set<String> sendTo,
-      // 고른 인스턴스에 refresh 엔드포인트가 하나도 없으면 화면이 mode 를 보내지 않는다(설정 조회는 mode 를 쓰지 않음)
-      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
-      @RequestParam(required = false) String action,
-      @AuthenticationPrincipal OAuth2User user,
-      Model model) {
-    return sendOrRead(target, instances, sendTo, mode, action, user, model);
+        null, read && !keys.isEmpty() ? refreshService.read(keys) : null, mode, model);
   }
 
   private String sendOrRead(
-      ConfigTarget target,
       Set<String> instances,
       Set<String> sendTo,
       RefreshService.Mode mode,
@@ -312,7 +305,7 @@ public class ConfigAdminController {
     var keys = instances == null ? Set.<String>of() : instances;
     if ("read".equals(action)) {
       // 조회는 주소로 돌려보내 새로 고침 · 주소 공유에도 같은 조회가 나온다
-      var query = new StringBuilder(target == null ? "" : target.query() + "&");
+      var query = new StringBuilder();
       keys.forEach(key ->
           query
               .append("instance=")
@@ -333,7 +326,7 @@ public class ConfigAdminController {
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
     var results = refreshService.send(picked, mode);
     refreshHistory.record(results, mode, SecurityConfig.loginOf(user));
-    return refreshView(target, results, refreshService.read(keys), mode, model);
+    return refreshView(results, refreshService.read(keys), mode, model);
   }
 
   @GetMapping("/history")
@@ -356,12 +349,10 @@ public class ConfigAdminController {
   }
 
   private String refreshView(
-      ConfigTarget target,
       List<RefreshService.Result> results,
       List<RefreshService.Snapshot> snapshots,
       RefreshService.Mode mode,
       Model model) {
-    model.addAttribute("target", target);
     model.addAttribute("instances", refreshService.instances());
     model.addAttribute("results", results);
     model.addAttribute("snapshots", snapshots);

@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -74,9 +75,14 @@ class ConfigAdminWebTests {
 
     mvc.perform(form(post("/publish"), "").with(ALLOWED).with(csrf()))
         .andExpect(redirectedUrl("/refresh?" + TARGET));
+    // 반영 뒤에는 그 대상을 받는 인스턴스를 고른 Pod 화면으로 간다(테스트 인스턴스는 설정을 읽을 수 없어 고른 곳이 없다)
     mvc.perform(get("/refresh?" + TARGET).with(ALLOWED))
+        .andExpect(redirectedUrl("/refresh"))
         .andExpect(
-            content().string(containsString("data-pick-key=\"web-test-service/web-test-1\"")));
+            flash()
+                .attribute(
+                    "notice",
+                    containsString("web-test / (profile 없음) / master 를 받는 인스턴스를 찾지 못했습니다")));
     mvc.perform(
             form(
                     post("/refresh"),
@@ -118,6 +124,52 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")));
     mvc.perform(post("/modules/preview").param("text", "a=1").with(ALLOWED).with(csrf()))
         .andExpect(content().string(containsString("Preview Runner 가 discovery 에 없습니다")));
+  }
+
+  @Test
+  void moduleEditingStagesOnlyBlueskyBootKeys() throws Exception {
+    mvc.perform(
+            post("/stage")
+                .param("application", "module-test")
+                .param("label", "master")
+                .param("text", "greeting=hi\nbluesky-boot.core.module-names=a\n")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(redirectedUrl("/diff?application=module-test&profile=&label=master"));
+    mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "data-module-text>bluesky-boot.core.module-names=a\n</textarea>")))
+        .andExpect(content().string(containsString("name=\"application\" value=\"module-test\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "aria-current=\"step\"><a href=\"/modules?application=module-test")));
+    mvc.perform(
+            post("/modules/stage")
+                .param("application", "module-test")
+                .param("label", "master")
+                .param("text", "datasource.url=x\n")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("bluesky-boot 설정만 쓸 수 있습니다: datasource.url")));
+    mvc.perform(
+            post("/modules/stage")
+                .param("application", "module-test")
+                .param("label", "master")
+                .param("text", "bluesky-boot.core.module-names=a,b\n")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(redirectedUrl("/diff?application=module-test&profile=&label=master"));
+    // 모듈 편집은 bluesky-boot 설정만 바꾸고 그 밖의 초안(greeting)은 그대로 둔다
+    mvc.perform(get("/edit?application=module-test&label=master").with(ALLOWED))
+        .andExpect(
+            content().string(containsString("bluesky-boot.core.module-names=a,b\ngreeting=hi")));
   }
 
   @Test

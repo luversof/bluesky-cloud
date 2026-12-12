@@ -16,6 +16,7 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var lineCount = text.isEmpty() ? 0 : text.split("\n").length;}
 @template._components.ui.layout(title = target.displayName(), content = @`
+	@template._components.ui.flow(step = 1, target = target)
 	@template._components.ui.pageHeader(title = target.displayName(), heading = @`
 		<form method="get" action="/edit" class="flex flex-wrap items-center gap-x-1.5 gap-y-1" data-target-picker>
 			!{var app = target.application(); var known = app.equals(directory.common().name()) || directory.isBundle(app) || directory.applications().stream().anyMatch(entry -> entry.name().equals(app));}
@@ -50,6 +51,7 @@
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
 		@if(decrypted == null)<a class="btn btn-sm" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm" href="/edit?${target.query()}">암호문만 보기</a>@endif
 		<a class="btn btn-sm" href="/history?${target.query()}">반영 이력</a>
+		<a class="btn btn-sm btn-primary" href="/modules?${target.query()}" title="이 대상의 bluesky-boot 설정만 모듈 구성을 보며 고칩니다">모듈 편집</a>
 	`)
 	@if(error != null)
 		@template._components.alert(message = error)

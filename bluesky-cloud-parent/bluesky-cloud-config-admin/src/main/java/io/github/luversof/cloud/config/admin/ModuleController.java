@@ -39,10 +39,48 @@ public class ModuleController {
     this.editService = editService;
   }
 
-  /** source 는 화면이 열리며 불러올 설정(주소에 남는다). */
+  /**
+   * source 는 화면이 열리며 불러올 설정(주소에 남는다). application 이 있으면 그 대상의 bluesky-boot 설정(초안 포함)을 고쳐 초안으로
+   * 저장한다(모듈 편집).
+   */
   @GetMapping("/modules")
-  public String modules(@RequestParam(required = false) String source, Model model) {
+  public String modules(
+      @RequestParam(required = false) String source,
+      @RequestParam(required = false) String application,
+      @RequestParam(required = false) String profile,
+      @RequestParam(required = false) String label,
+      Model model) {
+    var target = application == null ? null : new ConfigTarget(application, profile, label);
+    return modulesView(
+        source,
+        target,
+        target == null ? "" : ownModules(editService.afterPublish(target)),
+        null,
+        model);
+  }
+
+  /** 모듈 편집 저장: bluesky-boot 설정만 초안으로 두고 바뀐 점을 보여 준다. 잘못 쓴 글이면 그대로 두고 화면을 다시 낸다. */
+  @PostMapping("/modules/stage")
+  public String stage(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam String text,
+      Model model,
+      jakarta.servlet.http.HttpServletResponse response) {
+    try {
+      editService.stageModules(target, text);
+    } catch (IllegalArgumentException exception) {
+      response.setStatus(org.springframework.http.HttpStatus.BAD_REQUEST.value());
+      return modulesView(null, target, text, exception.getMessage(), model);
+    }
+    return "redirect:/diff?" + target.query();
+  }
+
+  private String modulesView(
+      String source, ConfigTarget target, String text, String error, Model model) {
     model.addAttribute("source", source);
+    model.addAttribute("target", target);
+    model.addAttribute("text", text);
+    model.addAttribute("error", error);
     model.addAttribute("runners", previewService.runners());
     model.addAttribute(
         "services",
@@ -99,18 +137,27 @@ public class ModuleController {
       @RequestParam String text,
       @RequestParam(defaultValue = "") String profiles,
       @RequestParam(required = false) String runner,
+      @RequestParam(required = false) String application,
+      @RequestParam(required = false) String profile,
+      @RequestParam(required = false) String label,
       Model model) {
     String error = null;
     PreviewService.Response response = null;
     try {
       var properties = ConfigEditService.parse(text);
+      if (application != null && !properties.isEmpty()) {
+        // 모듈 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다
+        var target = new ConfigTarget(application, profile, label);
+        properties = new TreeMap<>(previewService.merged(target, properties));
+        properties.keySet().removeIf(key -> !key.startsWith(PREFIX));
+      }
       if (!properties.isEmpty()) {
         response =
             previewService.modules(
                 runner,
                 Arrays.stream(profiles.split(","))
                     .map(String::strip)
-                    .filter(profile -> !profile.isEmpty())
+                    .filter(name -> !name.isEmpty())
                     .toList(),
                 properties);
       }
@@ -120,6 +167,15 @@ public class ModuleController {
     model.addAttribute("error", error);
     model.addAttribute("response", response);
     return "modulesResult";
+  }
+
+  /** 대상 자신의 bluesky-boot 설정 전부(편집하면 그대로 저장되므로 metadata 로 거르지 않는다). */
+  private static String ownModules(Map<String, String> values) {
+    return new TreeMap<>(values)
+        .entrySet().stream()
+            .filter(entry -> entry.getKey().startsWith(PREFIX))
+            .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
+            .collect(Collectors.joining());
   }
 
   /**

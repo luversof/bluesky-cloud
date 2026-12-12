@@ -10,6 +10,7 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var groups = new ArrayList<Entry>(); groups.add(directory.common()); groups.addAll(directory.bundles()); groups.addAll(directory.applications());}
 @template._components.ui.layout(title = "Properties", content = @`
+	@template._components.ui.flow(step = 1)
 	@template._components.ui.pageHeader(title = "Properties", description = "편집할 대상을 고르세요. 이름을 누르면 모든 profile 이 함께 쓰는 값을, profile 을 누르면 그 profile 의 값을 엽니다. Bundle 은 여러 앱이 같이 쓰는 설정 묶음입니다. 앱에 Bundle 을 넣으려면 그 앱의 편집 화면에서 Bundle 태그를 씁니다.", actions = @`
 		<button type="button" class="btn btn-sm" data-open-dialog="new-application">+ Application</button>
 		<button type="button" class="btn btn-sm" data-open-dialog="new-bundle">+ Bundle</button>
@@ -45,7 +46,7 @@
 					!{var common = entry == directory.common(); var bundle = directory.isBundle(entry.name()); var links = common ? List.<String>of() : bundle ? entry.usedBy() : entry.bundles();}
 					<tr data-entry="${entry.name()}" data-kind="${common ? "common" : bundle ? "bundle" : "application"}">
 						<td class="hint whitespace-nowrap">${common ? "공통 설정" : bundle ? "Bundle" : "Application"}</td>
-						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a></td>
+						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a> <a class="link hint text-xs ml-1" href="/modules?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}" title="${entry.name()} 의 bluesky-boot 설정만 고칩니다">모듈 편집</a></td>
 						<td>@template._components.ui.profileLinks(entry = entry)</td>
 						<td>
 							@if(!links.isEmpty())

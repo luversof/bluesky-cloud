@@ -4,25 +4,19 @@
 @import io.github.luversof.cloud.config.admin.RefreshService.Result
 @import io.github.luversof.cloud.config.admin.RefreshService.Snapshot
 @import java.util.List
-@param ConfigTarget target
 @param List<Instance> instances
 @param List<Result> results
 @param List<Snapshot> snapshots
 @param Mode mode
 @param List<String> chosen = java.util.List.of()
+@param String notice = null
 @param org.springframework.security.web.csrf.CsrfToken csrf
-@template._components.ui.layout(title = target == null ? "Pod" : "refresh · " + target.displayName(), content = @`
-	@if(target == null)
-		@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 설정을 바꾼 뒤 여기서 refresh 를 요청하면, 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
-			<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
-		`)
-	@else
-		@template._components.ui.pageHeader(title = "refresh 요청", description = "반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 이 설정을 쓰는 인스턴스를 골라 refresh 를 요청하세요.",
-			breadcrumb = io.github.luversof.cloud.config.admin.Crumb.of(target, "refresh"), actions = @`
-			<a class="btn btn-sm" href="/history?${target.query()}">반영 이력</a>
-			<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
-		`)
-	@endif
+@template._components.ui.layout(title = "Pod", content = @`
+	@template._components.ui.flow(step = 3)
+	@template._components.ui.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
+		<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
+	`)
+	@if(notice != null)<div class="alert alert-info mb-4" role="status" data-refresh-notice>${notice}</div>@endif
 	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
 	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "")));}
@@ -31,7 +25,6 @@
 	<div class="flex flex-col gap-4">
 	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 골라서 설정 조회를 누르면 아래에 설정이 나오고, 거기서 refresh 를 요청합니다.", body = @`
 		<form method="post" action="/refresh" id="refresh-form" autocomplete="off" data-instance-picker data-read-keys="${readKeys}">
-			@if(target != null)@template._components.ui.targetFields(target = target)@endif
 			@template._components.ui.csrf(csrf = csrf)
 			<%-- 고른 칩은 검색칸 아래(흐름이 거꾸로 가지 않게), 많이 골라도 칩 줄만 스크롤한다 --%>
 			<div class="max-w-3xl [&_[data-picklist-items]]:order-last [&_[data-picklist-items]]:mt-1.5 [&_[data-picklist-items]]:max-h-[30vh] [&_[data-picklist-items]]:overflow-y-auto">

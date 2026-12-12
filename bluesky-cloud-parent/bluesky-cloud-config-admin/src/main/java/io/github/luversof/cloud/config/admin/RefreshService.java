@@ -256,6 +256,38 @@ public class RefreshService {
     return resolved;
   }
 
+  /**
+   * 반영한 대상을 받는 인스턴스: config server 에 묻는 이름이 names 가운데 하나이고(공통 설정이면 config server 를 쓰는 모든 앱),
+   * profile 이 있으면 그 profile 을 켜고, label 이 같은 앱. 설정을 읽지 못한 인스턴스는 뺀다.
+   */
+  public Set<String> usersOf(Set<String> names, String profile, String label) {
+    var all = instances().stream().map(Instance::key).collect(java.util.stream.Collectors.toSet());
+    return each(
+            all,
+            instance -> {
+              try {
+                var env = readEnv(instance);
+                if (!env.usesConfigServer()) {
+                  return null;
+                }
+                var request = configRequest(env);
+                var named =
+                    names.contains(ConfigDirectory.COMMON) || names.contains(request.application());
+                var profiled =
+                    profile == null || List.of(request.profile().split(",")).contains(profile);
+                var labeled =
+                    label.equals(
+                        request.label() == null ? ConfigTarget.DEFAULT_LABEL : request.label());
+                return named && profiled && labeled ? instance.key() : null;
+              } catch (Exception exception) {
+                return null;
+              }
+            })
+        .stream()
+        .filter(java.util.Objects::nonNull)
+        .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+  }
+
   public List<Snapshot> read(Set<String> keys) {
     return each(keys, this::read);
   }

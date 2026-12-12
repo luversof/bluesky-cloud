@@ -1,4 +1,4 @@
-// 모듈 미리보기(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
+// 모듈 편집(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
 document.addEventListener("DOMContentLoaded", () => {
 	const form = document.querySelector("[data-module-form]");
 	const area = form.querySelector("[data-module-text]");
@@ -129,7 +129,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		search();
 		keepInUrl("q", filter.value.trim());
 	});
-	form.addEventListener("submit", (event) => event.preventDefault());
+	// 저장 단추(대상을 고친 모듈 편집)만 보낸다. Enter 따위로 폼이 보내지지 않게 한다
+	form.addEventListener("submit", (event) => {
+		if (event.submitter?.dataset.moduleSave === undefined) event.preventDefault();
+	});
 	form.elements.profiles.addEventListener("input", previewSoon);
 
 	// 기존 설정 불러오기 ---------------------------------------------------
@@ -177,8 +180,17 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 		picked = source.value;
 		keepInUrl("source", picked);
+		showEdit();
 		if (picked !== "") load();
 	});
+	// Properties 대상을 불러오면 그 대상을 고쳐 저장하러 갈 수 있다
+	const editLink = form.querySelector("[data-module-edit]");
+	const showEdit = () => {
+		if (!editLink) return;
+		editLink.hidden = !picked.startsWith("properties:");
+		editLink.href = `/modules?${picked.slice("properties:".length)}`;
+	};
+	showEdit();
 
 	// 자동완성 -------------------------------------------------------------
 	let metadata = [];

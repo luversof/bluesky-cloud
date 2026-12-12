@@ -24,6 +24,10 @@ _Avoid_: group (bluesky-boot already uses "group" for module groups), layer, inc
 Edited configuration that applications do not receive yet. Previews read drafts.
 _Avoid_: pending change, staging
 
+**Module Editing**:
+Changing only an application's bluesky-boot properties while seeing how its modules come out, and keeping the result as a draft of that application. Other properties of the application stay as they are.
+_Avoid_: module preview (preview means looking at a draft's result)
+
 **Publish**:
 Turning a draft into the configuration applications receive, after its differences were shown and confirmed.
 _Avoid_: apply, deploy, save
@@ -38,6 +42,10 @@ A lighter reload that re-binds only bluesky-boot properties, used when only modu
 _Avoid_: refresh (when only bluesky-boot properties are meant)
 
 ## Preview
+
+**Preview**:
+Looking at what a draft would produce before it is published. It never saves anything.
+_Avoid_: module preview (for editing modules, say Module Editing)
 
 **Preview Runner**:
 A running application that holds one bluesky-boot version and no configuration of its own, used to compute what a draft configuration would produce.
