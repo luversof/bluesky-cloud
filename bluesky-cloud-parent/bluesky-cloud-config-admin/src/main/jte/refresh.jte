@@ -86,10 +86,13 @@
 								@if(status.health() != null)<span title="/actuator/health">health <span class="badge badge-xs ${status.health().equals("UP") ? "badge-success" : "badge-error"}">${status.health()}</span></span>@endif
 								@if(status.build() != null)<span title="${status.buildTime() == null ? "/actuator/info 의 build" : "빌드 시각 " + status.buildTime()}">빌드 <span class="mono text-base-content">${status.build()}</span></span>@endif
 								@if(status.uptime() != null)<span title="앱이 뜬 뒤 지난 시간. 설정을 바꾼 뒤에 뜬 인스턴스는 refresh 하지 않아도 새 설정을 읽었습니다">떠 있는 시간 <span class="text-base-content">${status.uptime()}</span></span>@endif
-								@if(status.podName() != null)<span title="${status.node() == null ? "k8s pod" : "노드 " + status.node()}">pod <span class="mono text-base-content">${status.podName()}</span></span>@endif
 							@elseif(status != null)
 								<span class="text-warning" title="${status.error()}">상황(health · info · uptime)을 읽지 못했습니다</span>
 							@endif
+							<%-- pod: info 의 k8s 정보가 없으면 Eureka 인스턴스 id 앞부분(호스트 이름 = k8s 에서는 pod 이름) --%>
+							!{var instanceId = snapshot.instance().instanceId();}
+							!{var podName = status != null && status.podName() != null ? status.podName() : instanceId.contains(":") ? instanceId.substring(0, instanceId.indexOf(':')) : null;}
+							@if(podName != null)<span title="${status != null && status.node() != null ? "노드 " + status.node() : "Eureka 인스턴스 id 의 호스트 이름"}">pod <span class="mono text-base-content">${podName}</span></span>@endif
 						</span></summary>
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">
