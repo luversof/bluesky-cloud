@@ -124,6 +124,14 @@
 		applyEndpoints();
 		lookup();
 	};
+	// 검색칸 Enter 는 폼을 보내지 않고(조회는 저절로 된다) 후보를 고른다. 아직 짚은 후보가 없으면 첫 후보를 짚어,
+	// 뒤이어 js/ui.js 의 Enter 처리가 그것을 고르게 한다
+	form.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" || !event.target.matches("[data-combobox-input]")) return;
+		event.preventDefault();
+		const list = event.target.closest("[data-combobox]").querySelector("[data-combobox-list]");
+		if (!list.hidden && !list.querySelector("li[aria-selected=true]")) event.target.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+	});
 	// picklist 가 칩을 보이고 숨길 때(hidden 속성)마다
 	new MutationObserver(refresh).observe(items, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true });
 	refresh();
