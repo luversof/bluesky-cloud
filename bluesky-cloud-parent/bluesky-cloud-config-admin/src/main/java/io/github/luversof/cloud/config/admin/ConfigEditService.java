@@ -113,32 +113,31 @@ public class ConfigEditService {
   }
 
   /**
-   * 모듈 편집: bluesky-boot 설정만 text 로 바꾸고, 그 밖의 키는 지금 초안 그대로 둔다.
+   * 모듈 편집: 모듈 설정(isModule)만 text 로 바꾸고, 그 밖의 키(connection-info 같은 다른 bluesky-boot 설정 포함)는 지금 초안 그대로
+   * 둔다.
    *
-   * @throws IllegalArgumentException 글을 읽을 수 없거나 bluesky-boot 가 아닌 키가 있을 때. 초안은 그대로다.
+   * @throws IllegalArgumentException 글을 읽을 수 없거나 모듈 설정이 아닌 키가 있을 때. 초안은 그대로다.
    */
   @Transactional
-  public void stageModules(ConfigTarget target, String text) {
+  public void stageModules(
+      ConfigTarget target, String text, java.util.function.Predicate<String> isModule) {
     var modules = parse(text);
     modules.keySet().stream()
-        .filter(key -> !key.startsWith(MODULE_PREFIX))
+        .filter(isModule.negate())
         .findFirst()
         .ifPresent(key -> {
-          throw new IllegalArgumentException("bluesky-boot 설정만 쓸 수 있습니다: " + key);
+          throw new IllegalArgumentException("모듈 편집에서는 bluesky-boot 모듈 설정만 쓸 수 있습니다: " + key);
         });
     var desired = new LinkedHashMap<String, String>();
     afterPublish(target)
         .forEach((key, value) -> {
-          if (!key.startsWith(MODULE_PREFIX)) {
+          if (!isModule.test(key)) {
             desired.put(key, value);
           }
         });
     desired.putAll(modules);
     stage(target, desired);
   }
-
-  /** 모듈 편집이 다루는 키(bluesky-boot 설정). */
-  static final String MODULE_PREFIX = "bluesky-boot.";
 
   private void stage(ConfigTarget target, Map<String, String> desired) {
     var live = values("config_property", target);

@@ -54,7 +54,7 @@ public class ModuleController {
     return modulesView(
         source,
         target,
-        target == null ? "" : ownModules(editService.afterPublish(target)),
+        target == null ? "" : text(editService.afterPublish(target), null),
         null,
         model);
   }
@@ -64,10 +64,11 @@ public class ModuleController {
   public String stage(
       @ModelAttribute ConfigTarget target,
       @RequestParam String text,
+      @RequestParam(required = false) String runner,
       Model model,
       jakarta.servlet.http.HttpServletResponse response) {
     try {
-      editService.stageModules(target, text);
+      editService.stageModules(target, text, moduleKey(runner));
     } catch (IllegalArgumentException exception) {
       response.setStatus(org.springframework.http.HttpStatus.BAD_REQUEST.value());
       return modulesView(null, target, text, exception.getMessage(), model);
@@ -163,7 +164,8 @@ public class ModuleController {
         // 모듈 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
         var target = new ConfigTarget(application, profile, label);
         properties = new TreeMap<>(previewService.merged(target, properties));
-        properties.keySet().removeIf(key -> !key.startsWith(PREFIX));
+        var isModule = moduleKey(runner);
+        properties.keySet().removeIf(key -> !isModule.test(key));
       }
       if (!properties.isEmpty()) {
         response =
@@ -183,30 +185,29 @@ public class ModuleController {
     return "modulesResult";
   }
 
-  /** 대상 자신의 bluesky-boot 설정 전부(편집하면 그대로 저장되므로 metadata 로 거르지 않는다). */
-  private static String ownModules(Map<String, String> values) {
-    return new TreeMap<>(values)
-        .entrySet().stream()
-            .filter(entry -> entry.getKey().startsWith(PREFIX))
-            .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
-            .collect(Collectors.joining());
-  }
-
   /**
    * bluesky-boot 의 설정만 {@code key=value} 한 줄씩. connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 Runner 의
    * metadata 에 없는 갈래라 빠진다(metadata 를 못 읽으면 {@code bluesky-boot.*} 전부).
    */
   private String text(Map<String, String> values, String runner) {
+    var isModule = moduleKey(runner);
+    return new TreeMap<>(values)
+        .entrySet().stream()
+            .filter(entry -> isModule.test(entry.getKey()))
+            .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
+            .collect(Collectors.joining());
+  }
+
+  /**
+   * 모듈 편집이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code bluesky-boot.*}
+   * 전부).
+   */
+  private java.util.function.Predicate<String> moduleKey(String runner) {
     var branches =
         metadata(runner).properties().stream()
             .map(property -> branch(property.name()))
             .collect(Collectors.toSet());
-    return new TreeMap<>(values)
-        .entrySet().stream()
-            .filter(entry -> entry.getKey().startsWith(PREFIX))
-            .filter(entry -> branches.isEmpty() || branches.contains(branch(entry.getKey())))
-            .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
-            .collect(Collectors.joining());
+    return key -> key.startsWith(PREFIX) && (branches.isEmpty() || branches.contains(branch(key)));
   }
 
   /** {@code bluesky-boot.core.module-names} → {@code core}. */

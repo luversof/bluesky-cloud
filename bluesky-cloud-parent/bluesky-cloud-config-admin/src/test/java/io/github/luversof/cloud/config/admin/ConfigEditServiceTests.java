@@ -48,6 +48,26 @@ class ConfigEditServiceTests {
   }
 
   @Test
+  void stageModulesReplacesOnlyModuleKeys() {
+    service.stageText(
+        PROJECT, "a=1\nbluesky-boot.core.module-names=x\nbluesky-boot.connection-info.url=u\n");
+
+    service.stageModules(
+        PROJECT,
+        "bluesky-boot.core.module-names=x,y\n",
+        key -> key.startsWith("bluesky-boot.core."));
+
+    assertThat(service.text(PROJECT))
+        .isEqualTo("a=1\nbluesky-boot.connection-info.url=u\nbluesky-boot.core.module-names=x,y\n");
+    assertThatThrownBy(() ->
+            service.stageModules(
+                PROJECT,
+                "bluesky-boot.connection-info.url=v\n",
+                key -> key.startsWith("bluesky-boot.core.")))
+        .hasMessageContaining("모듈 설정만");
+  }
+
+  @Test
   void textShowsLiveValuesAsLines() {
     assertThat(service.text(PROJECT)).isEqualTo("a=1\nb=2\n");
   }

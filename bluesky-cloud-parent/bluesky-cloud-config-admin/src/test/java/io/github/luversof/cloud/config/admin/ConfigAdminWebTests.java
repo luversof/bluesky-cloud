@@ -157,7 +157,7 @@ class ConfigAdminWebTests {
                 .with(ALLOWED)
                 .with(csrf()))
         .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("bluesky-boot 설정만 쓸 수 있습니다: datasource.url")));
+        .andExpect(content().string(containsString("모듈 설정만 쓸 수 있습니다: datasource.url")));
     mvc.perform(
             post("/modules/stage")
                 .param("application", "module-test")
