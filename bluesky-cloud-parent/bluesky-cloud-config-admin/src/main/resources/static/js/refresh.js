@@ -129,6 +129,11 @@
 	// 설정 조회 결과(처음 그린 것 · 새로 받은 것)에 검색 · 체크를 건다
 	function bindSnapshots(root) {
 		root.querySelectorAll("[data-send-pick]").forEach((pick) => pick.addEventListener("change", applyEndpoints));
+		// 바뀔 값이 있는 곳만 체크(확인 못 한 곳 -1 과 0 은 뺀다)
+		root.querySelectorAll("[data-pick-pending]").forEach((button) => button.addEventListener("click", () => {
+			root.querySelectorAll("[data-send-pick]").forEach((pick) => (pick.checked = Number(pick.dataset.pending) > 0));
+			applyEndpoints();
+		}));
 		root.querySelectorAll("[data-prop-filter]").forEach((input) => {
 			const snapshot = input.closest("[data-snapshot]");
 			const groups = [...snapshot.querySelectorAll("[data-source]")];

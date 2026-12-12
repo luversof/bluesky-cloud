@@ -359,6 +359,15 @@ public class ConfigAdminController {
     model.addAttribute("instances", refreshService.instances());
     model.addAttribute("results", results);
     model.addAttribute("snapshots", snapshots);
+    // 고른 인스턴스의 상황(health · 빌드 · 떠 있는 시간) - 설정 조회 칸에 같이 보인다
+    model.addAttribute(
+        "statuses",
+        snapshots == null
+            ? java.util.Map.of()
+            : refreshService.statuses(
+                snapshots.stream()
+                    .map(snapshot -> snapshot.instance().key())
+                    .collect(java.util.stream.Collectors.toSet())));
     model.addAttribute("mode", mode);
     return "refresh";
   }

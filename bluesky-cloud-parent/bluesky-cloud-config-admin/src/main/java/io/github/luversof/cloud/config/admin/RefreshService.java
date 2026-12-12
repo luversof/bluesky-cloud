@@ -54,8 +54,11 @@ public class RefreshService {
    *
    * @param uri 앱 주소(Eureka 에 등록된 것)
    * @param actuator actuator 엔드포인트의 기준 주소. management port · 경로가 앱과 다를 수 있다
+   * @param status Eureka 에 등록된 상태(UP · DOWN · STARTING · OUT_OF_SERVICE). Eureka 가 아닌
+   *     DiscoveryClient 면 null
    */
-  public record Instance(String serviceId, String instanceId, String uri, String actuator) {
+  public record Instance(
+      String serviceId, String instanceId, String uri, String actuator, String status) {
 
     public String key() {
       return serviceId + "/" + instanceId;
@@ -86,6 +89,46 @@ public class RefreshService {
 
     Property shown() {
       return SECRET_KEY.matcher(key).matches() ? new Property(key, null, source, true) : this;
+    }
+  }
+
+  /**
+   * 인스턴스 하나의 상황: {@code /actuator/health} · {@code /info} · {@code /metrics/process.uptime}. 못 읽은
+   * 값은 null 이고, 셋 다 못 읽으면 error.
+   *
+   * @param buildNumber 빌드 번호(Jenkins 빌드 번호를 build-info 에 넣은 앱만)
+   * @param podName k8s 안에서 뜬 앱만(spring-cloud-kubernetes 의 info)
+   */
+  public record Status(
+      String instance,
+      String health,
+      String version,
+      String buildNumber,
+      String buildTime,
+      Double uptimeSeconds,
+      String podName,
+      String node,
+      String error) {
+
+    /** 같은 빌드인지 견줄 값. 버전 · 빌드 번호를 모르면 null. */
+    public String build() {
+      return version == null && buildNumber == null
+          ? null
+          : (version == null ? "" : version) + (buildNumber == null ? "" : " #" + buildNumber);
+    }
+
+    /** 떠 있는 시간을 사람이 읽는 꼴로(예: 3일 4시간, 2시간 5분, 40초). */
+    public String uptime() {
+      if (uptimeSeconds == null) {
+        return null;
+      }
+      var total = uptimeSeconds.longValue();
+      long days = total / 86400;
+      long hours = total % 86400 / 3600;
+      long minutes = total % 3600 / 60;
+      return days > 0
+          ? days + "일 " + hours + "시간"
+          : hours > 0 ? hours + "시간 " + minutes + "분" : minutes > 0 ? minutes + "분" : total + "초";
     }
   }
 
@@ -313,6 +356,80 @@ public class RefreshService {
     } catch (Exception exception) {
       return new Endpoints(instance.key(), Set.of(), exception.getMessage());
     }
+  }
+
+  /**
+   * 고른 인스턴스의 상황(health · 빌드 · 떠 있는 시간 · pod). refresh 대상을 고를 때 본다.
+   *
+   * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
+   * @return key 마다 상황(인스턴스 순)
+   */
+  public Map<String, Status> statuses(Set<String> keys) {
+    var map = new java.util.LinkedHashMap<String, Status>();
+    each(keys, this::status).forEach(status -> map.put(status.instance(), status));
+    return map;
+  }
+
+  @SuppressWarnings("unchecked")
+  private Status status(Instance instance) {
+    var errors = new java.util.ArrayList<String>();
+    String health = null;
+    try {
+      var body = restClient.get().uri(instance.actuator() + "/health").retrieve().body(Map.class);
+      health = body == null ? null : (String) body.get("status");
+    } catch (Exception exception) {
+      errors.add("health: " + exception.getMessage());
+    }
+    String version = null;
+    String buildNumber = null;
+    String buildTime = null;
+    String podName = null;
+    String node = null;
+    try {
+      var body = restClient.get().uri(instance.actuator() + "/info").retrieve().body(Map.class);
+      var build = body == null ? null : (Map<String, Object>) body.get("build");
+      if (build != null) {
+        version = text(build.get("version"));
+        buildNumber = text(build.get("buildNumber"));
+        buildTime = text(build.get("time"));
+      }
+      var kubernetes = body == null ? null : (Map<String, Object>) body.get("kubernetes");
+      if (kubernetes != null) {
+        podName = text(kubernetes.get("podName"));
+        node = text(kubernetes.get("nodeName"));
+      }
+    } catch (Exception exception) {
+      errors.add("info: " + exception.getMessage());
+    }
+    Double uptime = null;
+    try {
+      var body =
+          restClient
+              .get()
+              .uri(instance.actuator() + "/metrics/process.uptime")
+              .retrieve()
+              .body(Map.class);
+      var measurements = body == null ? null : (List<Map<String, Object>>) body.get("measurements");
+      if (measurements != null && !measurements.isEmpty()) {
+        uptime = ((Number) measurements.get(0).get("value")).doubleValue();
+      }
+    } catch (Exception exception) {
+      errors.add("uptime: " + exception.getMessage());
+    }
+    return new Status(
+        instance.key(),
+        health,
+        version,
+        buildNumber,
+        buildTime,
+        uptime,
+        podName,
+        node,
+        errors.size() == 3 ? String.join(" / ", errors) : null);
+  }
+
+  private static String text(Object value) {
+    return value == null ? null : String.valueOf(value);
   }
 
   /** 설정 조회의 원본 응답: 앱의 {@code /actuator/env}, 또는 그 앱이 refresh 때 읽을 config server 응답. */
@@ -632,7 +749,10 @@ public class RefreshService {
         instance.getServiceId(),
         instance.getInstanceId() == null ? uri : instance.getInstanceId(),
         uri,
-        actuator(instance, app, host, uri));
+        actuator(instance, app, host, uri),
+        instance instanceof org.springframework.cloud.netflix.eureka.EurekaServiceInstance eureka
+            ? eureka.getInstanceInfo().getStatus().name()
+            : null);
   }
 
   /**

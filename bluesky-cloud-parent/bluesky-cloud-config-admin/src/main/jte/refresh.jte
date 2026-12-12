@@ -3,10 +3,12 @@
 @import io.github.luversof.cloud.config.admin.RefreshService.Mode
 @import io.github.luversof.cloud.config.admin.RefreshService.Result
 @import io.github.luversof.cloud.config.admin.RefreshService.Snapshot
+@import io.github.luversof.cloud.config.admin.RefreshService.Status
 @import java.util.List
 @param List<Instance> instances
 @param List<Result> results
 @param List<Snapshot> snapshots
+@param java.util.Map<String, Status> statuses = java.util.Map.of()
 @param Mode mode
 @param List<String> chosen = java.util.List.of()
 @param String notice = null
@@ -21,7 +23,7 @@
 	<template data-read-failed>@template._components.alert(message = "설정을 읽지 못했습니다. 설정 다시 조회를 눌러 주세요.", cssClass = "")</template>
 	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
-	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "")));}
+	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "") + (instance.status() == null || instance.status().equals("UP") ? "" : " · " + instance.status())));}
 	!{var readKeys = snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList());}
 	<%-- 단계 순서대로 위에서 아래로만 흐른다: 고르기 → 조회 → 요청 → 결과 --%>
 	<div class="flex flex-col gap-4">
@@ -46,8 +48,22 @@
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
 		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", help = "refresh 요청은 체크한 서비스에만 갑니다. 설정을 읽은 곳은 처음부터 체크되어 있고, 읽지 못한 곳은 빠져 있습니다.", body = @`<div data-snapshots>
-			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ".")}</p></div>
-			@for(var snapshot : snapshots)
+			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@if(results == null)<button type="button" class="btn btn-xs whitespace-nowrap" data-pick-pending title="바뀔 값이 있는 곳만 refresh 요청에 넣습니다">바뀔 값 있는 곳만 체크</button>@endif@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ".")}</p></div>
+			@for(int index = 0; index < snapshots.size(); index++)
+				!{var snapshot = snapshots.get(index);}
+				!{var serviceId = snapshot.instance().serviceId();}
+				@if(index == 0 || !snapshots.get(index - 1).instance().serviceId().equals(serviceId))
+					<%-- 서비스마다 머리줄: 등록된 인스턴스 수와 그중 고른 수, 빌드가 섞였는지(배포 중) --%>
+					!{var registered = instances.stream().filter(instance -> instance.serviceId().equals(serviceId)).count();}
+					!{var pickedCount = snapshots.stream().filter(other -> other.instance().serviceId().equals(serviceId)).count();}
+					!{var builds = snapshots.stream().filter(other -> other.instance().serviceId().equals(serviceId)).map(other -> statuses.get(other.instance().key())).filter(java.util.Objects::nonNull).map(Status::build).filter(java.util.Objects::nonNull).distinct().count();}
+					<div class="flex flex-wrap items-center gap-2 mt-3 mb-1 text-sm" data-service-head="${serviceId}">
+						<span class="font-medium">${serviceId}</span>
+						<span class="hint">등록 인스턴스 ${registered}개@if(pickedCount < registered) 중 ${pickedCount}개를 골랐습니다@endif</span>
+						@if(builds > 1)<span class="badge badge-sm badge-warning" title="같은 서비스인데 인스턴스마다 빌드가 다릅니다. 배포가 끝나지 않았을 수 있습니다">빌드 ${builds}가지 섞임</span>@endif
+					</div>
+				@endif
+				!{var status = statuses.get(snapshot.instance().key());}
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
 					<summary class="text-sm cursor-pointer">@if(results == null)<input type="checkbox" class="checkbox checkbox-sm mr-2 align-middle" aria-label="refresh 요청에 넣기" title="refresh 요청에 넣기" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${snapshot.ok()}">@endif<span class="text-xs font-medium">${snapshot.instance().serviceId()}</span> <span class="hint mono">${snapshot.instance().uri().replaceFirst("^http://", "")}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
 						@if(snapshot.ok())<span class="hint whitespace-nowrap">키 ${snapshot.properties().size()}개</span>
@@ -62,7 +78,19 @@
 							</span>
 						@elseif(snapshot.ok() && snapshot.pendingError() == null)
 							<span class="hint block mt-1 ml-10">config server 를 쓰지 않음</span>
-						@endif</summary>
+						@endif
+						<%-- 인스턴스 상황: Eureka 상태 · health · 빌드 · 떠 있는 시간 · pod --%>
+						<span class="hint flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 ml-10" data-instance-status>
+							@if(snapshot.instance().status() != null)<span title="Eureka 에 등록된 상태">Eureka <span class="badge badge-xs ${snapshot.instance().status().equals("UP") ? "badge-success" : "badge-warning"}">${snapshot.instance().status()}</span></span>@endif
+							@if(status != null && status.error() == null)
+								@if(status.health() != null)<span title="/actuator/health">health <span class="badge badge-xs ${status.health().equals("UP") ? "badge-success" : "badge-error"}">${status.health()}</span></span>@endif
+								@if(status.build() != null)<span title="${status.buildTime() == null ? "/actuator/info 의 build" : "빌드 시각 " + status.buildTime()}">빌드 <span class="mono text-base-content">${status.build()}</span></span>@endif
+								@if(status.uptime() != null)<span title="앱이 뜬 뒤 지난 시간. 설정을 바꾼 뒤에 뜬 인스턴스는 refresh 하지 않아도 새 설정을 읽었습니다">떠 있는 시간 <span class="text-base-content">${status.uptime()}</span></span>@endif
+								@if(status.podName() != null)<span title="${status.node() == null ? "k8s pod" : "노드 " + status.node()}">pod <span class="mono text-base-content">${status.podName()}</span></span>@endif
+							@elseif(status != null)
+								<span class="text-warning" title="${status.error()}">상황(health · info · uptime)을 읽지 못했습니다</span>
+							@endif
+						</span></summary>
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">
 							<input type="search" class="input input-sm w-full max-w-sm" placeholder="키, 값 검색" autocomplete="off" aria-label="${snapshot.instance().uri()} 설정 검색" data-prop-filter>

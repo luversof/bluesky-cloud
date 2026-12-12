@@ -50,7 +50,13 @@ class RefreshServiceTests {
                           + (refreshed ? "p2" : "p1")
                           + "\"}}},{\"name\":\"configserver:board\",\"properties\":{\"a.key\":{\"value\":\"cfg-a\"},\"c.key\":{\"value\":\"old-c\"},\"d.key\":{\"value\":\"same\"}}}"
                           + ",{\"name\":\"low\",\"properties\":{\"a.key\":{\"value\":\"lost\"},\"b.key\":{\"value\":1},\"spring.application.name\":{\"value\":\"board\"}}}]}"
-                      : "[\"b.key\",\"a.key\",\"db.password\"]";
+                      : path.endsWith("/health")
+                          ? "{\"status\":\"UP\"}"
+                          : path.endsWith("/info")
+                              ? "{\"build\":{\"version\":\"1.0\",\"buildNumber\":\"7\",\"time\":\"2026-01-01T00:00:00Z\"},\"kubernetes\":{\"podName\":\"board-abc\",\"nodeName\":\"node-1\"}}"
+                              : path.endsWith("/metrics/process.uptime")
+                                  ? "{\"measurements\":[{\"statistic\":\"VALUE\",\"value\":93784.5}]}"
+                                  : "[\"b.key\",\"a.key\",\"db.password\"]";
           var body = json.getBytes(StandardCharsets.UTF_8);
           exchange.getResponseHeaders().add("Content-Type", "application/json");
           exchange.sendResponseHeaders(200, body.length);
@@ -225,6 +231,35 @@ class RefreshServiceTests {
             new RefreshService.Change("db.password", null, null, true, true));
 
     assertThat(results.get(1).ok()).as("연결이 안 되는 인스턴스는 실패로 남고 나머지를 막지 않는다").isFalse();
+  }
+
+  @Test
+  void statusesReadHealthBuildUptimeAndPod() {
+    var statuses = service.statuses(Set.of("board-service/board-1", "gate-service/gate-2"));
+
+    var board = statuses.get("board-service/board-1");
+    assertThat(board.health()).isEqualTo("UP");
+    assertThat(board.build()).isEqualTo("1.0 #7");
+    assertThat(board.uptime()).as("93784초 = 1일 2시간 3분").isEqualTo("1일 2시간");
+    assertThat(board.podName()).isEqualTo("board-abc");
+    assertThat(board.node()).isEqualTo("node-1");
+    assertThat(board.error()).isNull();
+    assertThat(statuses.get("gate-service/gate-2").error())
+        .as("연결이 안 되는 인스턴스는 셋 다 못 읽어 error 로 남고 나머지를 막지 않는다")
+        .isNotNull();
+    assertThat(received).as("refresh 를 보내지 않는다").noneMatch(line -> line.startsWith("POST"));
+  }
+
+  @Test
+  void uptimeIsShownInTheLargestTwoUnits() {
+    assertThat(status(45.9).uptime()).isEqualTo("45초");
+    assertThat(status(125.0).uptime()).isEqualTo("2분");
+    assertThat(status(7500.0).uptime()).isEqualTo("2시간 5분");
+    assertThat(status(null).uptime()).isNull();
+  }
+
+  private static RefreshService.Status status(Double uptime) {
+    return new RefreshService.Status("k", null, null, null, null, uptime, null, null, null);
   }
 
   @Test
