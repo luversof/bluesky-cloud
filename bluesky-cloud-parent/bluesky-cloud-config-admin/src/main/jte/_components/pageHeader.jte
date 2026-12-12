@@ -28,7 +28,8 @@
 		@endif
 	</div>
 	@if(actions != null)
-		<%-- max-w-full: 동작이 많으면 이 칸 안에서 줄을 바꾼다 - shrink-0 만이면 한 줄 폭 그대로 화면을 밀었다(gate 2026-12-02) --%>
-		<div class="flex shrink-0 max-w-full flex-wrap items-center gap-2">${actions}</div>
+		<%-- max-w-full: 동작이 많으면 이 칸 안에서 줄을 바꾼다 - shrink-0 만이면 한 줄 폭 그대로 화면을 밀었다(gate 2026-12-02).
+		     ml-auto: 설명이 길어 제목 아래로 내려가도 오른쪽 끝에 둔다(내려가면 왼쪽에 붙어 config-admin 단추가 자리를 옮겼다, 2026-12-12) --%>
+		<div class="ml-auto flex shrink-0 max-w-full flex-wrap items-center gap-2">${actions}</div>
 	@endif
 </div>
