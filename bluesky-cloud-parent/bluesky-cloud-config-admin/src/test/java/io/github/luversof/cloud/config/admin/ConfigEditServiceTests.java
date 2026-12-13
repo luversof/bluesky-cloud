@@ -48,6 +48,56 @@ class ConfigEditServiceTests {
   }
 
   @Test
+  void stageOverridesKeepsOnlyLinesThatDifferFromWhatTheServiceUses() {
+    // 대상에는 모듈 아닌 키 하나와 module-names 만, 나머지 모듈 값은 앱 jar 에서 온다(live)
+    service.stageText(PROJECT, "other=1\nbluesky-boot.core.module-names=x\n");
+    var live =
+        java.util.Map.of(
+            "bluesky-boot.core.module-names", "x",
+            "bluesky-boot.web.domain.modules.x.web", "https://a.example.com",
+            "bluesky-boot.locale.default-locale", "en");
+    java.util.function.Predicate<String> isModule = key -> key.startsWith("bluesky-boot.");
+
+    service.stageOverrides(
+        PROJECT,
+        "bluesky-boot.core.module-names=x,y\n"
+            + "bluesky-boot.web.domain.modules.x.web=https://a.example.com\n"
+            + "bluesky-boot.locale.default-locale=ko\n",
+        live,
+        isModule);
+
+    // 바꾼 줄(locale) · 이미 대상에 있던 줄(module-names)만 들어가고, live 와 같은 줄(web)은 넣지 않는다
+    assertThat(service.text(PROJECT))
+        .isEqualTo(
+            "bluesky-boot.core.module-names=x,y\nbluesky-boot.locale.default-locale=ko\nother=1\n");
+
+    // 대상에 있던 줄을 지우면 대상에서 빠져 원래 출처의 값으로 돌아간다
+    service.stageOverrides(
+        PROJECT,
+        "bluesky-boot.web.domain.modules.x.web=https://a.example.com\n"
+            + "bluesky-boot.locale.default-locale=ko\n"
+            + "bluesky-boot.core.module-names=x\n",
+        live,
+        isModule);
+    assertThat(service.text(PROJECT))
+        .isEqualTo(
+            "bluesky-boot.core.module-names=x\nbluesky-boot.locale.default-locale=ko\nother=1\n");
+
+    // jar 에서만 오는 값은 지울 수 없다 · 모듈 아닌 키는 쓸 수 없다
+    assertThatThrownBy(() ->
+            service.stageOverrides(PROJECT, "bluesky-boot.core.module-names=x\n", live, isModule))
+        .hasMessageContaining("지울 수 없습니다");
+    assertThatThrownBy(() ->
+            service.stageOverrides(
+                PROJECT,
+                "datasource.url=u\nbluesky-boot.web.domain.modules.x.web=https://a.example.com\n"
+                    + "bluesky-boot.locale.default-locale=ko\n",
+                live,
+                isModule))
+        .hasMessageContaining("모듈 설정만");
+  }
+
+  @Test
   void textShowsLiveValuesAsLines() {
     assertThat(service.text(PROJECT)).isEqualTo("a=1\nb=2\n");
   }

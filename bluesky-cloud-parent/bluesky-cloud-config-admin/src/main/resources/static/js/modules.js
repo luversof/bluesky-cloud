@@ -1,5 +1,5 @@
-// 모듈 구성 판(_components/ui/modulePanel): 편집기 글을 고치면 모듈 구성을 다시 계산하고, bluesky-boot 키 · 값을 자동완성한다.
-// Properties 편집(edit.jte, 대상의 글 - 공통 설정 · Bundle 을 깔아 계산)과 모듈 미리보기(modules.jte, 저장 없음)가 같이 쓴다.
+// Pod Properties 편집(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
+// 떠 있는 서비스를 불러오면 그 서비스 전용 대상에 저장할 수 있다(저장 막대). 그 밖의 출처 · 직접 쓰기는 보기만 한다.
 document.addEventListener("DOMContentLoaded", () => {
 	const form = document.querySelector("[data-module-form]");
 	const area = form.querySelector("[data-module-text]");
@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	const source = form.querySelector("[data-module-source]");
 	const own = form.querySelector("[data-module-own]");
 	const runner = form.elements.runner;
-	// 줄 칠하기(js/editor-lines.js): 운영 값(대상) · 불러온 설정과 다르게 새로 쓰거나 고친 줄. Properties 편집에서는 config-layers.js 와 한 벌을 같이 쓴다
+	// 줄 칠하기(js/editor-lines.js): 운영 값(대상) · 불러온 설정과 다르게 새로 쓰거나 고친 줄
 	const lines = editorLines(area);
 	// say: 잘못 · 실패(빨강), tell: 해낸 일(초록). 하나를 띄우면 다른 하나는 내린다
 	const notice = form.querySelector("[data-alert=module-notice]");
@@ -142,26 +142,43 @@ document.addEventListener("DOMContentLoaded", () => {
 		search();
 		keepInUrl("q", filter.value.trim());
 	});
-	// 저장 단추(Properties 편집의 바뀐 점 미리보기)만 보낸다. Enter 따위로 폼이 보내지지 않게 한다
+	// 저장 단추(서비스를 불러온 Pod Properties 편집)만 보낸다. Enter 따위로 폼이 보내지지 않게 한다
 	form.addEventListener("submit", (event) => {
 		if (event.submitter?.dataset.moduleSave === undefined) event.preventDefault();
 	});
 	form.elements.profiles.addEventListener("input", previewSoon);
 
-	// 기존 설정 불러오기(모듈 미리보기에만 있다) ------------------------------
+	// 기존 설정 불러오기 ---------------------------------------------------
 	let loadedText = "";
-	let picked = source?.value ?? "";
-	const load = async () => {
+	let picked = source.value;
+	// 저장 막대: 저장할 수 있는 서비스(전용 대상을 읽는)를 불러왔을 때만. 대상은 서버가 서비스 설정으로 다시 정한다
+	const saveBar = form.querySelector("[data-module-save-bar]");
+	const saveTo = (service, target) => {
+		form.elements.service.value = target ? service : "";
+		form.querySelector("[data-module-target]").textContent = target ?? "";
+		saveBar.hidden = !target;
+	};
+	// keepText: 저장이 막혀 쓰던 글로 다시 열린 화면 - 글은 두고 기준(초록 띠) · 저장 대상만 다시 읽는다
+	const load = async (keepText = false) => {
 		say("");
+		saveTo("", null);
 		source.setAttribute("aria-busy", "true");
 		try {
 			const loaded = await (await request(sourceUrl(source.value))).json();
 			if (loaded.error) throw new Error(loaded.error);
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
-			area.value = loadedText = loaded.text;
-			if (area.dataset.original === undefined) lines.setOriginal(loadedText);
+			loadedText = loaded.text;
+			lines.setOriginal(loadedText);
+			if (!keepText) {
+				area.value = loadedText;
+				area.scrollTop = area.scrollLeft = 0;
+			}
 			form.elements.profiles.value = loaded.profiles;
-			area.scrollTop = area.scrollLeft = 0;
+			if (source.value.startsWith("service:")) {
+				saveTo(source.value.slice("service:".length), loaded.target);
+				if (loaded.note) say(loaded.note);
+			}
+			lines.paint();
 			preview();
 		} catch (error) {
 			say(`설정을 불러오지 못했습니다: ${error.message}`);
@@ -177,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		return `/modules/${kind}?${query}`;
 	};
 	const countSources = () =>
-		[...(source?.options ?? [])].filter((option) => option.value !== "").forEach(async (option) => {
+		[...source.options].filter((option) => option.value !== "").forEach(async (option) => {
 			try {
 				const loaded = await (await request(sourceUrl(option.value))).json();
 				const count = loaded.error ? 0 : loaded.text.split("\n").length - 1;
@@ -187,7 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				// 수를 못 붙여도 고르면 까닭이 나온다
 			}
 		});
-	source?.addEventListener("change", () => {
+	source.addEventListener("change", () => {
 		if (source.value !== "" && area.value.trim() !== "" && area.value !== loadedText && !confirm("쓰던 내용을 불러온 설정으로 바꿀까요?")) {
 			source.value = picked;
 			return;
@@ -196,11 +213,11 @@ document.addEventListener("DOMContentLoaded", () => {
 		keepInUrl("source", picked);
 		showEdit();
 		if (picked !== "") load();
+		else saveTo("", null);
 	});
-	// Properties 대상을 불러오면 그 대상의 Properties 편집으로 고치러 갈 수 있다
+	// Config Properties 대상을 불러오면 그 대상의 Config Properties 편집으로 고치러 갈 수 있다
 	const editLink = form.querySelector("[data-module-edit]");
 	const showEdit = () => {
-		if (!editLink) return;
 		editLink.hidden = !picked.startsWith("properties:");
 		editLink.href = `/edit?${picked.slice("properties:".length)}`;
 	};
@@ -410,7 +427,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	// 모듈 복사 -----------------------------------------------------------
 	// 그 모듈의 줄(…modules.{이름}.…)을 새 이름으로 한 벌 더 쓰고 module-names 에 새 이름을 넣는다.
-	// 글에 있는 줄만 복사한다(Properties 편집이면 공통 설정 · Bundle 에서 온 값은 그대로 물려받는다)
+	// 글에 있는 줄만 복사한다
 	const MODULE_NAMES = "bluesky-boot.core.module-names";
 	result.addEventListener("click", (event) => {
 		const button = event.target.closest("[data-module-copy]");
@@ -450,7 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			return;
 		}
 		// 비어 있으면 Tab 으로 흐리게 보이는 예시를 그대로 채운다
-		if (event.key === "Tab" && !event.shiftKey && !isOpen() && area.value === "" && area.placeholder) {
+		if (event.key === "Tab" && !event.shiftKey && !isOpen() && area.value === "") {
 			event.preventDefault();
 			insert(area.placeholder, 0, 0);
 			close();
@@ -487,7 +504,6 @@ document.addEventListener("DOMContentLoaded", () => {
 	loadMetadata();
 	countSources();
 	lines.paint();
-	// Properties 편집(대상): 쓴 것이 없어도 공통 설정 · Bundle 을 깐 모습을 보인다
-	if (picked !== "") load();
-	else if (area.value.trim() !== "" || form.elements.application) preview();
+	if (source.value !== "") load(area.value.trim() !== "");
+	else if (area.value.trim() !== "") preview();
 });

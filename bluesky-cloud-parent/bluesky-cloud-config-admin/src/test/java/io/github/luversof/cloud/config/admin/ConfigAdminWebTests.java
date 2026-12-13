@@ -123,8 +123,6 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-publish\"")))
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-status\"")))
         .andExpect(content().string(containsString("<script src=\"/js/editor-lines.js\"")))
-        // 모듈 구성 계산(POST)이 폼을 그대로 보낸다: 토큰이 없으면 403
-        .andExpect(content().string(stringContainsInOrder("data-module-form", "name=\"_csrf\"")))
         // 모듈 복사 같은 해낸 일은 오류(빨강)가 아니라 초록 안내로 알린다
         .andExpect(
             content()
@@ -132,7 +130,7 @@ class ConfigAdminWebTests {
                     stringContainsInOrder(
                         "alert-success", "role=\"status\" data-alert=\"module-notice\"")));
     mvc.perform(post("/modules/preview").param("text", "# 주석\n").with(ALLOWED).with(csrf()))
-        .andExpect(content().string(containsString("설정을 쓰거나 기존 설정을 불러오면")));
+        .andExpect(content().string(containsString("왼쪽에 설정을 쓰거나")));
     mvc.perform(post("/modules/preview").param("text", "a=1\nbroken").with(ALLOWED).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")));
@@ -141,47 +139,33 @@ class ConfigAdminWebTests {
   }
 
   @Test
-  void propertiesEditorShowsTheModulePanel() throws Exception {
-    mvc.perform(
-            post("/stage")
-                .param("application", "module-test")
-                .param("label", "master")
-                .param("text", "greeting=hi\nbluesky-boot.core.module-names=a\n")
-                .with(ALLOWED)
-                .with(csrf()))
-        .andExpect(redirectedUrl("/diff?application=module-test&profile=&label=master"));
-    // 모듈 구성은 Properties 편집기 옆 판에서 본다: 편집기 글 전체가 판의 입력이고 저장은 Properties 의 /stage 하나
-    mvc.perform(get("/edit?application=module-test&label=master").with(ALLOWED))
+  void podPropertiesSavesOnlyForARunningServiceThatReadsItsOwnTarget() throws Exception {
+    // 서비스를 불러와야 저장할 수 있다: 저장 막대는 처음엔 숨기고, 저장 대상은 서버가 서비스 설정으로 정한다
+    mvc.perform(get("/modules").with(ALLOWED))
         .andExpect(status().isOk())
         .andExpect(
             content()
                 .string(
                     stringContainsInOrder(
-                        "action=\"/stage\"",
-                        "data-module-form",
-                        "data-module-text>bluesky-boot.core.module-names=a\ngreeting=hi",
-                        "data-module-save",
-                        "data-module-result",
-                        "<script src=\"/js/modules.js\"")))
-        .andExpect(content().string(containsString("name=\"runner\"")))
-        .andExpect(content().string(not(containsString("/modules?application"))))
-        // 단계 2 는 대상의 바뀐 점 · 반영
-        .andExpect(
-            content()
-                .string(
-                    containsString(
-                        "<a href=\"/diff?application=module-test&amp;profile=&amp;label=master\"><b>2</b>")));
-    // 예전 모듈 편집 주소(대상을 단 /modules)는 그 대상의 Properties 편집으로 간다
+                        "action=\"/modules/stage\"",
+                        "name=\"_csrf\"",
+                        "name=\"service\"",
+                        "data-module-save-bar hidden")))
+        .andExpect(content().string(containsString("<b>2</b>Pod Properties 편집")));
+    // 예전 모듈 편집 주소(대상을 단 /modules)는 그 대상의 Config Properties 편집으로 간다
     mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
         .andExpect(redirectedUrl("/edit?application=module-test&profile=&label=master"));
+    // 떠 있지 않은 서비스에는 저장하지 않고 쓰던 글 그대로 까닭을 보인다
     mvc.perform(
             post("/modules/stage")
-                .param("application", "module-test")
-                .param("label", "master")
+                .param("service", "NOT-RUNNING-SERVICE")
                 .param("text", "bluesky-boot.core.module-names=a\n")
                 .with(ALLOWED)
                 .with(csrf()))
-        .andExpect(status().is4xxClientError());
+        .andExpect(status().isBadRequest())
+        .andExpect(content().string(containsString("NOT-RUNNING-SERVICE 가 떠 있지 않습니다")))
+        .andExpect(
+            content().string(containsString("data-module-text>bluesky-boot.core.module-names=a")));
   }
 
   @Test

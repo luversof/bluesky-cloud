@@ -112,6 +112,50 @@ public class ConfigEditService {
     stage(target, parse(text));
   }
 
+  /**
+   * Pod Properties 편집: 서비스가 실제로 쓰는 값(live, 앱 jar · 공통 설정 포함)에서 시작해 고친 글을 그 서비스 전용 대상(target)의 초안으로
+   * 둔다. 대상에는 live 와 다른 줄과 이미 대상에 있던 줄만 넣는다(나머지는 원래 출처의 값을 그대로 받는다). 글에서 지운 줄은 대상에서 빼서 원래 출처의 값으로
+   * 돌아간다. 모듈 설정이 아닌 대상의 키는 그대로 둔다.
+   *
+   * @throws IllegalArgumentException 글을 읽을 수 없거나, 모듈 설정이 아닌 키가 있거나, 다른 출처에서만 오는 값을 지웠을 때. 초안은 그대로다.
+   */
+  @Transactional
+  public void stageOverrides(
+      ConfigTarget target,
+      String text,
+      Map<String, String> live,
+      java.util.function.Predicate<String> isModule) {
+    var written = parse(text);
+    written.keySet().stream()
+        .filter(isModule.negate())
+        .findFirst()
+        .ifPresent(key -> {
+          throw new IllegalArgumentException(
+              "Pod Properties 편집에서는 bluesky-boot 모듈 설정만 쓸 수 있습니다: " + key);
+        });
+    var current = afterPublish(target);
+    live.keySet().stream()
+        .filter(isModule)
+        .filter(key -> !written.containsKey(key) && !current.containsKey(key))
+        .findFirst()
+        .ifPresent(key -> {
+          throw new IllegalArgumentException(
+              key + " 는 앱 jar 나 공통 설정에서 오는 값이라 여기서 지울 수 없습니다. 값을 바꿔 쓰세요.");
+        });
+    var desired = new LinkedHashMap<String, String>();
+    current.forEach((key, value) -> {
+      if (!isModule.test(key)) {
+        desired.put(key, value);
+      }
+    });
+    written.forEach((key, value) -> {
+      if (current.containsKey(key) || !value.equals(live.get(key))) {
+        desired.put(key, value);
+      }
+    });
+    stage(target, desired);
+  }
+
   private void stage(ConfigTarget target, Map<String, String> desired) {
     var live = values("config_property", target);
     discard(target);

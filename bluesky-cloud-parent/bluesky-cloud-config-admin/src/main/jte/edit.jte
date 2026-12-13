@@ -14,7 +14,6 @@
 @param java.util.List<io.github.luversof.cloud.config.admin.BundleService.Change> bundleHistory
 @param java.util.List<String> labels
 @param java.util.List<io.github.luversof.cloud.config.admin.CipherService.Decrypted> decrypted
-@param java.util.List<io.github.luversof.cloud.config.admin.PreviewService.Runner> runners
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var lineCount = text.isEmpty() ? 0 : text.split("\n").length;}
 @template._components.ui.layout(title = target.displayName(), content = @`
@@ -146,29 +145,18 @@
 			<span class="hint">- 이 화면에서 고치는 출처입니다. 위의 모든 출처보다 우선하며, 위 값을 덮어쓰는 줄은 색으로 표시합니다.</span>
 			<span class="badge badge-sm badge-primary ml-auto">편집 중</span>
 		</summary>
-		<%-- 편집기 옆 모듈 구성 판(_components/ui/modulePanel, js/modules.js): 글의 bluesky-boot 설정에 공통 설정 · Bundle 을 깔아 모듈마다 적용될 값.
-		     bluesky-boot 키 자동완성 · 모듈 복사도 이 편집기에서 한다 --%>
-		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3" data-module-form>
+		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3">
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
-			<input type="hidden" name="profiles" value="${target.profileKey()}">
-			@template._components.alert(hook = "module-message", hidden = true, cssClass = "")
-			@template._components.alert(hook = "module-notice", tone = "success", hidden = true, cssClass = "")
-			<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
-				<div class="flex flex-col gap-3 min-w-0">
-					<div class="relative" data-module-editor>
-						<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
-						<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
-							spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="${target.displayName()} 설정" aria-autocomplete="list" aria-controls="module-suggest" data-original="${original}" data-target-text="${target.application()}${target.profile() == null ? "" : "-" + target.profile()}" data-module-text>${text}</textarea>
-						<ul id="module-suggest" class="combobox-list module-suggest" role="listbox" aria-label="후보" data-module-suggest hidden></ul>
-					</div>
-					<div class="flex flex-wrap items-center gap-2">
-						<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다. bluesky-boot 키 · 값은 치면 후보가 뜹니다(Ctrl+Space). <span class="config-edited">초록 띠</span>는 운영 값과 다르게 새로 쓰거나 고친 줄입니다.</span>
-						<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
-						<button type="submit" class="btn btn-sm btn-primary" data-module-save>바뀐 점 미리보기</button>
-					</div>
-				</div>
-				@template._components.ui.modulePanel(runners = runners)
+			<div class="relative">
+				<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
+				<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
+					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-original="${original}" data-target-text="${target.application()}${target.profile() == null ? "" : "-" + target.profile()}">${text}</textarea>
+			</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다. <span class="config-edited">초록 띠</span>는 운영 값과 다르게 새로 쓰거나 고친 줄입니다.</span>
+				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
+				<button type="submit" class="btn btn-sm btn-primary">바뀐 점 미리보기</button>
 			</div>
 		</form>
 	</details>
@@ -182,7 +170,6 @@
 	</div>`)
 	<script src="/js/editor-lines.js" defer></script>
 	<script src="/js/config-layers.js" defer></script>
-	<script src="/js/modules.js" defer></script>
 	@template._components.card(title = "값 암호화", cssClass = "mt-4", help = "{cipher} 값은 config server 가 복호화해 평문으로 내려줍니다(예전 방식). {text} 값은 암호문 그대로 내려가고 앱의 bluesky-boot-crypto 가 복호화합니다. 새 비밀값은 {text} 로 넣으세요.", body = @`<p class="hint mb-3">${"비밀값은 앱이 직접 복호화하는 {text} 형식으로 넣습니다. 평문을 입력하면 위 글에 붙여 넣을 암호문을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 복호화할 수 있습니다."}</p>
 		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">
 			@template._components.ui.targetFields(target = target)

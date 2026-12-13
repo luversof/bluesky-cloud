@@ -314,8 +314,12 @@ public class RefreshService {
                   return null;
                 }
                 var request = configRequest(env);
+                // 앱은 이름 여럿을 쉼표로 이어 묻는다(bluesky-project,{앱 이름} - 공통 다음에 앱 전용 대상)
                 var named =
-                    names.contains(ConfigDirectory.COMMON) || names.contains(request.application());
+                    names.contains(ConfigDirectory.COMMON)
+                        || java.util.Arrays.stream(request.application().split(","))
+                            .map(String::trim)
+                            .anyMatch(names::contains);
                 var profiled =
                     profile == null || List.of(request.profile().split(",")).contains(profile);
                 var labeled =
@@ -803,8 +807,16 @@ public class RefreshService {
         values, fromConfigServer, usesConfigServer, profiles == null ? List.of() : profiles, names);
   }
 
-  /** 떠 있는 서비스의 Environment 에서 이긴 값과 켠 profile. */
-  public record ServiceEnvironment(Map<String, String> values, List<String> profiles) {}
+  /**
+   * 떠 있는 서비스의 Environment 에서 이긴 값과 켠 profile.
+   *
+   * @param own 이 서비스 전용 config 대상({@code spring.application.name} / 켠 profile 하나 / label). config
+   *     server 를 안 쓰거나 이름을 모르면 null. profile 이 여럿이면 profile 없음
+   * @param readsOwn 서비스가 own 을 실제로 config server 에 묻는가({@code spring.cloud.config.name} 에 앱 이름이
+   *     있는가)
+   */
+  public record ServiceEnvironment(
+      Map<String, String> values, List<String> profiles, ConfigTarget own, boolean readsOwn) {}
 
   /**
    * 서비스 인스턴스 하나의 {@code /actuator/env} 를 읽는다.
@@ -821,7 +833,22 @@ public class RefreshService {
       var env = readEnv(instance);
       var values = new java.util.TreeMap<String, String>();
       env.winners().forEach((key, property) -> values.put(key, property.value()));
-      return new ServiceEnvironment(values, env.activeProfiles());
+      var app = values.get("spring.application.name");
+      ConfigTarget own = null;
+      var readsOwn = false;
+      if (app != null && !app.isBlank() && env.usesConfigServer()) {
+        var request = configRequest(env);
+        var profiles = request.profile().split(",");
+        // profile 붙은 값이 profile 없는 값보다 앞서므로 공통 bluesky-project-{profile} 을 이기려면 같은 profile 로 둔다
+        var profile =
+            profiles.length == 1 && !"default".equals(profiles[0].trim()) ? profiles[0] : null;
+        own = new ConfigTarget(app, profile, request.label());
+        readsOwn =
+            java.util.Arrays.stream(request.application().split(","))
+                .map(String::trim)
+                .anyMatch(app.trim()::equals);
+      }
+      return new ServiceEnvironment(values, env.activeProfiles(), own, readsOwn);
     } catch (Exception exception) {
       throw new IllegalStateException(envFailure(exception), exception);
     }

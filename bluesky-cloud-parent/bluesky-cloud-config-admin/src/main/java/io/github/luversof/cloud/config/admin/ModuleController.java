@@ -15,16 +15,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
- * 모듈 구성 판(모듈 미리보기 화면 · Properties 편집 화면): 편집기에 쓴 bluesky-boot 설정으로 모듈 구성이 어떻게 되는지 Preview Runner 로
- * 계산해 보인다. 저장은 Properties 편집이 한다.
+ * Pod Properties 편집: 떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정(앱 jar · 공통 설정 포함)을 불러와 고치고, 모듈 구성이 어떻게 되는지
+ * Preview Runner 로 계산해 오른쪽에 보인다. 저장하면 그 서비스 전용 config 대상({앱 이름} / profile / label)의 초안이 된다.
+ * Properties 대상을 불러오거나 직접 쓰면 보기만 한다.
  */
 @Controller
 public class ModuleController {
 
   private static final String PREFIX = "bluesky-boot.";
 
-  /** 불러온 설정. error 가 있으면 나머지는 비어 있다. */
-  public record Loaded(String text, String profiles, String error) {}
+  /**
+   * 불러온 설정. error 가 있으면 나머지는 비어 있다.
+   *
+   * @param target 저장할 서비스 전용 대상의 이름(화면 표시용). 저장할 수 없으면 null
+   * @param note 저장할 수 없는 까닭(서비스일 때만)
+   */
+  public record Loaded(String text, String profiles, String target, String note, String error) {
+    static Loaded failed(String error) {
+      return new Loaded(null, null, null, null, error);
+    }
+  }
 
   /** 자동완성 키. error 가 있으면 목록은 비어 있다. */
   public record MetadataResult(List<PreviewService.Metadata> properties, String error) {}
@@ -43,8 +53,8 @@ public class ModuleController {
   }
 
   /**
-   * source 는 화면이 열리며 불러올 설정(주소에 남는다). 대상(application)을 달고 오면 그 대상의 Properties 편집으로 보낸다: 대상의 설정은 그
-   * 화면이 같은 모듈 구성 판으로 고친다(예전 모듈 편집 주소).
+   * source 는 화면이 열리며 불러올 설정(주소에 남는다). 대상(application)을 달고 오면(예전 모듈 편집 주소) 그 대상의 Config Properties
+   * 편집으로 보낸다.
    */
   @GetMapping("/modules")
   public String modules(
@@ -56,7 +66,52 @@ public class ModuleController {
     if (application != null) {
       return "redirect:/edit?" + new ConfigTarget(application, profile, label).query();
     }
+    return modulesView(source, "", null, model);
+  }
+
+  /** 저장: 서비스 전용 대상의 초안으로 두고 바뀐 점을 보여 준다. 대상은 화면이 아니라 서비스의 설정으로 다시 정한다. */
+  @PostMapping("/modules/stage")
+  public String stage(
+      @RequestParam String service,
+      @RequestParam String text,
+      @RequestParam(required = false) String runner,
+      Model model,
+      jakarta.servlet.http.HttpServletResponse response) {
+    ConfigTarget target;
+    try {
+      var environment = refreshService.environment(service);
+      target = saveTarget(environment);
+      var isModule = moduleKey(runner);
+      editService.stageOverrides(target, text, live(environment.values(), isModule), isModule);
+    } catch (IllegalArgumentException | IllegalStateException exception) {
+      response.setStatus(org.springframework.http.HttpStatus.BAD_REQUEST.value());
+      return modulesView("service:" + service, text, exception.getMessage(), model);
+    }
+    return "redirect:/diff?" + target.query();
+  }
+
+  /**
+   * 서비스가 읽는 전용 대상.
+   *
+   * @throws IllegalStateException 서비스가 전용 대상을 읽지 않을 때
+   */
+  private static ConfigTarget saveTarget(RefreshService.ServiceEnvironment environment) {
+    if (environment.own() == null) {
+      throw new IllegalStateException("이 서비스는 config server 를 쓰지 않아 저장할 곳이 없습니다.");
+    }
+    if (!environment.readsOwn()) {
+      throw new IllegalStateException(
+          "이 서비스는 아직 전용 대상("
+              + environment.own().application()
+              + ")을 읽지 않습니다. 앱의 spring.cloud.config.name 에 앱 이름을 넣고 다시 배포해야 저장할 수 있습니다.");
+    }
+    return environment.own();
+  }
+
+  private String modulesView(String source, String text, String error, Model model) {
     model.addAttribute("source", source);
+    model.addAttribute("text", text);
+    model.addAttribute("error", error);
     model.addAttribute("runners", previewService.runners());
     model.addAttribute(
         "services",
@@ -79,16 +134,30 @@ public class ModuleController {
     }
   }
 
-  /** 떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정. */
+  /**
+   * 떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정. 전용 대상에 반영 안 한 초안이 있으면 그 값을 얹어 이어서 고친다. 저장할 수 있으면 대상 이름을, 없으면
+   * 까닭을 함께 준다.
+   */
   @GetMapping("/modules/service")
   @ResponseBody
   public Loaded service(@RequestParam String id, @RequestParam(required = false) String runner) {
     try {
       var environment = refreshService.environment(id);
+      var isModule = moduleKey(runner);
+      var values = live(environment.values(), isModule);
+      String target = null;
+      String note = null;
+      try {
+        var own = saveTarget(environment);
+        values.putAll(live(editService.afterPublish(own), isModule));
+        target = own.displayName();
+      } catch (IllegalStateException exception) {
+        note = exception.getMessage();
+      }
       return new Loaded(
-          text(environment.values(), runner), String.join(",", environment.profiles()), null);
+          text(values, runner), String.join(",", environment.profiles()), target, note, null);
     } catch (RuntimeException exception) {
-      return new Loaded(null, null, exception.getMessage());
+      return Loaded.failed(exception.getMessage());
     }
   }
 
@@ -101,9 +170,11 @@ public class ModuleController {
       return new Loaded(
           text(previewService.merged(target, editService.live(target)), runner),
           target.profile() == null ? "" : target.profile(),
+          null,
+          null,
           null);
     } catch (RuntimeException exception) {
-      return new Loaded(null, null, exception.getMessage());
+      return Loaded.failed(exception.getMessage());
     }
   }
 
@@ -122,7 +193,7 @@ public class ModuleController {
     try {
       var properties = ConfigEditService.parse(text);
       if (application != null) {
-        // Properties 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
+        // 대상을 단 계산: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
         var target = new ConfigTarget(application, profile, label);
         properties = new TreeMap<>(previewService.merged(target, properties));
         var isModule = moduleKey(runner);
@@ -151,6 +222,18 @@ public class ModuleController {
    * bluesky-boot 의 설정만 {@code key=value} 한 줄씩. connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 Runner 의
    * metadata 에 없는 갈래라 빠진다(metadata 를 못 읽으면 {@code bluesky-boot.*} 전부).
    */
+  /** 모듈 설정만(키 이름 순). */
+  private static TreeMap<String, String> live(
+      Map<String, String> values, java.util.function.Predicate<String> isModule) {
+    var result = new TreeMap<String, String>();
+    values.forEach((key, value) -> {
+      if (isModule.test(key)) {
+        result.put(key, value);
+      }
+    });
+    return result;
+  }
+
   private String text(Map<String, String> values, String runner) {
     var isModule = moduleKey(runner);
     return new TreeMap<>(values)
@@ -161,8 +244,8 @@ public class ModuleController {
   }
 
   /**
-   * 모듈 구성 판이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code bluesky-boot.*}
-   * 전부).
+   * Pod Properties 편집이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code
+   * bluesky-boot.*} 전부).
    */
   private java.util.function.Predicate<String> moduleKey(String runner) {
     var branches =
