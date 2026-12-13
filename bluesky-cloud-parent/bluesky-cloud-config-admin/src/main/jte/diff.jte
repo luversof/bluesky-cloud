@@ -5,7 +5,8 @@
 @param List<PropertyEntry> changes
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "바뀐 점 · " + target.displayName(), content = @`
-	@template._components.ui.flow(step = 2, target = target)
+	<%-- 바뀐 점 · 반영은 1(Config Properties) · 2(Pod Properties) 어느 단계에서 저장해도 거치는 곳이라 지금 단계를 칠하지 않는다 --%>
+	@template._components.ui.flow(step = 0, target = target)
 	@template._components.breadcrumb(items = io.github.luversof.cloud.config.admin.Crumb.of(target, "바뀐 점"))
 	@template._components.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.", actions = @`
 		<a class="btn btn-sm" href="/preview?${target.query()}">미리보기</a>

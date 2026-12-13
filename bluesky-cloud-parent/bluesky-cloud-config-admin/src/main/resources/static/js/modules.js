@@ -168,7 +168,8 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (loaded.error) throw new Error(loaded.error);
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
 			loadedText = loaded.text;
-			lines.setOriginal(loadedText);
+			// 기준은 앱이 지금 쓰는 값: 반영 안 한 초안 줄도 고친 줄로 칠한다
+			lines.setOriginal(loaded.original ?? loadedText);
 			if (!keepText) {
 				area.value = loadedText;
 				area.scrollTop = area.scrollLeft = 0;

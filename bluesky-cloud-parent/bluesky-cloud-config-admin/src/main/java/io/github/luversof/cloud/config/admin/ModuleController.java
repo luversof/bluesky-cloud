@@ -27,12 +27,14 @@ public class ModuleController {
   /**
    * 불러온 설정. error 가 있으면 나머지는 비어 있다.
    *
+   * @param original 고친 줄(초록 띠)을 가를 기준: 앱이 지금 쓰는 값. 반영 안 한 초안은 text 에만 얹는다. null 이면 text
    * @param target 저장할 서비스 전용 대상의 이름(화면 표시용). 저장할 수 없으면 null
    * @param note 저장할 수 없는 까닭(서비스일 때만)
    */
-  public record Loaded(String text, String profiles, String target, String note, String error) {
+  public record Loaded(
+      String text, String original, String profiles, String target, String note, String error) {
     static Loaded failed(String error) {
-      return new Loaded(null, null, null, null, error);
+      return new Loaded(null, null, null, null, null, error);
     }
   }
 
@@ -145,6 +147,7 @@ public class ModuleController {
       var environment = refreshService.environment(id);
       var isModule = moduleKey(runner);
       var values = live(environment.values(), isModule);
+      var original = text(values, runner);
       String target = null;
       String note = null;
       try {
@@ -155,7 +158,12 @@ public class ModuleController {
         note = exception.getMessage();
       }
       return new Loaded(
-          text(values, runner), String.join(",", environment.profiles()), target, note, null);
+          text(values, runner),
+          original,
+          String.join(",", environment.profiles()),
+          target,
+          note,
+          null);
     } catch (RuntimeException exception) {
       return Loaded.failed(exception.getMessage());
     }
@@ -169,6 +177,7 @@ public class ModuleController {
     try {
       return new Loaded(
           text(previewService.merged(target, editService.live(target)), runner),
+          null,
           target.profile() == null ? "" : target.profile(),
           null,
           null,
