@@ -88,6 +88,41 @@ class BundleEnvironmentRepositoryTests {
         .containsExactly("my-app-k8sdev", "application-k8sdev", "my-app", "application");
   }
 
+  @Test
+  void sourcesWithoutValuesComeBackEmptySoTheAppDropsOldValuesOnRefresh() {
+    // my-app 의 profile 대상을 비운다: 앱이 받아 둔 my-app-k8sdev 를 빈 출처로 바꿔 쓰도록 이름은 그대로 와야 한다
+    jdbc.update("DELETE FROM config_property WHERE application = 'my-app' AND profile = 'k8sdev'");
+    jdbc.update(
+        "DELETE FROM config_property WHERE application = 'application' AND profile IS NULL");
+
+    var environment = repository.findOne("my-app", "k8sdev", "master");
+
+    assertThat(environment.getPropertySources())
+        .extracting(PropertySource::getName)
+        .containsExactly("my-app-k8sdev", "application-k8sdev", "my-app", "application");
+    assertThat(environment.getPropertySources().get(0).getSource()).isEmpty();
+    assertThat(environment.getPropertySources().get(3).getSource()).isEmpty();
+    assertThat(environment.getPropertySources().get(1).getSource()).isNotEmpty();
+  }
+
+  @Test
+  void eachProfileGetsItsOwnSourcesLaterProfileFirst() {
+    var environment = repository.findOne("my-app,other", "k8sdev,extra", "master");
+
+    assertThat(environment.getPropertySources())
+        .extracting(PropertySource::getName)
+        .containsExactly(
+            "other-extra",
+            "my-app-extra",
+            "application-extra",
+            "other-k8sdev",
+            "my-app-k8sdev",
+            "application-k8sdev",
+            "other",
+            "my-app",
+            "application");
+  }
+
   private void put(String application, String profile, String key) {
     jdbc.update(
         "INSERT INTO config_property (application, profile, label, property_key, property_value) VALUES (?, ?, 'master', ?, ?)",
