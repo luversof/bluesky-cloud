@@ -123,6 +123,8 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-publish\"")))
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-status\"")))
         .andExpect(content().string(containsString("<script src=\"/js/editor-lines.js\"")))
+        // 모듈 구성 계산(POST)이 폼을 그대로 보낸다: 토큰이 없으면 403
+        .andExpect(content().string(stringContainsInOrder("data-module-form", "name=\"_csrf\"")))
         // 모듈 복사 같은 해낸 일은 오류(빨강)가 아니라 초록 안내로 알린다
         .andExpect(
             content()
