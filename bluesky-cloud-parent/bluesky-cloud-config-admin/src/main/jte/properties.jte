@@ -41,7 +41,7 @@
 			<span class="hint" data-list-count></span>
 		</div>
 		<table class="table table-sm" aria-label="Properties">
-			<thead><tr><th>구분 @template._components.help(text = "공통 설정(application)은 모든 앱이 받는 값이고 우선순위가 가장 낮습니다. Bundle 은 여러 앱이 같이 쓰는 묶음입니다. Application 은 앱 하나만의 값이고 우선순위가 가장 높습니다.", label = "구분 도움말")</th><th>이름</th><th>profile · 키 @template._components.help(text = "profile 별로 지금 쓰이는 키 개수입니다. (없음)은 모든 profile 이 함께 쓰는 기본값입니다. 누르면 그 profile 을 엽니다. 옆의 노란 숫자는 아직 반영하지 않은 초안 개수입니다.", label = "profile 도움말")</th><th>포함한 Bundle · 쓰는 앱 @template._components.help(text = "Application 줄에는 그 앱이 받는 Bundle 을 적용 순서대로 보여 줍니다(같은 키는 뒤쪽 Bundle 값이 적용). Bundle 줄에는 그 Bundle 을 쓰는 앱을 보여 줍니다. Bundle 을 넣고 빼는 것은 앱 편집 화면의 Bundle 태그에서 합니다.", label = "Bundle 도움말")</th><th class="text-right">키</th><th class="text-right">초안 @template._components.help(text = "편집했지만 아직 반영하지 않은 키 개수입니다. 초안은 반영하기 전까지 앱에 전달되지 않습니다.", label = "초안 도움말", alignEnd = true)</th><th></th></tr></thead>
+			<thead><tr><th>구분 @template._components.help(text = "공통 설정(application)은 모든 앱이 받는 값이고 우선순위가 가장 낮습니다. Bundle 은 여러 앱이 같이 쓰는 묶음입니다. Application 은 앱 하나만의 값이고 우선순위가 가장 높습니다.", label = "구분 도움말")</th><th>이름</th><th>profile · 키 @template._components.help(text = "profile 별로 지금 쓰이는 키 개수입니다. (없음)은 모든 profile 이 함께 쓰는 기본값입니다. 누르면 그 profile 을 엽니다. 옆의 노란 숫자는 아직 반영하지 않은 초안 개수입니다.", label = "profile 도움말")</th><th>Bundle 관계 @template._components.help(text = "Application 줄은 '받는 Bundle'(채운 태그)을 적용 순서대로 보여 줍니다(같은 키는 뒤쪽 Bundle 값이 적용). Bundle 줄은 '쓰는 앱'(테두리 태그), 곧 이 Bundle 을 받는 앱을 보여 줍니다. Bundle 을 넣고 빼는 것은 앱 편집 화면의 Bundle 태그에서 합니다.", label = "Bundle 도움말")</th><th class="text-right">키</th><th class="text-right">초안 @template._components.help(text = "편집했지만 아직 반영하지 않은 키 개수입니다. 초안은 반영하기 전까지 앱에 전달되지 않습니다.", label = "초안 도움말", alignEnd = true)</th><th></th></tr></thead>
 			<tbody>
 				@for(var entry : groups)
 					!{var common = entry == directory.common(); var bundle = directory.isBundle(entry.name()); var links = common ? List.<String>of() : bundle ? entry.usedBy() : entry.bundles();}
@@ -50,14 +50,16 @@
 						<td><a class="link font-medium" data-entry-name href="/edit?${new ConfigTarget(entry.name(), null, ConfigTarget.DEFAULT_LABEL).query()}">${entry.name()}</a></td>
 						<td>@template._components.ui.profileLinks(entry = entry)</td>
 						<td>
+							<%-- 같은 칸에 두 방향이 섞이지 않게: 앱 줄은 받는 Bundle(채운 태그), Bundle 줄은 쓰는 앱(테두리 태그) --%>
 							@if(!links.isEmpty())
-								<span class="flex flex-wrap gap-1">
+								<span class="flex flex-wrap items-center gap-1">
+									<span class="hint text-xs whitespace-nowrap">${bundle ? "쓰는 앱" : "받는 Bundle"}</span>
 									@for(var name : links)
-										<a class="badge badge-sm hover:underline" href="/edit?${new ConfigTarget(name, null, ConfigTarget.DEFAULT_LABEL).query()}" title="${name} 편집">${name}</a>
+										<a class="badge badge-sm hover:underline ${bundle ? "badge-outline" : ""}" href="/edit?${new ConfigTarget(name, null, ConfigTarget.DEFAULT_LABEL).query()}" title="${name} 편집">${name}</a>
 									@endfor
 								</span>
 							@elseif(!common)
-								<span class="hint">${bundle ? "쓰는 앱 없음" : "없음"}</span>
+								<span class="hint text-xs">${bundle ? "쓰는 앱 없음" : "받는 Bundle 없음"}</span>
 							@endif
 						</td>
 						<td class="text-right tabular-nums">${entry.liveCount()}</td>
