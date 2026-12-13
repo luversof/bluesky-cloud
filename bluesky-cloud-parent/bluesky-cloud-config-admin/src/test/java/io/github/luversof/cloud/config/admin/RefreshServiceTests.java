@@ -300,6 +300,18 @@ class RefreshServiceTests {
             new RefreshService.Property("spring.application.name", "board", "low", false));
     assertThat(snapshots.get(0).bySource().keySet())
         .containsExactly("top", "configserver:board", "low");
+    assertThat(snapshots.get(0).sources())
+        .as("출처마다 가려진 키와 대신 쓰는 출처")
+        .extracting(RefreshService.SourceGroup::name, group -> group.shadowed())
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple("top", List.of()),
+            org.assertj.core.groups.Tuple.tuple(
+                "configserver:board",
+                List.of(
+                    new RefreshService.Shadowed(
+                        "a.key", "cfg-a", "configserver:board", "top", false))),
+            org.assertj.core.groups.Tuple.tuple(
+                "low", List.of(new RefreshService.Shadowed("a.key", "lost", "low", "top", false))));
     assertThat(snapshots.get(0).pending())
         .as("앱이 받아 둔 config server 값과 지금 config server 값의 차이, 앞선 출처가 이기는 키는 그 출처")
         .containsExactly(

@@ -93,6 +93,24 @@ public class RefreshService {
   }
 
   /**
+   * 앞선 출처에 가려 앱이 쓰지 않는 키 하나. masked 면 비밀값이라 value 는 비운다.
+   *
+   * @param source 이 값이 있는 출처
+   * @param winner 이 키를 대신 쓰는(이긴) 출처
+   */
+  public record Shadowed(String key, String value, String source, String winner, boolean masked) {
+
+    Shadowed shown() {
+      return SECRET_KEY.matcher(key).matches()
+          ? new Shadowed(key, null, source, winner, true)
+          : this;
+    }
+  }
+
+  /** 출처 하나: 앱이 쓰는 키(이긴 키)와 앞선 출처에 가려진 키. */
+  public record SourceGroup(String name, List<Property> used, List<Shadowed> shadowed) {}
+
+  /**
    * 인스턴스 하나의 상황: {@code /actuator/health} · {@code /info} · {@code /metrics/process.uptime}. 못 읽은
    * 값은 null 이고, 셋 다 못 읽으면 error.
    *
@@ -150,10 +168,14 @@ public class RefreshService {
    * @param request 앱이 config server 에 묻는 설정(앱 설정으로 만든 것). config server 를 쓰지 않는 앱이면 null
    * @param pending refresh 하면 바뀔 키(키 이름 순)
    * @param pendingError config server 를 읽지 못한 까닭(설정 조회 자체는 성공일 수 있다)
+   * @param shadowed 앞선 출처에 가려진 키(출처는 앱에서 앞서는 순, 안에서는 키 이름 순)
+   * @param sourceNames 앱의 출처 이름(앞서는 순)
    */
   public record Snapshot(
       Instance instance,
       List<Property> properties,
+      List<Shadowed> shadowed,
+      List<String> sourceNames,
       ConfigRequest request,
       List<Pending> pending,
       String pendingError,
@@ -176,6 +198,19 @@ public class RefreshService {
                   Property::source,
                   java.util.LinkedHashMap::new,
                   java.util.stream.Collectors.toList()));
+    }
+
+    /** 출처마다 쓰는 키와 가려진 키(앱에서 앞서는 순). 키가 모두 가려진 출처도 나오고, 키가 없는 출처는 빠진다. */
+    public List<SourceGroup> sources() {
+      var used = bySource();
+      var hidden =
+          shadowed.stream().collect(java.util.stream.Collectors.groupingBy(Shadowed::source));
+      return sourceNames.stream()
+          .filter(name -> used.containsKey(name) || hidden.containsKey(name))
+          .map(name ->
+              new SourceGroup(
+                  name, used.getOrDefault(name, List.of()), hidden.getOrDefault(name, List.of())))
+          .toList();
     }
   }
 
@@ -573,23 +608,47 @@ public class RefreshService {
     try {
       env = readEnv(instance);
     } catch (Exception exception) {
-      return new Snapshot(instance, List.of(), null, List.of(), null, envFailure(exception));
+      return new Snapshot(
+          instance, List.of(), List.of(), List.of(), null, List.of(), null, envFailure(exception));
     }
     var properties =
         env.winners().values().stream()
             .sorted(Comparator.comparingInt(property -> env.sources().indexOf(property.source())))
             .map(Property::shown)
             .toList();
+    var shadowed =
+        env.shadowed().stream()
+            .sorted(
+                Comparator.comparingInt((Shadowed hidden) -> env.sources().indexOf(hidden.source()))
+                    .thenComparing(Shadowed::key))
+            .map(Shadowed::shown)
+            .toList();
     if (!env.usesConfigServer()) {
-      return new Snapshot(instance, properties, null, List.of(), null, null);
+      return new Snapshot(
+          instance, properties, shadowed, env.sources(), null, List.of(), null, null);
     }
     ConfigRequest request = null;
     try {
       request = configRequest(env);
       return new Snapshot(
-          instance, properties, request, pending(env, configServer(request.url())), null, null);
+          instance,
+          properties,
+          shadowed,
+          env.sources(),
+          request,
+          pending(env, configServer(request.url())),
+          null,
+          null);
     } catch (Exception exception) {
-      return new Snapshot(instance, properties, request, List.of(), exception.getMessage(), null);
+      return new Snapshot(
+          instance,
+          properties,
+          shadowed,
+          env.sources(),
+          request,
+          List.of(),
+          exception.getMessage(),
+          null);
     }
   }
 
@@ -686,9 +745,11 @@ public class RefreshService {
    * @param usesConfigServer config server 에서 받은 출처가 있거나 {@code spring.config.import} 로 부르는 앱인가.
    *     {@code spring.cloud.config.uri} 는 공통 bootstrap 파일이 모든 앱에 넣어 판단에 쓸 수 없다
    * @param activeProfiles 켠 profile
+   * @param shadowed 앞선 출처에 가려진 키(비밀값도 그대로)
    */
   private record Env(
       Map<String, Property> winners,
+      List<Shadowed> shadowed,
       Map<String, String> fromConfigServer,
       boolean usesConfigServer,
       List<String> activeProfiles,
@@ -772,6 +833,7 @@ public class RefreshService {
   private Env readEnv(Instance instance) {
     var body = restClient.get().uri(instance.actuator() + "/env").retrieve().body(Map.class);
     var values = new java.util.TreeMap<String, Property>();
+    var shadowed = new java.util.ArrayList<Shadowed>();
     var fromConfigServer = new java.util.HashMap<String, String>();
     var names = new java.util.ArrayList<String>();
     var usesConfigServer = false;
@@ -796,7 +858,10 @@ public class RefreshService {
                               .contains(CONFIG_SERVER_SOURCE));
       properties.forEach((key, property) -> {
         var value = String.valueOf(property.get("value"));
-        values.putIfAbsent(key, new Property(key, value, name, false));
+        var winner = values.putIfAbsent(key, new Property(key, value, name, false));
+        if (winner != null) {
+          shadowed.add(new Shadowed(key, value, name, winner.source(), false));
+        }
         if (name.startsWith(CONFIG_SERVER_SOURCE)) {
           fromConfigServer.putIfAbsent(key, value);
         }
@@ -804,7 +869,12 @@ public class RefreshService {
     }
     var profiles = (List<String>) body.get("activeProfiles");
     return new Env(
-        values, fromConfigServer, usesConfigServer, profiles == null ? List.of() : profiles, names);
+        values,
+        shadowed,
+        fromConfigServer,
+        usesConfigServer,
+        profiles == null ? List.of() : profiles,
+        names);
   }
 
   /**

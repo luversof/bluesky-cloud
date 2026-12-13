@@ -134,16 +134,17 @@
 						</div>
 						<div data-all-props>
 						<p class="text-sm mb-1" data-props-empty hidden>검색한 키 · 값이 전체 설정에 없습니다.</p>
-						<div class="flex items-start gap-2 mb-1">@template._components.allToggle(scope = "[data-snapshot]", items = "[data-source]", what = "출처")<p class="hint">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용되므로, 각 키는 실제로 적용된 출처 아래에만 보입니다.</p></div>
-						@for(var group : snapshot.bySource().entrySet())
-							<details class="border border-base-300 rounded-box mb-1" data-source="${group.getKey()}">
-								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.getKey()}</span> <span class="hint">키 ${group.getValue().size()}개</span></summary>
+						<div class="flex items-start gap-2 mb-1">@template._components.allToggle(scope = "[data-snapshot]", items = "[data-source]", what = "출처")<p class="hint">출처(property source)는 우선순위가 높은 것부터 나열합니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용됩니다. 키 수는 그 출처 값이 실제로 쓰이는 키이고, 위쪽 출처에 가려 쓰이지 않는 키는 따로 셉니다.</p></div>
+						@for(var group : snapshot.sources())
+							<details class="border border-base-300 rounded-box mb-1" data-source="${group.name()}">
+								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.name()}</span> <span class="hint">키 ${group.used().size()}개@if(!group.shadowed().isEmpty()) · 가려진 키 ${group.shadowed().size()}개@endif</span></summary>
+								@if(!group.used().isEmpty())
 								<div class="overflow-x-auto">
-									<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.getKey()} 설정">
+									<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.name()} 설정">
 										<colgroup><col class="w-2/5"><col></colgroup>
 										<thead><tr><th>키</th><th>값</th></tr></thead>
 										<tbody>
-										@for(var property : group.getValue())
+										@for(var property : group.used())
 											<tr data-prop>
 												<td class="mono align-top break-all">${property.key()}</td>
 												<td class="align-top break-all">@if(property.masked())<span class="hint">값 숨김</span>@else@template._components.ui.value(value = property.value())@endif</td>
@@ -152,6 +153,28 @@
 										</tbody>
 									</table>
 								</div>
+								@endif
+								@if(!group.shadowed().isEmpty())
+								<%-- 위쪽 출처가 같은 키를 가져 이 출처 값은 쓰이지 않는다 --%>
+								<details class="mx-2 mb-2 border border-dashed border-base-300 rounded-box" data-shadowed>
+									<summary class="text-sm cursor-pointer px-2 py-1">가려진 키 ${group.shadowed().size()}개 <span class="hint">위쪽 출처 값이 대신 쓰입니다</span></summary>
+									<div class="overflow-x-auto">
+										<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.name()} 가려진 설정">
+											<colgroup><col class="w-2/5"><col class="w-1/4"><col></colgroup>
+											<thead><tr><th>키</th><th>이 출처 값</th><th>대신 쓰는 출처</th></tr></thead>
+											<tbody>
+											@for(var hidden : group.shadowed())
+												<tr data-prop>
+													<td class="mono align-top break-all line-through decoration-base-content/40">${hidden.key()}</td>
+													<td class="align-top break-all">@if(hidden.masked())<span class="hint">값 숨김</span>@else@template._components.ui.value(value = hidden.value())@endif</td>
+													<td class="mono align-top break-all hint">${hidden.winner()}</td>
+												</tr>
+											@endfor
+											</tbody>
+										</table>
+									</div>
+								</details>
+								@endif
 							</details>
 						@endfor
 						</div>

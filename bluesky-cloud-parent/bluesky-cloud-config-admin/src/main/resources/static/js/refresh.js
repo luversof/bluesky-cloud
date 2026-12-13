@@ -159,6 +159,12 @@
 					});
 					group.hidden = shown === 0;
 					group.open = query !== "" && shown > 0;
+					// 가려진 키에서 찾았으면 그 펼침도 연다
+					group.querySelectorAll("[data-shadowed]").forEach((inner) => {
+						const hit = [...inner.querySelectorAll("[data-prop]")].some((row) => !row.hidden);
+						inner.hidden = !hit;
+						inner.open = query !== "" && hit;
+					});
 				});
 				boldMatches(snapshot, [...pending, ...snapshot.querySelectorAll("[data-prop], [data-source] > summary > .mono")].filter((found) => !found.hidden), query);
 				snapshot.querySelector("[data-props-empty]").hidden = groups.some((group) => !group.hidden);
