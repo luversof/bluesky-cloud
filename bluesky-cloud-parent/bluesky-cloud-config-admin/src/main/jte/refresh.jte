@@ -138,6 +138,8 @@
 						@for(var group : snapshot.sources())
 							<details class="border border-base-300 rounded-box mb-1" data-source="${group.name()}">
 								<summary class="text-sm cursor-pointer px-2 py-1"><span class="mono break-all">${group.name()}</span> <span class="hint">키 ${group.used().size()}개@if(!group.shadowed().isEmpty()) · 가려진 키 ${group.shadowed().size()}개@endif</span></summary>
+								<%-- 펼친 내용은 들여 써 접힌 줄과 나눈다 --%>
+								<div class="ml-5 mr-2 mb-2 pl-3 border-l-2 border-base-300">
 								@if(!group.used().isEmpty())
 								<div class="overflow-x-auto">
 									<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.name()} 설정">
@@ -156,7 +158,7 @@
 								@endif
 								@if(!group.shadowed().isEmpty())
 								<%-- 위쪽 출처가 같은 키를 가져 이 출처 값은 쓰이지 않는다 --%>
-								<details class="mx-2 mb-2 border border-dashed border-base-300 rounded-box" data-shadowed>
+								<details class="mt-1 border border-dashed border-base-300 rounded-box" data-shadowed>
 									<summary class="text-sm cursor-pointer px-2 py-1">가려진 키 ${group.shadowed().size()}개 <span class="hint">위쪽 출처 값이 대신 쓰입니다</span></summary>
 									<div class="overflow-x-auto">
 										<table class="table table-xs table-fixed min-w-[40rem]" aria-label="${snapshot.instance().uri()} ${group.name()} 가려진 설정">
@@ -175,6 +177,7 @@
 									</div>
 								</details>
 								@endif
+								</div>
 							</details>
 						@endfor
 						</div>
