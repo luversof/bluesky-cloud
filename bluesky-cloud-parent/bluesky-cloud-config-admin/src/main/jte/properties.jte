@@ -21,6 +21,7 @@
 	@if(error != null)
 		@template._components.alert(message = error)
 	@endif
+	@template._components.guide(title = "Config Properties 와 Pod Properties 의 차이", rememberKey = "properties-kinds", content = @`@template._components.propertiesKinds()`)
 	@template._components.guide(title = "값은 이렇게 쓰입니다", rememberKey = "properties", content = @`
 		<ul>
 			<li>앱은 뜰 때 <b>공통 설정</b> → 포함한 <b>Bundle</b>(적은 순서) → <b>앱 자신</b> 순으로 값을 받고, 같은 키는 나중에 받은 값이 적용됩니다. profile 이 붙은 값은 profile 없는 값보다 항상 우선합니다.</li>

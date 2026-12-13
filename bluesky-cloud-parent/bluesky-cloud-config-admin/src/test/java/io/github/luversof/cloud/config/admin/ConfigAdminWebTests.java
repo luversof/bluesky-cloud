@@ -151,7 +151,14 @@ class ConfigAdminWebTests {
                         "name=\"_csrf\"",
                         "name=\"service\"",
                         "data-module-save-bar hidden")))
-        .andExpect(content().string(containsString("<b>2</b>Pod Properties 편집")));
+        .andExpect(content().string(containsString("<b>2</b>Pod Properties 편집")))
+        .andExpect(
+            content()
+                .string(containsString("aria-label=\"Config Properties 와 Pod Properties 의 차이\"")));
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(
+            content()
+                .string(containsString("aria-label=\"Config Properties 와 Pod Properties 의 차이\"")));
     // 예전 모듈 편집 주소(대상을 단 /modules)는 그 대상의 Config Properties 편집으로 간다
     mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
         .andExpect(redirectedUrl("/edit?application=module-test&profile=&label=master"));

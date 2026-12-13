@@ -32,9 +32,10 @@
 				<li><b>label</b>: 같은 이름 · profile 의 다른 판입니다. 앱이 label 을 정하지 않으면 <code>master</code> 를 받습니다.</li>
 			</ul>
 		`)
-		@template._components.card(title = "4. 고치는 순서", body = @`
+		@template._components.card(title = "4. Config Properties 와 Pod Properties", body = @`@template._components.propertiesKinds()`)
+		@template._components.card(title = "5. 고치는 순서", body = @`
 			<ol>
-				<li><b>편집</b>: Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다. 서비스마다 다른 bluesky-boot 모듈 설정은 <b>Pod Properties 편집</b>에서 그 서비스가 실제로 쓰는 값(앱 안의 값 포함)을 불러와 고칩니다. 저장하면 그 서비스만 읽는 전용 대상(<code>{앱 이름}</code> / profile / label)에 바꾼 줄만 들어갑니다.</li>
+				<li><b>편집</b>: Config Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다. 서비스마다 다른 bluesky-boot 모듈 설정은 <b>Pod Properties 편집</b>에서 그 서비스가 실제로 쓰는 값(앱 안의 값 포함)을 불러와 고칩니다. 저장하면 그 서비스만 읽는 전용 대상(<code>{앱 이름}</code> / profile / label)에 바꾼 줄만 들어갑니다.</li>
 				<li><b>바뀐 점 · 반영</b>: 추가 · 변경 · 삭제를 확인하고 반영하면 운영 값이 되고 반영 이력이 남습니다. 이때부터 새로 뜨는 앱은 새 값을 받습니다.</li>
 				<li><b>refresh</b>: 이미 떠 있는 앱은 refresh 를 받아야 새 값을 씁니다. 반영하면 그 대상을 받는 인스턴스를 미리 고르고 설정 조회까지 한 <b>Pod</b> 화면이 열립니다. 바뀔 값을 확인하고 보냅니다.
 					<ul>
@@ -45,14 +46,14 @@
 				</li>
 			</ol>
 		`)
-		@template._components.card(title = "5. 비밀값", body = @`
+		@template._components.card(title = "6. 비밀값", body = @`
 			<ul>
 				<li><code>{cipher}…</code>: Config Server 가 풀어 평문으로 내려줍니다(옛 방식).</li>
 				<li><code>{text}…</code>: Config Server 는 그대로 내려주고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 편집 화면의 "값 암호화" 로 만듭니다. 앱과 이 화면이 같은 <code>BLUESKY_BOOT_CRYPTO_PASSWORD</code> · <code>SALT</code> 를 써야 풉니다.</li>
 				<li>편집 글에는 늘 암호문을 둡니다. "복호화해서 보기" 는 화면에서만 풀어 보입니다.</li>
 			</ul>
 		`)
-		@template._components.card(title = "6. 편집 화면 읽는 법", body = @`
+		@template._components.card(title = "7. 편집 화면 읽는 법", body = @`
 			<ul>
 				<li>위 카드(점선, 읽기 전용)는 이 대상 아래에 깔리는 출처를 받는 순서대로 보입니다. 아래 출처가 덮은 줄은 줄을 긋고 "가려짐 ← 출처" 를 답니다.</li>
 				<li>편집 대상 카드(왼쪽 파란 선)에서 위 값을 덮는 줄은 색으로 칠하고 어느 출처를 덮는지 답니다.</li>
