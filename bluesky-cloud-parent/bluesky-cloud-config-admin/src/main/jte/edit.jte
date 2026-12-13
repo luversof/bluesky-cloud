@@ -117,12 +117,12 @@
 	@template._components.guide(title = "이 화면의 값은 이렇게 쓰입니다", rememberKey = "edit", content = @`
 		<ul>
 			<li>아래 카드들은 우선순위가 높은 것부터 놓입니다: 맨 위가 이 화면에서 고치는 출처이고, 그 아래는 profile 붙은 값 → profile 없는 값, 각각 앱 → Bundle → 공통 설정 순. 같은 키는 위 카드의 값이 적용됩니다(가이드 우선순위 표 · Pod refresh 설정 조회와 같은 순서).</li>
-			<li>편집 대상 아래 카드(점선)는 읽기 전용입니다. 이름을 누르면 그 출처를 편집합니다. 편집 대상 카드에서 아래 값을 덮는 줄은 색으로 칠합니다.</li>
+			<li>편집 대상 아래 카드(점선)는 읽기 전용입니다. 그 출처를 고치려면 카드 오른쪽 "편집하러 가기" 를 누릅니다. 편집 대상 카드에서 아래 값을 덮는 줄은 색으로 칠합니다.</li>
 			<li>"바뀐 점 미리보기" 는 초안 저장입니다. 바뀐 점 화면에서 <b>반영</b>해야 운영 값이 되고, 떠 있는 앱은 refresh 를 받아야 씁니다.</li>
 			<li>맨 아래 <b>최종 값</b> 이 이 대상으로 앱이 받을 값입니다. 자세한 것은 <a class="link" href="/guide">가이드</a>.</li>
 		</ul>
 	`)
-	<p class="hint mb-2">우선순위가 높은 출처부터 놓습니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용됩니다. 편집 대상 아래 출처는 이 화면에서 고칠 수 없고, 이름을 누르면 그 출처의 편집 화면이 열립니다.</p>
+	<p class="hint mb-2">우선순위가 높은 출처부터 놓습니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용됩니다. 편집 대상 아래 출처는 이 화면에서 고칠 수 없고, 카드 오른쪽 "편집하러 가기" 로 그 출처의 편집 화면을 엽니다.</p>
 	<details class="config-layer config-target card mb-2" open data-remember-open="edit-target">
 		<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
 			<span class="hint">1</span>
@@ -151,10 +151,12 @@
 			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}" data-remember-open="layer.${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
 				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
 					<span class="hint">${item.getIndex() + 2}</span>
-					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
+					<%-- 이름은 링크가 아니다(누르다 편집 위치를 잃지 않게): 그 출처로 가는 길은 오른쪽 편집 단추 하나 --%>
+					<span class="mono">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</span>
 					<span class="hint">키 ${layer.values().size()}</span>
 					<span class="badge badge-sm badge-ghost empty:hidden" data-hidden-count></span>
-					<span class="badge badge-sm badge-outline ml-auto">읽기 전용 · 편집 대상 아님</span>
+					<span class="badge badge-sm badge-outline ml-auto">읽기 전용</span>
+					<a class="btn btn-xs" href="/edit?${source.query()}" aria-label="${source.displayName()} 편집하러 가기">편집하러 가기</a>
 				</summary>
 				<pre class="config-lines mono px-3 pb-3" aria-label="${source.displayName()} 운영 값">@for(var entry : new java.util.TreeMap<>(layer.values()).entrySet())<span data-key="${entry.getKey()}">${entry.getKey()}=${entry.getValue()}</span>@endfor@if(layer.values().isEmpty())<span class="hint">값 없음</span>@endif</pre>
 			</details>
