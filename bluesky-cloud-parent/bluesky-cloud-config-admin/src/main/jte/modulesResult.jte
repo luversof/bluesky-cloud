@@ -27,6 +27,8 @@
 					<span class="mono font-semibold">${module.name()}</span>
 					@for(var group : module.groups())<span class="badge badge-sm badge-outline">그룹 ${group}</span>@endfor
 					<span class="hint">${module.ownCount() == 0 ? "공통 값 그대로" : "공통과 다른 값 " + module.ownCount() + "개"}</span>
+					<%-- 이 모듈의 줄을 새 이름으로 복사해 새 모듈을 만든다(js/modules.js). 제목 줄 안이라 눌러도 접히지 않게 막는다 --%>
+					<button type="button" class="btn btn-xs ml-2 align-middle" data-module-copy="${module.name()}" aria-label="${module.name()} 모듈을 복사해 새 모듈 만들기">복사</button>
 				@endif
 			</summary>
 			@for(var section : module.sections().entrySet())

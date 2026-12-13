@@ -57,6 +57,8 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString(">web-test</option>")));
     mvc.perform(get("/edit?" + TARGET).with(ALLOWED))
         .andExpect(content().string(containsString(">greeting=hello\n</textarea>")))
+        // 편집기는 이 운영 값과 다른 줄을 칠한다
+        .andExpect(content().string(containsString("data-original=\"greeting=hello\n\"")))
         .andExpect(content().string(containsString(">(profile 없음) · 키 1</option>")))
         .andExpect(content().string(containsString("name=\"_csrf\"")));
 
@@ -116,7 +118,11 @@ class ConfigAdminWebTests {
             content()
                 .string(
                     containsString("value=\"service:web-test-service\" selected>web-test-service")))
-        .andExpect(content().string(containsString("href=\"/modules\" aria-current=\"page\"")));
+        .andExpect(content().string(containsString("href=\"/modules\" aria-current=\"page\"")))
+        // 왼쪽 메뉴는 설정 반영(고치고 알리는 차례) · 운영 현황(보기만) 두 묶음
+        .andExpect(content().string(containsString("aria-labelledby=\"side-group-publish\"")))
+        .andExpect(content().string(containsString("aria-labelledby=\"side-group-status\"")))
+        .andExpect(content().string(containsString("<script src=\"/js/editor-lines.js\"")));
     mvc.perform(post("/modules/preview").param("text", "# 주석\n").with(ALLOWED).with(csrf()))
         .andExpect(content().string(containsString("왼쪽에 설정을 쓰거나")));
     mvc.perform(post("/modules/preview").param("text", "a=1\nbroken").with(ALLOWED).with(csrf()))
@@ -203,8 +209,11 @@ class ConfigAdminWebTests {
             "그룹 site",
             "data-section=\"board:bluesky-boot.web.cookie\"",
             "<tr data-own=\"true\">",
-            "<tr data-own=\"false\">")
+            "<tr data-own=\"false\">",
+            "data-module-copy=\"board\"")
         .contains("&lt;b&gt;", "modules.typo");
+    // 공통에는 복사 단추가 없다
+    assertThat(output.toString()).containsOnlyOnce("data-module-copy=");
   }
 
   @Test

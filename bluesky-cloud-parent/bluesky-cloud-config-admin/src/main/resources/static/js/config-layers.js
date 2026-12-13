@@ -83,13 +83,8 @@
 		return at < 0 ? null : line.slice(0, at).trim() || null;
 	};
 
-	// textarea 와 같은 글꼴 · 여백 · 테두리 두께로 겹쳐야 줄이 맞는다
-	const style = getComputedStyle(textarea);
-	for (const name of ["font", "letterSpacing", "lineHeight", "padding", "borderWidth", "borderRadius", "tabSize"]) {
-		backdrop.style[name] = style[name];
-	}
-	backdrop.style.background = style.backgroundColor;
-	textarea.style.background = "transparent";
+	// 줄 칠하기(js/editor-lines.js): 위 출처 값을 덮어쓰는 줄 + 운영 값과 다르게 고친 줄
+	const editor = editorLines(textarea);
 
 	const update = () => {
 		const lines = textarea.value.split("\n");
@@ -112,19 +107,10 @@
 			}
 			layer.querySelector("[data-hidden-count]").textContent = hidden ? `가려짐 ${hidden}` : "";
 		}
-		backdrop.replaceChildren(
-			...lines.flatMap((line) => {
-				const row = document.createElement("span");
-				const key = keyOf(line);
-				row.textContent = line;
-				if (key && upper.has(key)) {
-					row.className = "config-override";
-					row.dataset.by = `← ${upper.get(key)} 값을 덮어씀`;
-				}
-				return [row, "\n"];
-			}),
-		);
-		sync();
+		editor.paint((line) => {
+			const key = keyOf(line);
+			return key && upper.has(key) ? { className: "config-override", by: `← ${upper.get(key)} 값을 덮어씀` } : null;
+		});
 		renderFinal(lines);
 	};
 
@@ -213,10 +199,6 @@
 		finalBody.replaceChildren(...rows);
 		applyFilter();
 	};
-	const sync = () => {
-		backdrop.scrollTop = textarea.scrollTop;
-		backdrop.scrollLeft = textarea.scrollLeft;
-	};
 	// 알파벳순 정렬: 주석 · 빈 줄은 바로 아래 키 줄에 붙여 함께 옮기고, 끝에 남은 것은 맨 뒤에 둔다
 	document.querySelector("[data-sort-lines]")?.addEventListener("click", () => {
 		const blocks = [];
@@ -239,6 +221,5 @@
 		textarea.dispatchEvent(new Event("input"));
 	});
 	textarea.addEventListener("input", update);
-	textarea.addEventListener("scroll", sync);
 	update();
 })();

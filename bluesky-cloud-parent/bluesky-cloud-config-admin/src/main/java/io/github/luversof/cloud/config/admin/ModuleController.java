@@ -81,6 +81,8 @@ public class ModuleController {
     model.addAttribute("source", source);
     model.addAttribute("target", target);
     model.addAttribute("text", text);
+    // 편집기가 이 운영 값과 다른 줄을 칠한다. 대상이 없으면 불러온 설정이 기준이다(js/modules.js)
+    model.addAttribute("original", target == null ? null : text(editService.live(target), null));
     model.addAttribute("error", error);
     // 모듈 편집 대상의 profile 을 바꿔 열 수 있게, 같은 application · label 의 profile 들
     model.addAttribute(

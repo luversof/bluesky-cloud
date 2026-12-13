@@ -4,6 +4,7 @@
 @param String source
 @param ConfigTarget target
 @param String text
+@param String original
 @param String error
 @param List<String> targetProfiles
 @param List<Runner> runners
@@ -68,9 +69,12 @@
 		@template._components.alert(hook = "module-message", hidden = true, cssClass = "")
 		<div class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start">
 			@template._components.card(title = "설정", cssClass = "min-w-0", help = "비어 있을 때 Tab 을 누르면 예시가 채워집니다. 한 줄에 key=value 하나. 키나 값을 치면 후보가 뜹니다. ↑ ↓ 로 고르고 Enter 나 Tab 으로 넣습니다. Ctrl+Space 로 언제든 후보를 엽니다. # 으로 시작하는 줄은 무시합니다.", body = @`<div class="relative" data-module-editor>
-				<textarea class="textarea mono w-full leading-relaxed" name="text" rows="22" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="bluesky-boot 설정" aria-autocomplete="list" aria-controls="module-suggest" placeholder="${"bluesky-boot.core.module-names=board,blog\nbluesky-boot.web.domain.modules.board.web=https://board.example.com"}" data-module-text>${text}</textarea>
+				<pre class="config-backdrop" aria-hidden="true"></pre>
+				<textarea class="textarea mono w-full leading-relaxed relative" data-original="${original}" name="text" rows="22" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="bluesky-boot 설정" aria-autocomplete="list" aria-controls="module-suggest" placeholder="${"bluesky-boot.core.module-names=board,blog\nbluesky-boot.web.domain.modules.board.web=https://board.example.com"}" data-module-text>${text}</textarea>
 				<ul id="module-suggest" class="combobox-list module-suggest" role="listbox" aria-label="후보" data-module-suggest hidden></ul>
-			</div>`)
+			</div>
+			<p class="hint mt-2"><span class="config-edited">초록 띠</span>는 ${original == null ? "불러온 설정" : "운영 값"}과 다르게 새로 쓰거나 고친 줄입니다.</p>
+			`)
 			@template._components.card(title = "모듈 구성", cssClass = "min-w-0", actions = @`<div class="tabs tabs-box" role="tablist" aria-label="모듈 구성 보기 방식"><button type="button" class="tab" role="tab" aria-selected="true" data-module-by="module">모듈별</button><button type="button" class="tab" role="tab" aria-selected="false" data-module-by="property">Properties별</button></div><label class="flex items-center gap-1.5 text-sm"><input type="checkbox" data-module-own> 모듈마다 다른 값만</label>`, body = @`<div class="flex items-center gap-3 mb-3">
 					@template._components.allToggle(scope = ".card", items = "[data-by='module'] [data-module-view='module'] .module-item, [data-by='property'] [data-module-view='property'] .module-item", what = "모듈 구성")
 					<input type="search" class="input input-sm flex-1 min-w-0 max-w-sm" placeholder="모듈, 키, 값 검색" autocomplete="off" aria-label="모듈 구성 검색" data-module-filter>
@@ -88,5 +92,6 @@
 			</div>`)
 		@endif
 	</form>
+	<script src="/js/editor-lines.js" defer></script>
 	<script src="/js/modules.js" defer></script>
 `)

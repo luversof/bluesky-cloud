@@ -1,6 +1,7 @@
 @import io.github.luversof.cloud.config.admin.ConfigTarget
 @param ConfigTarget target
 @param String text
+@param String original
 @param String error
 @param int changeCount
 @param java.util.List<String> bundles
@@ -151,10 +152,10 @@
 			<div class="relative">
 				<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
 				<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"
-					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-target-text="${target.application()}${target.profile() == null ? "" : "-" + target.profile()}">${text}</textarea>
+					spellcheck="false" autocapitalize="off" wrap="off" aria-label="${target.displayName()} 설정" data-original="${original}" data-target-text="${target.application()}${target.profile() == null ? "" : "-" + target.profile()}">${text}</textarea>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
-				<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다.</span>
+				<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다. <span class="config-edited">초록 띠</span>는 운영 값과 다르게 새로 쓰거나 고친 줄입니다.</span>
 				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
 				<button type="submit" class="btn btn-sm btn-primary">바뀐 점 미리보기</button>
 			</div>
@@ -168,6 +169,7 @@
 			<tbody data-final></tbody>
 		</table>
 	</div>`)
+	<script src="/js/editor-lines.js" defer></script>
 	<script src="/js/config-layers.js" defer></script>
 	@template._components.card(title = "값 암호화", cssClass = "mt-4", help = "{cipher} 값은 config server 가 복호화해 평문으로 내려줍니다(예전 방식). {text} 값은 암호문 그대로 내려가고 앱의 bluesky-boot-crypto 가 복호화합니다. 새 비밀값은 {text} 로 넣으세요.", body = @`<p class="hint mb-3">${"비밀값은 앱이 직접 복호화하는 {text} 형식으로 넣습니다. 평문을 입력하면 위 글에 붙여 넣을 암호문을 만들어 줍니다. 평문은 저장하지 않습니다. 앱과 같은 BLUESKY_BOOT_CRYPTO_PASSWORD · SALT 를 써야 앱이 복호화할 수 있습니다."}</p>
 		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">

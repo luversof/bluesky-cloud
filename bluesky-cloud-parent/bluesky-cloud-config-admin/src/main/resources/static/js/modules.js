@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
 	const source = form.querySelector("[data-module-source]");
 	const own = form.querySelector("[data-module-own]");
 	const runner = form.elements.runner;
+	// 줄 칠하기(js/editor-lines.js): 운영 값(대상) · 불러온 설정과 다르게 새로 쓰거나 고친 줄
+	const lines = editorLines(area);
 	const say = (text) => {
 		message.querySelector("[data-alert-text]").textContent = text ?? "";
 		message.hidden = !text;
@@ -146,6 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (loaded.error) throw new Error(loaded.error);
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
 			area.value = loadedText = loaded.text;
+			if (area.dataset.original === undefined) lines.setOriginal(loadedText);
 			form.elements.profiles.value = loaded.profiles;
 			area.scrollTop = area.scrollLeft = 0;
 			preview();
@@ -393,8 +396,42 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 
 	area.addEventListener("input", () => {
+		lines.paint();
 		previewSoon();
 		suggest(false);
+	});
+
+	// 모듈 복사 -----------------------------------------------------------
+	// 그 모듈의 줄(…modules.{이름}.…)을 새 이름으로 한 벌 더 쓰고 module-names 에 새 이름을 넣는다.
+	// 글에 있는 줄만 복사한다(대상 편집이면 공통 설정 · Bundle 에서 온 값은 그대로 물려받는다)
+	const MODULE_NAMES = "bluesky-boot.core.module-names";
+	result.addEventListener("click", (event) => {
+		const button = event.target.closest("[data-module-copy]");
+		if (!button) return;
+		event.preventDefault(); // 제목 줄 안의 단추라 모듈이 접히지 않게
+		const from = button.dataset.moduleCopy;
+		const names = [...result.querySelectorAll('[data-module-view="module"] > .module-item[data-module]')].map((item) => item.dataset.module).filter(Boolean);
+		const to = prompt(`${from} 모듈을 복사해 만들 새 모듈 이름`, `${from}-copy`)?.trim();
+		if (!to) return;
+		if (!/^[A-Za-z0-9_-]+$/.test(to)) return say("모듈 이름은 영문 · 숫자 · - · _ 만 씁니다.");
+		if (names.includes(to)) return say(`${to} 는 이미 있는 모듈입니다. 다른 이름을 쓰세요.`);
+		const marker = `.modules.${from}.`;
+		const keyOf = (line) => (line.trimStart().startsWith("#") || !line.includes("=") ? "" : line.slice(0, line.indexOf("=")).trim());
+		const text = area.value.split("\n");
+		const copies = text.filter((line) => keyOf(line).includes(marker)).map((line) => line.replace(marker, `.modules.${to}.`));
+		const namesLine = `${MODULE_NAMES}=${[...names, to].join(",")}`;
+		const at = text.findIndex((line) => keyOf(line) === MODULE_NAMES);
+		if (at >= 0) text[at] = namesLine;
+		while (text.length > 0 && text.at(-1).trim() === "") text.pop();
+		const next = [...text, ...(at >= 0 ? [] : [namesLine]), ...copies, ""].join("\n");
+		area.focus();
+		area.select();
+		// execCommand 로 바꿔야 Ctrl+Z 로 되돌릴 수 있다(input 이 나가 결과 · 줄 칠하기가 따라온다)
+		if (!document.execCommand("insertText", false, next)) {
+			area.value = next;
+			area.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+		say(`${to} 모듈을 만들었습니다(${from} 의 줄 ${copies.length}개 복사). 저장하기 전까지는 글에만 있습니다.`);
 	});
 	area.addEventListener("keydown", (event) => {
 		if (event.isComposing) return;
@@ -440,6 +477,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	loadMetadata();
 	countSources();
+	lines.paint();
 	// 모듈 편집 대상: 쓴 것이 없어도 공통 설정 · Bundle 을 깐 모습을 보인다
 	if (source.value !== "") load();
 	else if (area.value.trim() !== "" || form.elements.application) preview();

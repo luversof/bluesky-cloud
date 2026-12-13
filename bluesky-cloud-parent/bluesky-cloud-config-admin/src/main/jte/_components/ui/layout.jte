@@ -53,10 +53,17 @@
 		@if(login != null)
 			<aside class="md:w-44 shrink-0 text-sm" aria-label="메뉴">
 				<nav class="grid gap-0.5 md:sticky md:top-4">
-					<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Properties</a>
-					<a class="side-link" href="/modules" aria-current="${section.equals("modules") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>모듈 편집</a>
-					<a class="side-link" href="/services" aria-current="${section.equals("services") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>서비스 현황</a>
-					<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/></svg>Pod</a>
+					<%-- 설정 반영: 고치고(Properties · 모듈 편집) 앱에 알리는(Pod) 차례대로. 운영 현황은 보기만 하는 메뉴라 따로 묶는다 --%>
+					<p class="side-group" id="side-group-publish">설정 반영</p>
+					<div class="grid gap-0.5" role="group" aria-labelledby="side-group-publish">
+						<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Properties</a>
+						<a class="side-link" href="/modules" aria-current="${section.equals("modules") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>모듈 편집</a>
+						<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/></svg>Pod</a>
+					</div>
+					<p class="side-group" id="side-group-status">운영 현황</p>
+					<div class="grid gap-0.5" role="group" aria-labelledby="side-group-status">
+						<a class="side-link" href="/services" aria-current="${section.equals("services") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>서비스 현황</a>
+					</div>
 				</nav>
 			</aside>
 		@endif
