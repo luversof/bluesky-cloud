@@ -66,6 +66,12 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('summary .help-btn')) event.preventDefault();
 });
 
+// 접고 펼치는 제목 줄(summary)을 빠르게 두 번 누르면 글자가 단어째 선택되던 것(config-admin 모듈 편집, 사용자 지적 12-13).
+// 두 번째 누름부터 선택만 막는다 - 접고 펼치기(click)와 끌어서 고르기는 그대로
+document.addEventListener('mousedown', (event) => {
+  if (event.detail > 1 && event.target.closest('summary')) event.preventDefault();
+});
+
 // 접히는 카드 · 화면 안내의 접힘 상태 기억([data-remember-open="키"], _components/card · guide rememberKey): 이 브라우저에만(localStorage).
 // 저장소를 못 쓰면(사생활 모드 등) 처음 상태 그대로. 레이어로 들어온 조각(htmx)에도 적용한다
 (() => {
