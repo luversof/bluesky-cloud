@@ -411,6 +411,8 @@ public class ConfigAdminController {
     model.addAttribute(
         "labels", targets.stream().map(ConfigTarget::label).distinct().sorted().toList());
     model.addAttribute("decrypted", null);
+    // 편집기 옆 모듈 구성 판의 bluesky-boot 버전
+    model.addAttribute("runners", previewService.runners());
     return "edit";
   }
 

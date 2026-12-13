@@ -4,7 +4,7 @@
 <%-- 모듈 미리보기 화면의 오른쪽 결과 조각(js/modules.js 가 끼운다) --%>
 @template._components.alert(message = error)
 @if(response == null && error == null)
-	@template._components.emptyState(message = "왼쪽에 설정을 쓰거나 기존 설정을 불러오면 여기에 모듈마다 적용될 값이 나옵니다.")
+	@template._components.emptyState(message = "설정을 쓰거나 기존 설정을 불러오면 여기에 모듈마다 적용될 값이 나옵니다.")
 @elseif(response != null && response.error() != null)
 	@template._components.alert(cssClass = "", content = @`
 		<p class="font-medium">이 설정으로는 앱이 뜨지 못합니다.</p>

@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
-/** 모듈 미리보기: 왼쪽에 쓴 bluesky-boot 설정으로 모듈 구성이 어떻게 되는지 Preview Runner 로 계산해 오른쪽에 보인다. 저장하지 않는다. */
+/**
+ * 모듈 구성 판(모듈 미리보기 화면 · Properties 편집 화면): 편집기에 쓴 bluesky-boot 설정으로 모듈 구성이 어떻게 되는지 Preview Runner 로
+ * 계산해 보인다. 저장은 Properties 편집이 한다.
+ */
 @Controller
 public class ModuleController {
 
@@ -40,8 +43,8 @@ public class ModuleController {
   }
 
   /**
-   * source 는 화면이 열리며 불러올 설정(주소에 남는다). application 이 있으면 그 대상의 bluesky-boot 설정(초안 포함)을 고쳐 초안으로
-   * 저장한다(모듈 편집).
+   * source 는 화면이 열리며 불러올 설정(주소에 남는다). 대상(application)을 달고 오면 그 대상의 Properties 편집으로 보낸다: 대상의 설정은 그
+   * 화면이 같은 모듈 구성 판으로 고친다(예전 모듈 편집 주소).
    */
   @GetMapping("/modules")
   public String modules(
@@ -50,54 +53,10 @@ public class ModuleController {
       @RequestParam(required = false) String profile,
       @RequestParam(required = false) String label,
       Model model) {
-    var target = application == null ? null : new ConfigTarget(application, profile, label);
-    return modulesView(
-        source,
-        target,
-        target == null ? "" : text(editService.afterPublish(target), null),
-        null,
-        model);
-  }
-
-  /** 모듈 편집 저장: bluesky-boot 설정만 초안으로 두고 바뀐 점을 보여 준다. 잘못 쓴 글이면 그대로 두고 화면을 다시 낸다. */
-  @PostMapping("/modules/stage")
-  public String stage(
-      @ModelAttribute ConfigTarget target,
-      @RequestParam String text,
-      @RequestParam(required = false) String runner,
-      Model model,
-      jakarta.servlet.http.HttpServletResponse response) {
-    try {
-      editService.stageModules(target, text, moduleKey(runner));
-    } catch (IllegalArgumentException exception) {
-      response.setStatus(org.springframework.http.HttpStatus.BAD_REQUEST.value());
-      return modulesView(null, target, text, exception.getMessage(), model);
+    if (application != null) {
+      return "redirect:/edit?" + new ConfigTarget(application, profile, label).query();
     }
-    return "redirect:/diff?" + target.query();
-  }
-
-  private String modulesView(
-      String source, ConfigTarget target, String text, String error, Model model) {
     model.addAttribute("source", source);
-    model.addAttribute("target", target);
-    model.addAttribute("text", text);
-    // 편집기가 이 운영 값과 다른 줄을 칠한다. 대상이 없으면 불러온 설정이 기준이다(js/modules.js)
-    model.addAttribute("original", target == null ? null : text(editService.live(target), null));
-    model.addAttribute("error", error);
-    // 모듈 편집 대상의 profile 을 바꿔 열 수 있게, 같은 application · label 의 profile 들
-    model.addAttribute(
-        "targetProfiles",
-        target == null
-            ? List.of()
-            : editService.targets().stream()
-                .map(TargetSummary::target)
-                .filter(other ->
-                    other.application().equals(target.application())
-                        && other.label().equals(target.label()))
-                .map(ConfigTarget::profileKey)
-                .filter(profile -> !profile.isEmpty())
-                .distinct()
-                .toList());
     model.addAttribute("runners", previewService.runners());
     model.addAttribute(
         "services",
@@ -163,13 +122,13 @@ public class ModuleController {
     try {
       var properties = ConfigEditService.parse(text);
       if (application != null) {
-        // 모듈 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
+        // Properties 편집: 대상 아래에 깔리는 공통 설정 · Bundle 값을 config server 와 같은 순서로 깐다(대상에 쓴 것이 없어도 보인다)
         var target = new ConfigTarget(application, profile, label);
         properties = new TreeMap<>(previewService.merged(target, properties));
         var isModule = moduleKey(runner);
         properties.keySet().removeIf(key -> !isModule.test(key));
       }
-      // 모듈 편집은 쓴 것이 없어도 bluesky-boot 기본값으로 계산한다
+      // 대상이 있으면 쓴 것이 없어도 bluesky-boot 기본값으로 계산한다
       if (!properties.isEmpty() || application != null) {
         response =
             previewService.modules(
@@ -202,7 +161,7 @@ public class ModuleController {
   }
 
   /**
-   * 모듈 편집이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code bluesky-boot.*}
+   * 모듈 구성 판이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code bluesky-boot.*}
    * 전부).
    */
   private java.util.function.Predicate<String> moduleKey(String runner) {

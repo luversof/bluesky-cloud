@@ -130,7 +130,7 @@ class ConfigAdminWebTests {
                     stringContainsInOrder(
                         "alert-success", "role=\"status\" data-alert=\"module-notice\"")));
     mvc.perform(post("/modules/preview").param("text", "# 주석\n").with(ALLOWED).with(csrf()))
-        .andExpect(content().string(containsString("왼쪽에 설정을 쓰거나")));
+        .andExpect(content().string(containsString("설정을 쓰거나 기존 설정을 불러오면")));
     mvc.perform(post("/modules/preview").param("text", "a=1\nbroken").with(ALLOWED).with(csrf()))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")));
@@ -139,7 +139,7 @@ class ConfigAdminWebTests {
   }
 
   @Test
-  void moduleEditingStagesOnlyBlueskyBootKeys() throws Exception {
+  void propertiesEditorShowsTheModulePanel() throws Exception {
     mvc.perform(
             post("/stage")
                 .param("application", "module-test")
@@ -148,40 +148,38 @@ class ConfigAdminWebTests {
                 .with(ALLOWED)
                 .with(csrf()))
         .andExpect(redirectedUrl("/diff?application=module-test&profile=&label=master"));
-    mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
+    // 모듈 구성은 Properties 편집기 옆 판에서 본다: 편집기 글 전체가 판의 입력이고 저장은 Properties 의 /stage 하나
+    mvc.perform(get("/edit?application=module-test&label=master").with(ALLOWED))
         .andExpect(status().isOk())
         .andExpect(
             content()
                 .string(
-                    containsString(
-                        "data-module-text>bluesky-boot.core.module-names=a\n</textarea>")))
-        .andExpect(content().string(containsString("name=\"application\" value=\"module-test\"")))
+                    stringContainsInOrder(
+                        "action=\"/stage\"",
+                        "data-module-form",
+                        "data-module-text>bluesky-boot.core.module-names=a\ngreeting=hi",
+                        "data-module-save",
+                        "data-module-result",
+                        "<script src=\"/js/modules.js\"")))
+        .andExpect(content().string(containsString("name=\"runner\"")))
+        .andExpect(content().string(not(containsString("/modules?application"))))
+        // 단계 2 는 대상의 바뀐 점 · 반영
         .andExpect(
             content()
                 .string(
                     containsString(
-                        "aria-current=\"step\"><a href=\"/modules?application=module-test")));
+                        "<a href=\"/diff?application=module-test&amp;profile=&amp;label=master\"><b>2</b>")));
+    // 예전 모듈 편집 주소(대상을 단 /modules)는 그 대상의 Properties 편집으로 간다
+    mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
+        .andExpect(redirectedUrl("/edit?application=module-test&profile=&label=master"));
     mvc.perform(
             post("/modules/stage")
                 .param("application", "module-test")
                 .param("label", "master")
-                .param("text", "datasource.url=x\n")
+                .param("text", "bluesky-boot.core.module-names=a\n")
                 .with(ALLOWED)
                 .with(csrf()))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().string(containsString("모듈 설정만 쓸 수 있습니다: datasource.url")));
-    mvc.perform(
-            post("/modules/stage")
-                .param("application", "module-test")
-                .param("label", "master")
-                .param("text", "bluesky-boot.core.module-names=a,b\n")
-                .with(ALLOWED)
-                .with(csrf()))
-        .andExpect(redirectedUrl("/diff?application=module-test&profile=&label=master"));
-    // 모듈 편집은 bluesky-boot 설정만 바꾸고 그 밖의 초안(greeting)은 그대로 둔다
-    mvc.perform(get("/edit?application=module-test&label=master").with(ALLOWED))
-        .andExpect(
-            content().string(containsString("bluesky-boot.core.module-names=a,b\ngreeting=hi")));
+        .andExpect(status().is4xxClientError());
   }
 
   @Test
