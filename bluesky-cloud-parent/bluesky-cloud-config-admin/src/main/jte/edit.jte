@@ -116,33 +116,18 @@
 	@endif
 	@template._components.guide(title = "이 화면의 값은 이렇게 쓰입니다", rememberKey = "edit", content = @`
 		<ul>
-			<li>아래 카드들은 앱이 값을 받는 순서입니다: 공통 설정 → Bundle → 앱, 그다음 같은 순서로 profile 붙은 값. 같은 키는 아래 카드의 값이 적용됩니다.</li>
-			<li>위 카드(점선)는 읽기 전용입니다. 이름을 누르면 그 출처를 편집합니다. 편집 대상 카드에서 위 값을 덮는 줄은 색으로 칠합니다.</li>
+			<li>아래 카드들은 우선순위가 높은 것부터 놓입니다: 맨 위가 이 화면에서 고치는 출처이고, 그 아래는 profile 붙은 값 → profile 없는 값, 각각 앱 → Bundle → 공통 설정 순. 같은 키는 위 카드의 값이 적용됩니다(가이드 우선순위 표 · Pod refresh 설정 조회와 같은 순서).</li>
+			<li>편집 대상 아래 카드(점선)는 읽기 전용입니다. 이름을 누르면 그 출처를 편집합니다. 편집 대상 카드에서 아래 값을 덮는 줄은 색으로 칠합니다.</li>
 			<li>"바뀐 점 미리보기" 는 초안 저장입니다. 바뀐 점 화면에서 <b>반영</b>해야 운영 값이 되고, 떠 있는 앱은 refresh 를 받아야 씁니다.</li>
 			<li>맨 아래 <b>최종 값</b> 이 이 대상으로 앱이 받을 값입니다. 자세한 것은 <a class="link" href="/guide">가이드</a>.</li>
 		</ul>
 	`)
-	<p class="hint mb-2">아래 순서대로 읽어 합칩니다. 같은 키가 여러 출처에 있으면 아래쪽 출처의 값이 적용됩니다. 위쪽 출처는 이 화면에서 고칠 수 없고, 이름을 누르면 그 출처의 편집 화면이 열립니다.</p>
-	<div class="grid gap-2 mb-3" data-layers>
-		@for(var item : gg.jte.support.ForSupport.of(layers))
-			!{var layer = item.get(); var source = layer.source();}
-			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}" data-remember-open="layer.${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
-				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
-					<span class="hint">${item.getIndex() + 1}</span>
-					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
-					<span class="hint">키 ${layer.values().size()}</span>
-					<span class="badge badge-sm badge-ghost empty:hidden" data-hidden-count></span>
-					<span class="badge badge-sm badge-outline ml-auto">읽기 전용 · 편집 대상 아님</span>
-				</summary>
-				<pre class="config-lines mono px-3 pb-3" aria-label="${source.displayName()} 운영 값">@for(var entry : new java.util.TreeMap<>(layer.values()).entrySet())<span data-key="${entry.getKey()}">${entry.getKey()}=${entry.getValue()}</span>@endfor@if(layer.values().isEmpty())<span class="hint">값 없음</span>@endif</pre>
-			</details>
-		@endfor
-	</div>
-	<details class="config-layer config-target card mb-4" open data-remember-open="edit-target">
+	<p class="hint mb-2">우선순위가 높은 출처부터 놓습니다. 같은 키가 여러 출처에 있으면 위쪽 출처의 값이 적용됩니다. 편집 대상 아래 출처는 이 화면에서 고칠 수 없고, 이름을 누르면 그 출처의 편집 화면이 열립니다.</p>
+	<details class="config-layer config-target card mb-2" open data-remember-open="edit-target">
 		<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
-			<span class="hint">${layers.size() + 1}</span>
+			<span class="hint">1</span>
 			<span class="mono font-semibold">${target.application()}${target.profile() == null ? "" : "-" + target.profile()}</span>
-			<span class="hint">- 이 화면에서 고치는 출처입니다. 위의 모든 출처보다 우선하며, 위 값을 덮어쓰는 줄은 색으로 표시합니다.</span>
+			<span class="hint">- 이 화면에서 고치는 출처입니다. 아래 모든 출처보다 우선하며, 아래 값을 덮어쓰는 줄은 색으로 표시합니다.</span>
 			<span class="badge badge-sm badge-primary ml-auto">편집 중</span>
 		</summary>
 		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3">
@@ -160,6 +145,21 @@
 			</div>
 		</form>
 	</details>
+	<div class="grid gap-2 mb-4" data-layers>
+		@for(var item : gg.jte.support.ForSupport.of(layers.reversed()))
+			!{var layer = item.get(); var source = layer.source();}
+			<details class="config-layer config-readonly card" data-layer="${source.application() + (source.profile() == null ? "" : "-" + source.profile())}" data-remember-open="layer.${source.application() + (source.profile() == null ? "" : "-" + source.profile())}">
+				<summary class="cursor-pointer px-3 py-2 text-sm flex flex-wrap items-center gap-2">
+					<span class="hint">${item.getIndex() + 2}</span>
+					<a class="mono link" href="/edit?${source.query()}">${source.application()}@if(source.profile() != null)<span>-${source.profile()}</span>@endif</a>
+					<span class="hint">키 ${layer.values().size()}</span>
+					<span class="badge badge-sm badge-ghost empty:hidden" data-hidden-count></span>
+					<span class="badge badge-sm badge-outline ml-auto">읽기 전용 · 편집 대상 아님</span>
+				</summary>
+				<pre class="config-lines mono px-3 pb-3" aria-label="${source.displayName()} 운영 값">@for(var entry : new java.util.TreeMap<>(layer.values()).entrySet())<span data-key="${entry.getKey()}">${entry.getKey()}=${entry.getValue()}</span>@endfor@if(layer.values().isEmpty())<span class="hint">값 없음</span>@endif</pre>
+			</details>
+		@endfor
+	</div>
 	@template._components.card(title = "최종 값", cssClass = "mt-4", help = "출처 칸은 그 값이 어디서 왔는지, 덮어쓴 값 칸은 같은 키를 가졌지만 적용되지 않은 출처와 그 값입니다. Bundle 이나 공통 설정을 열었다면 그 출처까지만 합친 값이므로, 앱이 실제로 받는 값은 앱을 열어서 보세요. {cipher} · {text} 값은 암호문 그대로 보입니다.", body = @`<p class="hint mb-3">${"위 출처들과 이 화면의 글을 적용 순서대로 합친 값, 곧 앱이 실제로 받는 값입니다. 글을 고치면 바로 바뀝니다(저장 전 글 포함). 같은 키가 여러 곳에 있으면 덮어쓴 출처와 값도 함께 보여 줍니다."}</p><div class="overflow-x-auto">
 		<input type="search" class="input input-sm w-72 mb-3" placeholder="키나 값으로 찾기" aria-label="최종 값에서 찾기" data-final-filter>
 		<table class="table table-sm table-fixed min-w-[48rem]" aria-label="최종 값">

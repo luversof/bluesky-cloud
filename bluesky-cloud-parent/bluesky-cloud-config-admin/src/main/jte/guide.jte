@@ -9,7 +9,7 @@
 				<li>앱은 받은 값을 자기 <code>application.properties</code> 보다 우선해 씁니다. 같은 키가 여러 곳에 있으면 아래 표에서 위에 있는 값이 적용됩니다.</li>
 			</ol>
 		`)
-		@template._components.card(title = "2. 같은 키가 여러 곳에 있을 때", cssClass = "", body = @`<p class="hint mb-3">${"위에 있을수록 우선합니다. 편집 화면은 이 표를 아래에서 위로(우선순위가 낮은 것부터) 쌓아 보여 줍니다."}</p><div class="overflow-x-auto">
+		@template._components.card(title = "2. 같은 키가 여러 곳에 있을 때", cssClass = "", body = @`<p class="hint mb-3">${"위에 있을수록 우선합니다. 편집 화면 · Pod refresh 설정 조회도 같은 순서(위가 우선)로 보여 줍니다."}</p><div class="overflow-x-auto">
 			<table class="table table-sm" aria-label="우선순위">
 				<thead><tr><th class="w-16">순위</th><th>출처</th><th>예(<code>bluesky-project</code>, profile <code>k8sdev</code>, Bundle <code>a, b</code>)</th></tr></thead>
 				<tbody>
@@ -55,8 +55,8 @@
 		`)
 		@template._components.card(title = "7. 편집 화면 읽는 법", body = @`
 			<ul>
-				<li>위 카드(점선, 읽기 전용)는 이 대상 아래에 깔리는 출처를 받는 순서대로 보입니다. 아래 출처가 덮은 줄은 줄을 긋고 "가려짐 ← 출처" 를 답니다.</li>
-				<li>편집 대상 카드(왼쪽 파란 선)에서 위 값을 덮는 줄은 색으로 칠하고 어느 출처를 덮는지 답니다.</li>
+				<li>맨 위가 편집 대상 카드(왼쪽 파란 선)이고, 그 아래 카드(점선, 읽기 전용)는 이 대상 아래에 깔리는 출처를 우선순위가 높은 것부터 보입니다. 위 출처가 덮은 줄은 줄을 긋고 "가려짐 ← 출처" 를 답니다.</li>
+				<li>편집 대상 카드에서 아래 값을 덮는 줄은 색으로 칠하고 어느 출처를 덮는지 답니다.</li>
 				<li>맨 아래 <b>최종 값</b> 은 이 대상 · profile 로 앱이 받을 값입니다(편집 중인 글 포함). 덮어쓴 값 칸에 진 값들이 남습니다. Bundle 이나 공통 설정을 열면 그 출처까지만 합친 값이므로, 앱이 받는 값은 앱을 열어 봅니다.</li>
 			</ul>
 		`)

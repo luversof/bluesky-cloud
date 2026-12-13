@@ -290,10 +290,10 @@ class ConfigAdminWebTests {
             content()
                 .string(
                     stringContainsInOrder(
-                        "data-layer=\"application\"",
-                        "data-layer=\"shared-one\"",
+                        "data-target-text",
                         "data-layer=\"shared-two\"",
-                        "data-target-text")));
+                        "data-layer=\"shared-one\"",
+                        "data-layer=\"application\"")));
     // 편집 제목의 application 셀렉트는 공통 설정 · Bundle · Application 으로 묶는다. Bundle 화면은 Bundle 마다 포함한 앱을 보인다
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
         .andExpect(

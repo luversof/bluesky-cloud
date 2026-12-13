@@ -1,4 +1,4 @@
-// 편집 화면: 같은 키를 아래 출처가 덮으면 위 줄에 "가려짐 ← 출처" 를 달고, textarea 에서 위 값을 덮는 줄에 색을 칠한다.
+// 편집 화면: 같은 키를 위(우선순위가 높은) 출처가 덮으면 아래 줄에 "가려짐 ← 출처" 를 달고, textarea 에서 아래 값을 덮는 줄에 색을 칠한다.
 (() => {
 	// 제목의 application · profile · label: 고르면 바로 연다. "+ 새 …" 는 대화상자로 이름을 받고, 취소하면 원래 값으로 돌린다
 	const picker = document.querySelector("[data-target-picker]");
@@ -73,7 +73,8 @@
 	const textarea = document.querySelector("[data-target-text]");
 	const backdrop = document.querySelector("[data-target-backdrop]");
 	if (!textarea || !backdrop) return;
-	const layers = [...document.querySelectorAll("[data-layer]")];
+	// 화면은 우선순위가 높은 것부터 놓지만, 아래 계산은 받는 순서(낮은 것부터)로 한다
+	const layers = [...document.querySelectorAll("[data-layer]")].reverse();
 	const THIS = textarea.dataset.targetText || "이 화면"; // 편집 중인 출처 이름
 
 	// ConfigEditService.parse 와 같은 규칙: 빈 줄 · # 줄은 건너뛰고, 첫 = 앞이 키
@@ -83,7 +84,7 @@
 		return at < 0 ? null : line.slice(0, at).trim() || null;
 	};
 
-	// 줄 칠하기(js/editor-lines.js): 위 출처 값을 덮어쓰는 줄 + 운영 값과 다르게 고친 줄
+	// 줄 칠하기(js/editor-lines.js): 아래 출처 값을 덮어쓰는 줄 + 운영 값과 다르게 고친 줄
 	const editor = editorLines(textarea);
 
 	const update = () => {
