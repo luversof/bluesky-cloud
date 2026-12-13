@@ -13,17 +13,17 @@
 	@template._components.ui.rowFilter(table = "#service-summary", label = "서비스 검색", placeholder = "서비스 이름, 빌드 검색")
 	<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="서비스 현황" id="service-summary">
-			<thead><tr><th>서비스</th><th class="w-24 text-right">인스턴스</th><th class="w-28">상태</th><th>빌드</th><th class="w-32" title="가장 최근에 뜬 인스턴스가 떠 있는 시간">가장 최근 시작</th><th>refresh</th><th class="w-28"></th></tr></thead>
+			<thead class="whitespace-nowrap"><tr><th>서비스</th><th class="text-right">인스턴스</th><th>상태</th><th>빌드</th><th title="가장 최근에 뜬 인스턴스가 떠 있는 시간">가장 최근 시작</th><th>refresh</th><th></th></tr></thead>
 			<tbody>
 			@for(var summary : summaries)
 				!{var podUrl = "/refresh?" + String.join("&", summary.keys().stream().map(key -> "instance=" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8)).toList()) + "&read=true";}
 				<tr data-row data-service-row="${summary.serviceId()}">
-					<td class="align-top"><a class="link link-hover font-medium" href="${podUrl}">${summary.serviceId()}</a></td>
+					<td class="align-top whitespace-nowrap"><a class="link link-hover font-medium" href="${podUrl}">${summary.serviceId()}</a></td>
 					<td class="align-top text-right tabular-nums">${summary.keys().size()}</td>
-					<td class="align-top">@if(summary.notUp() == 0)<span class="badge badge-sm badge-success"><span>모두 UP</span></span>@else<span class="badge badge-sm badge-error" title="Eureka 상태나 health 가 UP 이 아니거나 상황을 읽지 못한 인스턴스"><span>${summary.notUp()}곳 이상</span></span>@endif</td>
+					<td class="align-top whitespace-nowrap">@if(summary.notUp() == 0)<span class="badge badge-sm badge-success"><span>모두 UP</span></span>@else<span class="badge badge-sm badge-error" title="Eureka 상태나 health 가 UP 이 아니거나 상황을 읽지 못한 인스턴스"><span>${summary.notUp()}곳 이상</span></span>@endif</td>
 					<td class="align-top">
 						@if(summary.builds().isEmpty())<span class="hint">(모름)</span>
-						@else<span class="mono text-xs">${String.join(", ", summary.builds())}</span>@if(summary.builds().size() > 1) <span class="badge badge-sm badge-warning" title="같은 서비스인데 인스턴스마다 빌드가 다릅니다. 배포가 끝나지 않았을 수 있습니다"><span>${summary.builds().size()}가지 섞임</span></span>@endif@endif
+						@else<span class="mono text-xs whitespace-nowrap">${String.join(", ", summary.builds())}</span>@if(summary.builds().size() > 1) <span class="badge badge-sm badge-warning" title="같은 서비스인데 인스턴스마다 빌드가 다릅니다. 배포가 끝나지 않았을 수 있습니다"><span>${summary.builds().size()}가지 섞임</span></span>@endif@endif
 					</td>
 					<td class="align-top whitespace-nowrap">@if(summary.youngest() == null)<span class="hint">(모름)</span>@else${summary.youngest()}@endif</td>
 					<td class="align-top">
@@ -32,7 +32,7 @@
 						@if(summary.noConfigServer() == summary.keys().size())<span class="hint">config server 를 쓰지 않음</span>
 						@elseif(summary.pending() == 0 && summary.unknown() == 0)<span class="hint">최신</span>@endif
 					</td>
-					<td class="align-top text-right"><a class="btn btn-xs" href="${podUrl}">Pod 에서 보기</a></td>
+					<td class="align-top text-right whitespace-nowrap"><a class="btn btn-xs" href="${podUrl}">Pod 에서 보기</a></td>
 				</tr>
 			@endfor
 			<tr data-row-empty hidden><td colspan="7" class="hint">검색한 글자가 들어간 서비스가 없습니다.</td></tr>
