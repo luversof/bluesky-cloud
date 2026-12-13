@@ -10,9 +10,19 @@ document.addEventListener("DOMContentLoaded", () => {
 	const runner = form.elements.runner;
 	// 줄 칠하기(js/editor-lines.js): 운영 값(대상) · 불러온 설정과 다르게 새로 쓰거나 고친 줄
 	const lines = editorLines(area);
+	// say: 잘못 · 실패(빨강), tell: 해낸 일(초록). 하나를 띄우면 다른 하나는 내린다
+	const notice = form.querySelector("[data-alert=module-notice]");
+	const show = (box, text) => {
+		box.querySelector("[data-alert-text]").textContent = text ?? "";
+		box.hidden = !text;
+	};
 	const say = (text) => {
-		message.querySelector("[data-alert-text]").textContent = text ?? "";
-		message.hidden = !text;
+		show(notice, "");
+		show(message, text);
+	};
+	const tell = (text) => {
+		show(message, "");
+		show(notice, text);
 	};
 	// 로그인이 풀리면 로그인 화면으로 돌려보내진다: 그 HTML 을 결과로 쓰지 않는다
 	const request = async (url, options) => {
@@ -419,8 +429,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		const keyOf = (line) => (line.trimStart().startsWith("#") || !line.includes("=") ? "" : line.slice(0, line.indexOf("=")).trim());
 		const text = area.value.split("\n");
 		const copies = text.filter((line) => keyOf(line).includes(marker)).map((line) => line.replace(marker, `.modules.${to}.`));
-		const namesLine = `${MODULE_NAMES}=${[...names, to].join(",")}`;
+		// 글에 module-names 줄이 있으면 그 순서 그대로 끝에 붙이고, 없으면(공통 설정 · Bundle 에서 옴) 지금 모듈 전부에 붙여 새 줄로 쓴다
 		const at = text.findIndex((line) => keyOf(line) === MODULE_NAMES);
+		const declared = at < 0 ? names : text[at].slice(text[at].indexOf("=") + 1).split(",").map((name) => name.trim()).filter(Boolean);
+		const namesLine = `${MODULE_NAMES}=${[...declared, to].join(",")}`;
 		if (at >= 0) text[at] = namesLine;
 		while (text.length > 0 && text.at(-1).trim() === "") text.pop();
 		const next = [...text, ...(at >= 0 ? [] : [namesLine]), ...copies, ""].join("\n");
@@ -431,7 +443,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			area.value = next;
 			area.dispatchEvent(new Event("input", { bubbles: true }));
 		}
-		say(`${to} 모듈을 만들었습니다(${from} 의 줄 ${copies.length}개 복사). 저장하기 전까지는 글에만 있습니다.`);
+		tell(`${to} 모듈을 만들었습니다(${from} 의 줄 ${copies.length}개 복사). 저장하기 전까지는 글에만 있습니다.`);
 	});
 	area.addEventListener("keydown", (event) => {
 		if (event.isComposing) return;

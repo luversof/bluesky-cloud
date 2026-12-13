@@ -122,7 +122,13 @@ class ConfigAdminWebTests {
         // 왼쪽 메뉴는 설정 반영(고치고 알리는 차례) · 운영 현황(보기만) 두 묶음
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-publish\"")))
         .andExpect(content().string(containsString("aria-labelledby=\"side-group-status\"")))
-        .andExpect(content().string(containsString("<script src=\"/js/editor-lines.js\"")));
+        .andExpect(content().string(containsString("<script src=\"/js/editor-lines.js\"")))
+        // 모듈 복사 같은 해낸 일은 오류(빨강)가 아니라 초록 안내로 알린다
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(
+                        "alert-success", "role=\"status\" data-alert=\"module-notice\"")));
     mvc.perform(post("/modules/preview").param("text", "# 주석\n").with(ALLOWED).with(csrf()))
         .andExpect(content().string(containsString("왼쪽에 설정을 쓰거나")));
     mvc.perform(post("/modules/preview").param("text", "a=1\nbroken").with(ALLOWED).with(csrf()))
