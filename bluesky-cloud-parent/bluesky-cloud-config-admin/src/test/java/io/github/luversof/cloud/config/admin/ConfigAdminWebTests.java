@@ -369,6 +369,19 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void servicesMenuSummarizesEachServiceAndLinksToThePodScreen() throws Exception {
+    mvc.perform(get("/services").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-service-row=\"web-test-service\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "href=\"/refresh?instance=web-test-service%2Fweb-test-1&amp;read=true\"")))
+        .andExpect(content().string(containsString("확인 못 함 1곳")));
+  }
+
+  @Test
   void readMarksTheReadInstancesSoTheScreenOpensTheRefreshButton() throws Exception {
     mvc.perform(get("/refresh").with(ALLOWED))
         .andExpect(content().string(containsString("data-instance-picker data-read-keys=\"\"")));

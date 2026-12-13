@@ -428,6 +428,103 @@ public class RefreshService {
         errors.size() == 3 ? String.join(" / ", errors) : null);
   }
 
+  /**
+   * 서비스 하나의 요약(서비스 현황 화면의 한 줄).
+   *
+   * @param keys 이 서비스 인스턴스의 {@link Instance#key()}(Pod 화면으로 넘길 것)
+   * @param notUp UP 이 아닌 인스턴스 수(Eureka 상태나 health 가운데 하나라도 UP 이 아니면)
+   * @param builds 인스턴스들의 빌드(겹치지 않게, 모르면 빼고). 둘 이상이면 배포 중일 수 있다
+   * @param youngest 가장 최근에 뜬 인스턴스가 떠 있는 시간
+   * @param pending refresh 하면 바뀔 값이 있는 인스턴스 수
+   * @param unknown 설정이나 바뀔 값을 읽지 못한 인스턴스 수
+   * @param noConfigServer config server 를 쓰지 않는 인스턴스 수
+   */
+  public record ServiceSummary(
+      String serviceId,
+      List<String> keys,
+      int notUp,
+      List<String> builds,
+      String youngest,
+      int pending,
+      int unknown,
+      int noConfigServer) {}
+
+  /**
+   * 등록된 서비스마다 요약(서비스 이름 순). 모든 인스턴스의 상황과 설정을 한꺼번에 읽는다.
+   *
+   * <p>shortcut: 열 때마다 모든 인스턴스를 동시에 읽는다(인스턴스마다 HTTP 5번 남짓), 인스턴스가 수백 개가 되면 서비스별로 나눠 읽거나 잠깐 캐시한다.
+   */
+  public List<ServiceSummary> summaries() {
+    var all = instances();
+    var keys =
+        all.stream()
+            .map(Instance::key)
+            .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    var statuses = statuses(keys);
+    var snapshots =
+        read(keys).stream()
+            .collect(
+                java.util.stream.Collectors.toMap(
+                    snapshot -> snapshot.instance().key(), snapshot -> snapshot));
+    var byService =
+        all.stream()
+            .collect(
+                java.util.stream.Collectors.groupingBy(
+                    Instance::serviceId,
+                    java.util.TreeMap::new,
+                    java.util.stream.Collectors.toList()));
+    return byService.entrySet().stream()
+        .map(entry -> summary(entry.getKey(), entry.getValue(), statuses, snapshots))
+        .toList();
+  }
+
+  private static ServiceSummary summary(
+      String serviceId,
+      List<Instance> instances,
+      Map<String, Status> statuses,
+      Map<String, Snapshot> snapshots) {
+    int notUp = 0;
+    int pending = 0;
+    int unknown = 0;
+    int noConfigServer = 0;
+    var builds = new java.util.TreeSet<String>();
+    Status youngest = null;
+    for (var instance : instances) {
+      var status = statuses.get(instance.key());
+      var health = status == null ? null : status.health();
+      if ((instance.status() != null && !instance.status().equals("UP"))
+          || (health != null && !health.equals("UP"))
+          || (status != null && status.error() != null)) {
+        notUp++;
+      }
+      if (status != null && status.build() != null) {
+        builds.add(status.build());
+      }
+      if (status != null
+          && status.uptimeSeconds() != null
+          && (youngest == null || status.uptimeSeconds() < youngest.uptimeSeconds())) {
+        youngest = status;
+      }
+      var snapshot = snapshots.get(instance.key());
+      if (snapshot == null || !snapshot.ok() || snapshot.pendingError() != null) {
+        unknown++;
+      } else if (snapshot.request() == null) {
+        noConfigServer++;
+      } else if (!snapshot.pending().isEmpty()) {
+        pending++;
+      }
+    }
+    return new ServiceSummary(
+        serviceId,
+        instances.stream().map(Instance::key).toList(),
+        notUp,
+        List.copyOf(builds),
+        youngest == null ? null : youngest.uptime(),
+        pending,
+        unknown,
+        noConfigServer);
+  }
+
   private static String text(Object value) {
     return value == null ? null : String.valueOf(value);
   }

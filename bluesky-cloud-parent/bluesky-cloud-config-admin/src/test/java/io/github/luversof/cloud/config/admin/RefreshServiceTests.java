@@ -251,6 +251,26 @@ class RefreshServiceTests {
   }
 
   @Test
+  void summariesGroupInstancesByServiceWithStatusBuildAndPending() {
+    var summaries = service.summaries();
+
+    assertThat(summaries)
+        .extracting(RefreshService.ServiceSummary::serviceId)
+        .containsExactly("board-service", "gate-service");
+    var board = summaries.get(0);
+    assertThat(board.keys()).containsExactly("board-service/board-1");
+    assertThat(board.notUp()).isZero();
+    assertThat(board.builds()).containsExactly("1.0 #7");
+    assertThat(board.youngest()).isEqualTo("1일 2시간");
+    assertThat(board.pending()).as("config server 와 다른 값이 있다").isEqualTo(1);
+    var gate = summaries.get(1);
+    assertThat(gate.keys()).hasSize(2);
+    assertThat(gate.notUp()).as("연결이 안 되는 gate-2 는 UP 이 아니다").isEqualTo(1);
+    assertThat(gate.unknown()).as("gate-2 는 설정도 읽지 못했다").isEqualTo(1);
+    assertThat(received).noneMatch(line -> line.startsWith("POST"));
+  }
+
+  @Test
   void uptimeIsShownInTheLargestTwoUnits() {
     assertThat(status(45.9).uptime()).isEqualTo("45초");
     assertThat(status(125.0).uptime()).isEqualTo("2분");

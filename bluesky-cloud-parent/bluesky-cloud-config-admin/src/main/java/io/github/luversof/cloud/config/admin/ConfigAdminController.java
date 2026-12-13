@@ -255,6 +255,13 @@ public class ConfigAdminController {
     return sendOrRead(instances, sendTo, mode, action, user, model);
   }
 
+  /** 서비스 현황: 서비스마다 인스턴스 수 · 상태 · 빌드 · refresh 할 곳을 한 줄로. 줄을 누르면 그 서비스를 고른 Pod 화면으로 간다. */
+  @GetMapping("/services")
+  public String services(Model model) {
+    model.addAttribute("summaries", refreshService.summaries());
+    return "services";
+  }
+
   /** Pod 화면에서 보낸 refresh 요청의 결과(인스턴스마다 한 줄, 최근 것부터). */
   @GetMapping("/refresh/history")
   public String refreshHistory(Model model) {
