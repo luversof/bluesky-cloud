@@ -41,16 +41,16 @@ window.editorLines = (textarea) => {
 		const lines = textarea.value.split("\n");
 		const edited = editedLines(lines);
 		inner.replaceChildren(
-			...lines.flatMap((line, index) => {
+			...lines.map((line, index) => {
 				const row = document.createElement("span");
-				row.textContent = line;
+				row.textContent = line || " "; // 줄이 블록이라 빈 줄도 높이를 가지게
 				const mark = marks(line, index);
 				if (mark) {
 					row.className = mark.className;
 					row.dataset.by = mark.by ?? "";
 				}
 				if (edited[index]) row.classList.add("config-edited");
-				return [row, "\n"];
+				return row;
 			}),
 		);
 		sync();

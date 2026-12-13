@@ -138,6 +138,9 @@
 	/* 편집 textarea 뒤에 같은 글을 투명하게 깔고 줄을 칠한다(js/editor-lines.js): 운영 값과 다르게 고친 줄은 초록 띠, 위 값을 덮는 줄은 노랑.
 	   둘 다면 노랑 바탕에 초록 띠 - 고친 줄 규칙을 먼저 두어 덮는 줄 바탕이 이긴다 */
 	.config-backdrop { position: absolute; inset: 0; margin: 0; overflow: hidden; white-space: pre; color: transparent; border-style: solid; border-color: transparent; pointer-events: none; }
+	/* 칠한 줄은 글 뒤만이 아니라 줄 전체 폭으로(가장 긴 줄과 편집기 폭 중 넓은 쪽) */
+	.config-backdrop > div { width: max-content; min-width: 100%; }
+	.config-backdrop > div > span { display: block; }
 	.config-edited { background-color: color-mix(in oklab, var(--color-success) 16%, transparent); box-shadow: inset 3px 0 0 var(--color-success); }
 	.hint .config-edited { padding: 0 0.25rem 0 0.5rem; border-radius: 2px; }
 	.config-override { background-color: color-mix(in oklab, var(--color-warning) 30%, transparent); }
