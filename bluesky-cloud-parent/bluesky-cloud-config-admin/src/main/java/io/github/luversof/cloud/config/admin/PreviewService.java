@@ -13,8 +13,6 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -140,24 +138,32 @@ public class PreviewService {
 
   private final BundleService bundleService;
 
-  private final DiscoveryClient discoveryClient;
+  private final PodLookup pods;
 
-  private final String serviceId;
+  private final String app;
+
+  private final String runnerUrl;
 
   private final RestClient restClient;
 
   private final JsonMapper jsonMapper;
 
+  /**
+   * @param app Runner Pod 의 라벨 {@code app} 앞부분(버전마다 Deployment 가 따로 떠도 모두 찾는다)
+   * @param runnerUrl 비어 있지 않으면 Pod 대신 이 주소의 Runner 하나만 쓴다(localdev 에서 로컬로 띄운 Runner)
+   */
   public PreviewService(
       ConfigEditService editService,
       BundleService bundleService,
-      DiscoveryClient discoveryClient,
+      PodLookup pods,
       JsonMapper jsonMapper,
-      @Value("${config-admin.preview-service-id:bluesky-boot-preview-service}") String serviceId) {
+      @Value("${config-admin.preview-app:bluesky-boot-preview}") String app,
+      @Value("${config-admin.preview-runner-url:}") String runnerUrl) {
     this.editService = editService;
     this.bundleService = bundleService;
-    this.discoveryClient = discoveryClient;
-    this.serviceId = serviceId;
+    this.pods = pods;
+    this.app = app;
+    this.runnerUrl = runnerUrl;
     this.jsonMapper = jsonMapper;
     var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     var factory = new JdkClientHttpRequestFactory(http);
@@ -167,10 +173,37 @@ public class PreviewService {
 
   /** 버전 높은 순. */
   public List<Runner> runners() {
-    return RefreshService.instancesOf(discoveryClient, serviceId).stream()
-        .map(PreviewService::toRunner)
+    var found =
+        runnerUrl.isEmpty()
+            ? pods.apps().stream()
+                .filter(pod -> PodLookup.app(pod).startsWith(app))
+                .map(pod ->
+                    Map.entry(
+                        pod.getMetadata().getName(),
+                        "http://" + pod.getStatus().getPodIP() + ":" + PodLookup.httpPort(pod)))
+                .toList()
+            : List.of(Map.entry("local", runnerUrl));
+    return found.stream()
+        .map(runner -> new Runner(runner.getKey(), runner.getValue(), version(runner.getValue())))
         .sorted(Comparator.comparing(Runner::version, Comparator.reverseOrder()))
         .toList();
+  }
+
+  /** Runner 가 올린 bluesky-boot 버전({@code preview.bluesky-boot-version}). 못 읽으면 ?. */
+  @SuppressWarnings("unchecked")
+  private String version(String uri) {
+    try {
+      var body =
+          restClient
+              .get()
+              .uri(uri + "/actuator/env/preview.bluesky-boot-version")
+              .retrieve()
+              .body(Map.class);
+      var property = body == null ? null : (Map<String, Object>) body.get("property");
+      return property == null ? "?" : String.valueOf(property.get("value"));
+    } catch (RuntimeException exception) {
+      return "?";
+    }
   }
 
   /**
@@ -233,7 +266,7 @@ public class PreviewService {
   private Runner requireRunner(String instanceId) {
     var runner = runner(instanceId);
     if (runner == null) {
-      throw new IllegalStateException("Preview Runner 가 discovery 에 없습니다.");
+      throw new IllegalStateException("Preview Runner 가 떠 있지 않습니다.");
     }
     return runner;
   }
@@ -292,13 +325,5 @@ public class PreviewService {
         .body(Map.of("profiles", profiles, "properties", properties))
         .retrieve()
         .body(Response.class);
-  }
-
-  private static Runner toRunner(ServiceInstance instance) {
-    var uri = instance.getUri().toString();
-    return new Runner(
-        instance.getInstanceId() == null ? uri : instance.getInstanceId(),
-        uri.endsWith("/") ? uri.substring(0, uri.length() - 1) : uri,
-        instance.getMetadata().getOrDefault("bluesky-boot-version", "?"));
   }
 }

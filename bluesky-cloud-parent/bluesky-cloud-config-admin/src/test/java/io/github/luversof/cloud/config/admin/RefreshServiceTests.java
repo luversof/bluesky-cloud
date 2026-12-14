@@ -2,29 +2,31 @@ package io.github.luversof.cloud.config.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.cloud.client.DefaultServiceInstance;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 
 import com.sun.net.httpserver.HttpServer;
 
+import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.PodBuilder;
 import io.github.luversof.cloud.config.admin.RefreshService.Mode;
 
 /** 진짜 HTTP 서버 하나를 앱 인스턴스로 띄워 보낸 요청과 결과를 본다. */
 class RefreshServiceTests {
 
   private HttpServer app;
+
+  /** 테스트가 따로 띄운 앱(끝나면 내린다). */
+  private final List<HttpServer> others = new ArrayList<>();
 
   private final List<String> received = new CopyOnWriteArrayList<>();
 
@@ -53,7 +55,7 @@ class RefreshServiceTests {
                       : path.endsWith("/health")
                           ? "{\"status\":\"UP\"}"
                           : path.endsWith("/info")
-                              ? "{\"build\":{\"version\":\"1.0\",\"buildNumber\":\"7\",\"time\":\"2026-01-01T00:00:00Z\"},\"kubernetes\":{\"podName\":\"board-abc\",\"nodeName\":\"node-1\"}}"
+                              ? "{\"build\":{\"version\":\"1.0\",\"buildNumber\":\"7\",\"time\":\"2026-01-01T00:00:00Z\"}}"
                               : path.endsWith("/metrics/process.uptime")
                                   ? "{\"measurements\":[{\"statistic\":\"VALUE\",\"value\":93784.5}]}"
                                   : "[\"b.key\",\"a.key\",\"db.password\"]";
@@ -78,32 +80,68 @@ class RefreshServiceTests {
         });
     app.start();
     var up = "http://127.0.0.1:" + app.getAddress().getPort();
+    var port = app.getAddress().getPort();
     service =
         new RefreshService(
-            discovery(
-                Map.of(
-                    "board-service",
-                    List.of(instance("board-service", "board-1", up)),
-                    "gate-service",
-                    List.of(
-                        instance("gate-service", "gate-1", up + "/"),
-                        // nothing listens on port 1
-                        instance("gate-service", "gate-2", "http://127.0.0.1:1")))),
+            () ->
+                List.of(
+                    pod(
+                        "gate-service",
+                        "gate-2",
+                        "127.0.0.1",
+                        1,
+                        false), // nothing listens on port 1
+                    pod("board-service", "board-1", "127.0.0.1", port, true),
+                    pod("gate-service", "gate-1", "127.0.0.1", port, true)),
             "",
             up);
+  }
+
+  /** k8s API 가 돌려주는 앱 Pod(라벨 app, 이름이 http 인 포트, Ready condition). */
+  static Pod pod(String app, String name, String ip, int port, boolean ready) {
+    return new PodBuilder()
+        .withNewMetadata()
+        .withName(name)
+        .addToLabels("app", app)
+        .endMetadata()
+        .withNewSpec()
+        .withNodeName("node-1")
+        .addNewContainer()
+        .addNewPort()
+        .withName("http")
+        .withContainerPort(port)
+        .endPort()
+        .endContainer()
+        .endSpec()
+        .withNewStatus()
+        .withPhase("Running")
+        .withPodIP(ip)
+        .addNewCondition()
+        .withType("Ready")
+        .withStatus(ready ? "True" : "False")
+        .endCondition()
+        .endStatus()
+        .build();
   }
 
   @AfterEach
   void tearDown() {
     app.stop(0);
+    others.forEach(server -> server.stop(0));
   }
 
   @Test
-  void listsInstancesSortedWithoutTrailingSlash() {
-    assertThat(service.instances())
+  void listsPodsByAppLabelWithIpAndHttpPort() {
+    var instances = service.instances();
+    assertThat(instances)
         .extracting(RefreshService.Instance::key)
         .containsExactly("board-service/board-1", "gate-service/gate-1", "gate-service/gate-2");
-    assertThat(service.instances().get(1).uri()).doesNotEndWith("/");
+    var board = instances.get(0);
+    assertThat(board.uri()).isEqualTo("http://127.0.0.1:" + app.getAddress().getPort());
+    assertThat(board.actuator()).isEqualTo(board.uri() + "/actuator");
+    assertThat(board.ready()).isTrue();
+    assertThat(board.node()).isEqualTo("node-1");
+    assertThat(instances.get(2).ready()).isFalse();
   }
 
   @Test
@@ -122,94 +160,13 @@ class RefreshServiceTests {
   }
 
   @Test
-  void instanceHostReplacesTheDiscoveredHostAndKeepsThePort() {
+  void instanceHostReplacesThePodIpAndKeepsThePort() {
     var local =
         new RefreshService(
-            discovery(
-                Map.of("board", List.of(instance("board", "board-1", "http://10.42.0.9:30133")))),
+            () -> List.of(pod("board", "board-1", "10.42.0.9", 30133, true)),
             "localhost",
             "http://127.0.0.1:1");
     assertThat(local.instances().get(0).uri()).isEqualTo("http://localhost:30133");
-  }
-
-  @Test
-  void actuatorFollowsManagementPortAndPathMetadata() {
-    var local =
-        new RefreshService(
-            discovery(
-                Map.of(
-                    "board",
-                    List.of(
-                        instance("board", "board-1", "http://10.42.0.9:30133"),
-                        instance(
-                            "board",
-                            "board-2",
-                            "http://10.42.0.9:30133",
-                            Map.of(
-                                "management.port", "9001", "management.context-path", "/manage/")),
-                        instance(
-                            "board",
-                            "board-3",
-                            "http://10.42.0.9:30133",
-                            Map.of("management.port", "30133"))))),
-            "localhost",
-            "http://127.0.0.1:1");
-    assertThat(local.instances())
-        .extracting(RefreshService.Instance::actuator)
-        .containsExactly(
-            "http://localhost:30133/actuator",
-            "http://localhost:9001/manage",
-            "http://localhost:30133/actuator");
-  }
-
-  @Test
-  void readsEnvFromTheManagementPortWhenTheAppPortHasNoActuator() {
-    var appPort = "http://127.0.0.1:1"; // nothing listens on port 1
-    var split =
-        new RefreshService(
-            discovery(
-                Map.of(
-                    "board",
-                    List.of(
-                        instance(
-                            "board",
-                            "board-1",
-                            appPort,
-                            Map.of(
-                                "management.port", String.valueOf(app.getAddress().getPort())))))),
-            "",
-            "http://127.0.0.1:" + app.getAddress().getPort());
-    var snapshots = split.read(Set.of("board/board-1"));
-    assertThat(snapshots.get(0).ok()).as(snapshots.get(0).error()).isTrue();
-    assertThat(received).contains("GET /actuator/env");
-  }
-
-  @Test
-  void findsEurekaInstancesByVipWhenAppnameHasServiceSuffix() {
-    // Eureka: getServices() gives the appname, getInstances() only answers to the VIP
-    var eureka =
-        discovery(
-            Map.of("board", List.of(instance("board-service", "board-1", "http://127.0.0.1:1"))));
-    var listed =
-        new DiscoveryClient() {
-          @Override
-          public String description() {
-            return "eureka-like";
-          }
-
-          @Override
-          public List<ServiceInstance> getInstances(String serviceId) {
-            return eureka.getInstances(serviceId);
-          }
-
-          @Override
-          public List<String> getServices() {
-            return List.of("board-service");
-          }
-        };
-    assertThat(new RefreshService(listed, "", "http://127.0.0.1:1").instances())
-        .extracting(RefreshService.Instance::key)
-        .containsExactly("board-service/board-1");
   }
 
   @Test
@@ -234,15 +191,13 @@ class RefreshServiceTests {
   }
 
   @Test
-  void statusesReadHealthBuildUptimeAndPod() {
+  void statusesReadHealthBuildAndUptime() {
     var statuses = service.statuses(Set.of("board-service/board-1", "gate-service/gate-2"));
 
     var board = statuses.get("board-service/board-1");
     assertThat(board.health()).isEqualTo("UP");
     assertThat(board.build()).isEqualTo("1.0 #7");
     assertThat(board.uptime()).as("93784초 = 1일 2시간 3분").isEqualTo("1일 2시간");
-    assertThat(board.podName()).isEqualTo("board-abc");
-    assertThat(board.node()).isEqualTo("node-1");
     assertThat(board.error()).isNull();
     assertThat(statuses.get("gate-service/gate-2").error())
         .as("연결이 안 되는 인스턴스는 셋 다 못 읽어 error 로 남고 나머지를 막지 않는다")
@@ -279,7 +234,7 @@ class RefreshServiceTests {
   }
 
   private static RefreshService.Status status(Double uptime) {
-    return new RefreshService.Status("k", null, null, null, null, uptime, null, null, null);
+    return new RefreshService.Status("k", null, null, null, null, uptime, null);
   }
 
   @Test
@@ -322,27 +277,22 @@ class RefreshServiceTests {
   }
 
   @Test
-  void appsWithoutConfigServerHaveNothingPending() {
+  void appsWithoutConfigServerHaveNothingPending() throws IOException {
     // both carry spring.cloud.config.uri; only the second one imports the config server
-    env("/plain/actuator/env", "https://example.com/common.yml");
-    env("/imports/actuator/env", "optional:configserver:");
+    var plain = appWithEnv("https://example.com/common.yml");
+    var imports = appWithEnv("optional:configserver:");
     var up = "http://127.0.0.1:" + app.getAddress().getPort();
     var snapshots =
         new RefreshService(
-                discovery(
-                    Map.of(
-                        "board-service",
-                        List.of(
-                            instance(
-                                "board-service",
-                                "1",
-                                up,
-                                Map.of("management.context-path", "/plain/actuator")),
-                            instance(
-                                "board-service",
-                                "2",
-                                up,
-                                Map.of("management.context-path", "/imports/actuator"))))),
+                () ->
+                    List.of(
+                        pod("board-service", "1", "127.0.0.1", plain.getAddress().getPort(), true),
+                        pod(
+                            "board-service",
+                            "2",
+                            "127.0.0.1",
+                            imports.getAddress().getPort(),
+                            true)),
                 "",
                 up)
             .read(Set.of("board-service/1", "board-service/2"));
@@ -357,9 +307,12 @@ class RefreshServiceTests {
     assertThat(snapshots.get(1).pending()).as("앱이 아직 config server 값을 못 받았어도 비교한다").hasSize(4);
   }
 
-  private void env(String path, String configImport) {
-    app.createContext(
-        path,
+  /** /actuator/env 만 답하는 앱 하나. config server 는 app 의 /board/default. */
+  private HttpServer appWithEnv(String configImport) throws IOException {
+    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    others.add(server);
+    server.createContext(
+        "/actuator/env",
         exchange -> {
           var body =
               ("{\"propertySources\":[{\"name\":\"app\",\"properties\":{\"spring.application.name\":{\"value\":\"board\"},\"spring.config.import\":{\"value\":\""
@@ -373,6 +326,8 @@ class RefreshServiceTests {
           exchange.getResponseBody().write(body);
           exchange.close();
         });
+    server.start();
+    return server;
   }
 
   @Test
@@ -389,38 +344,5 @@ class RefreshServiceTests {
     service.send(Set.of("gate-service/gate-1"), Mode.REFRESH);
 
     assertThat(received).contains("POST /actuator/refresh");
-  }
-
-  private static ServiceInstance instance(String serviceId, String instanceId, String uri) {
-    return instance(serviceId, instanceId, uri, Map.of());
-  }
-
-  private static ServiceInstance instance(
-      String serviceId, String instanceId, String uri, Map<String, String> metadata) {
-    var parsed = URI.create(uri);
-    var instance =
-        new DefaultServiceInstance(
-            instanceId, serviceId, parsed.getHost(), parsed.getPort(), false, metadata);
-    instance.setUri(parsed);
-    return instance;
-  }
-
-  private static DiscoveryClient discovery(Map<String, List<ServiceInstance>> services) {
-    return new DiscoveryClient() {
-      @Override
-      public String description() {
-        return "test";
-      }
-
-      @Override
-      public List<ServiceInstance> getInstances(String serviceId) {
-        return services.getOrDefault(serviceId, List.of());
-      }
-
-      @Override
-      public List<String> getServices() {
-        return List.copyOf(services.keySet());
-      }
-    };
   }
 }

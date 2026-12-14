@@ -28,8 +28,8 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
   - 설명은 dynamiccrud2 와 같은 두 가지로 둔다: 항목 옆 물음표 도움말(`_components/help`, 올리거나 초점을 주면 뜬다)과 화면 위 접는 안내 상자(`_components/guide`, 처음엔 접힘, 접고 편 상태는 브라우저에 기억).
   - 화면 부품은 dynamiccrud2 `jte/_components` 를 그대로 가져와 쓴다: card · help · guide · alert · btnIcon · emptyState · breadcrumb(`Crumb`) · combobox · multiPick · pickChip · pickOption · themeToggle. 동작은 dynamiccrud2 `js/ui.js` 의 같은 몫(확인 · 처리 중 · 도움말 · 접힘 기억 · combobox · 추가형 목록 · 테마), 모양은 dynamiccrud2 `main.css` 의 같은 몫. 메시지 키만 한국어 글자로 바꿨다. 이 앱에만 있는 것(layout · pageHeader · csrf · targetFields · value · nameDialog · profileLinks · changeBadge)은 `_components/ui`. Pod 인스턴스 고르기는 multiPick(서비스 전체 한 번에 고르기는 뺐다). 전체 설명(받는 길 · 우선순위 표 · 이름 종류 · 고치는 순서 · refresh 종류 · 비밀값 · 편집 화면 읽는 법)은 가이드(`/guide`).
   - Properties(`/`)는 아무것도 고르지 않은 목록 화면이다: 구분 셀렉트 · 이름 찾기로 거르고, 이름마다 profile · 키 · 초안 수 · 포함한 Bundle(앱) 또는 쓰는 앱(Bundle), 지울 수 있는 Bundle 은 "지우기". 우상단 "+ Application"(이름을 받아 편집 화면을 연다) · "+ Bundle"(정의를 만들고 그 편집 화면으로 간다). 아래에 모든 대상의 반영 이력(최근 100건).
-  - Pod(`/refresh`, 대상 없이)는 Eureka 인스턴스를 서비스 이름 · 주소 자동완성(datalist)으로 찾아 칩으로 여러 개 고르고(서비스 전체 한 번에도) refresh · blueskyRefresh 를 보낸다. 기본은 blueskyRefresh. 보낸 뒤에도 고른 칩은 남는다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
-  - actuator 주소는 Eureka 메타데이터를 따른다: `management.port`(Spring Cloud Eureka client 가 management port 가 다르면 넣음), `management.context-path`(Spring Boot Admin 관례, actuator 까지 전체 경로). 없으면 앱 주소 + `/actuator`.
+  - Pod(`/refresh`, 대상 없이)는 k8s 앱 Pod(라벨 `app` · `http` 포트, kubernetes-client 로 읽음)를 서비스 이름 · 주소 자동완성(datalist)으로 찾아 칩으로 여러 개 고르고(서비스 전체 한 번에도) refresh · blueskyRefresh 를 보낸다. 기본은 blueskyRefresh. 보낸 뒤에도 고른 칩은 남는다. 반영 뒤에는 같은 화면을 대상을 달고(`/refresh?application=…`) 연다.
+  - actuator 주소는 앱 주소 + `/actuator`(management port 를 따로 쓰는 앱이 없다).
 - `{cipher}` 값은 암호문 그대로 저장한다. 관리 화면은 "암호문 보기"와 "복호화해서 보기"를 옵션으로 둔다. 복호화 보기를 위해 Config Server 와 같은 keystore 를 Config Admin 에도 둔다.
 - 편집 화면의 "복호화해서 보기" 는 초안까지 반영한 `{cipher}` 값을 풀어 textarea 아래 읽기 전용 표로 보인다. textarea 와 저장 값은 늘 암호문이다. 푸는 데는 spring-cloud-context 가 `encrypt.*` 설정으로 올려 두는 `textEncryptor` 빈을 쓴다.
 - `{cipher}` 값은 지금처럼 Config Server 가 푼다(`encrypt.keyStore` 설정 → 응답은 평문).
@@ -62,10 +62,10 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 ## 3. Refresh
 
 - Refresh 와 Bluesky Refresh 를 따로 둔다. bluesky-boot 모듈 설정만 바뀌었으면 Bluesky Refresh 를 쓰라고 화면에서 안내한다.
-- Config Admin 이 `DiscoveryClient` 로 인스턴스 목록을 받아 `/actuator/refresh` 또는 `/actuator/blueskyRefresh` 를 직접 POST 한다. 대상은 앱 전체 또는 인스턴스 하나. 인스턴스별 결과를 보여 준다. → [ADR-0003](../adr/0003-refresh-via-discovery-client-not-bus.md)
-- 반영하면 refresh 화면으로 간다. Eureka 에 올라온 인스턴스 전체를 보여 주고 처음엔 전부 골라 둔다(앱마다 어느 config name 을 받는지 Eureka 로는 알 수 없다 - 지금은 bluesky 앱이 모두 `bluesky-project` · `application` 을 받는다). 보낼 주소는 폼이 아니라 DiscoveryClient 에서 다시 찾는다.
+- Config Admin 이 k8s API 로 앱 Pod 목록을 받아 `/actuator/refresh` 또는 `/actuator/blueskyRefresh` 를 직접 POST 한다. 대상은 앱 전체 또는 인스턴스 하나. 인스턴스별 결과를 보여 준다. → [ADR-0003](../adr/0003-refresh-via-discovery-client-not-bus.md)
+- 반영하면 refresh 화면으로 간다. 떠 있는 앱 Pod 전체를 보여 주고 처음엔 전부 골라 둔다(앱마다 어느 config name 을 받는지 Pod 목록으로는 알 수 없다 - 지금은 bluesky 앱이 모두 `bluesky-project` · `application` 을 받는다). 보낼 주소는 폼이 아니라 k8s 에서 다시 찾는다.
 - 인스턴스 주소는 pod IP 라 클러스터 안에서만 닿는다. 로컬(localdev)에서 띄운 Config Admin 은 목록은 보이지만 보내면 실패한다 - 실제 발송은 k8s 에 배포된 Config Admin 에서.
-- 지금은 Eureka 구현체. brick 쪽은 그쪽 config server 에서 Kubernetes 구현체 등으로 따로 푼다(이번 범위 밖).
+- 2026-12-14 Eureka 를 뺐다: 인스턴스는 fabric8 kubernetes-client 로 Pod 를 직접 읽어 찾는다(ADR-0003). k8s 안에서는 pod 의 ServiceAccount, 로컬에서는 kubeconfig 로 붙는다.
 - `blueskyRefresh` 는 바뀐 키를 돌려준다(bluesky-boot `27ed217`). refresh 화면이 인스턴스마다 바뀐 키를 보인다.
 - 인스턴스를 고르거나 빼면 잠깐 뒤(잇달아 고르는 동안은 한 번만) 고른 인스턴스로 "설정 조회" 를 저절로 하고, 화면은 설정 조회 칸만 바꾼다. "설정 다시 조회" 단추는 같은 인스턴스를 다시 읽을 때 쓴다. "refresh 요청" 단추는 고른 인스턴스로 설정 조회를 한 뒤에만 켜진다. 설정 조회가 바뀔 값(config server 가 지금 주는 값과 앱이 받아 둔 값의 차이)을 보여 주므로, 그것을 보고 요청한다. 요청은 설정 조회 결과에서 "refresh 요청에 넣기" 를 체크한 인스턴스에만 간다. 바뀔 값이 있거나 확인하지 못한 곳은 처음부터 체크되고, 바뀔 값이 0개인 곳은 풀려 있다(체크하면 그래도 보낼 수 있다: refresh 는 바뀐 키가 없어도 `@RefreshScope` 빈을 다시 만든다).
 - 요청 결과는 인스턴스마다 한 줄씩 `config_refresh_history` 에 남고 `/refresh/history`(refresh 이력)에서 본다.
@@ -78,11 +78,11 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 결과는 그 앱이 받을 Environment 전체를 보여 주고, bluesky-boot properties(core/module/group)만 골라 보는 필터를 둔다.
 - 버전별로 Deployment 하나. helm values 의 버전 목록에 더하면 뜨고 빼면 ArgoCD prune 으로 내려간다.
 - 배포 이름은 `bluesky-boot-preview-<버전 점을 하이픈으로>`(예 `bluesky-boot-preview-4-2-0`, k8s Service 이름엔 점을 못 쓴다).
-- Runner 는 서비스 이름 `bluesky-boot-preview` 로 discovery 에 등록하고 metadata `bluesky-boot-version` 에 원래 버전을 싣는다. Config Admin 은 이 목록을 보여 주고 사용자가 고른다(기본값 최신).
+- Config Admin 은 라벨 `app` 이 `bluesky-boot-preview` 로 시작하는 Pod 를 Runner 로 보고, 버전은 Runner 의 `/actuator/env/preview.bluesky-boot-version` 에서 읽는다. Config Admin 은 이 목록을 보여 주고 사용자가 고른다(기본값 최신).
 - 처음엔 최신 버전 runner 하나로 시작한다.
 - 구현(`bluesky-boot-preview-runner/`): 요청마다 `WebApplicationContextRunner` 로 Spring Boot · bluesky-boot auto-configuration 을 앱과 같은 조건 평가로 올린다. Spring Cloud 것과 bluesky refresh endpoint 는 뺀다(Eureka 에 등록하지 않게). spring.factories 의 initializer · `ProfileEnvironmentPostProcessor` 는 직접 적용한다. bluesky-boot 가 context 를 static holder 에 두므로 한 번에 하나씩 계산한다.
 - Config Admin 은 바뀐 점 화면의 "미리보기" 에서 부른다. 설정은 config server 를 거치지 않고 DB 에서 같은 순서(Bundle 포함)로 합쳐 보낸다 - `{cipher}` 를 풀지 않으므로 평문 비밀값이 Runner 로 가지 않는다. 초안 반영 값과 운영 값으로 두 번 계산해 달라진 빈에 "바뀜" 을 붙이고, context 가 뜨지 못하면 원인을 보여 준다.
-- 로컬은 discovery 대신 `spring.cloud.discovery.client.simple` 로 `http://localhost:40106` 의 Runner(localdev)를 쓴다. k8s 서비스 이름은 `bluesky-boot-preview-service`(Eureka appname 규칙).
+- 로컬은 Pod 대신 `config-admin.preview-runner-url` 의 Runner(`http://localhost:40106`, localdev)를 쓴다.
 - 설정 반영은 세 단계다: Config Properties 편집(`/edit`, config server 에 등록된 값) → Pod Properties 편집(`/modules`) → Pod refresh. 모든 bluesky 앱이 공통 대상 `bluesky-project` 를 읽고 서비스마다 다른 bluesky-boot 모듈 설정은 각 앱 jar 의 `application.properties` 에 있어, config server 값만으로는 서비스의 모듈 구성을 고칠 수 없다. 그래서 앱은 `spring.cloud.config.name=bluesky-project,${spring.application.name}` 으로 자기 이름의 전용 대상도 읽는다(JDBC 저장소는 뒤 이름이 이긴다. profile 붙은 값이 profile 없는 값보다 앞서므로 전용 대상은 앱의 profile 로 둔다). Pod Properties 편집은 떠 있는 서비스의 `/actuator/env` 에서 모듈 설정(앱 jar · 공통 설정 포함)을 불러와 고치고, 저장하면 그 서비스 전용 대상(`{spring.application.name}` / 켠 profile 하나 / label)의 초안이 된다. 불러온 값과 다른 줄과 이미 대상에 있던 줄만 넣고, 지운 줄은 대상에서 빼 원래 출처의 값으로 돌아간다(jar · 공통 설정에서만 오는 값은 지울 수 없다). Config Properties 대상을 불러오거나 직접 쓰면 보기만 한다. 대상을 단 예전 주소(`/modules?application=`)는 Config Properties 편집으로 보낸다. 반영 뒤 Pod 화면은 그 대상을 받는 인스턴스(config server 에 묻는 이름 · profile · label 이 맞는 앱)를 미리 고르고 설정 조회까지 해 둔다. 자동완성은 Runner 의 `GET /metadata`(그 버전 jar 의 `spring-configuration-metadata.json` 에 `modules` · `groups` 아래 키를 펼친 것)를 쓴다. connection-info · dev-check 처럼 bluesky-boot 밖 라이브러리 설정은 다루지 않는다.
 
 ## 5. 인증
@@ -100,7 +100,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 ## 6. 배포
 
-- ArgoCD 앱 `bluesky-cloud-config-admin`(NodePort 30105, ingress `config-admin.cloud.bluesky.local`, https 로 돌림) · `bluesky-boot-preview`(30106, Eureka 이름 `bluesky-boot-preview-service`). 둘 다 `buildInfo-bluesky-cloud` 의 빌드 번호를 쓴다(bluesky-argocd-applications).
+- ArgoCD 앱 `bluesky-cloud-config-admin`(NodePort 30105, ingress `config-admin.cloud.bluesky.local`, https 로 돌림) · `bluesky-boot-preview`(30106, Pod 라벨 `app=bluesky-boot-preview`). 둘 다 `buildInfo-bluesky-cloud` 의 빌드 번호를 쓴다(bluesky-argocd-applications).
 - CI(`bluesky-cloud ci develop`)는 `bluesky-cloud-parent/pom.xml` 만 빌드한다. Runner 는 `k8s-ci` 프로파일에서만 그 reactor 에 module 로 묶여 같은 빌드 번호로 이미지가 나온다(상속은 하지 않는다).
 - 순서: 두 repo push → `bluesky-cloud ci develop` 실행 → manifest 갱신 잡이 이어져 ArgoCD 반영 → 새 Config Server 가 뜬 것을 보고 `DROP VIEW "PROPERTIES";`.
 

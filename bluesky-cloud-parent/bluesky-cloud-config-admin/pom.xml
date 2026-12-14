@@ -14,12 +14,14 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter</artifactId>
 		</dependency>
-		<!-- DiscoveryClient: finds the instances to send refresh to (docs/adr/0003) -->
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-		</dependency>
 		<!-- (e) spring-cloud -->
+
+		<!-- k8s API: finds the app pods to send refresh to and the Preview Runners (docs/adr/0003).
+		     Version comes from spring-cloud-dependencies (kubernetes-client-bom). -->
+		<dependency>
+			<groupId>io.fabric8</groupId>
+			<artifactId>kubernetes-client</artifactId>
+		</dependency>
 
 		<!-- bluesky-boot-crypto: shows and makes {text} values that each app decrypts itself.
 		     Uses the same BLUESKY_BOOT_CRYPTO_PASSWORD / _SALT as the apps. -->

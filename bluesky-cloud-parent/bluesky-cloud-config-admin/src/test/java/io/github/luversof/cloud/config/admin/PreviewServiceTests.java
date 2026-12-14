@@ -3,7 +3,6 @@ package io.github.luversof.cloud.config.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.InetSocketAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -12,9 +11,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.cloud.client.DefaultServiceInstance;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
@@ -92,23 +88,33 @@ class PreviewServiceTests {
           exchange.getResponseBody().write(body);
           exchange.close();
         });
+    // the version the runner was built with (preview.bluesky-boot-version)
+    runner.createContext(
+        "/actuator/env/preview.bluesky-boot-version",
+        exchange -> {
+          var body = "{\"property\":{\"value\":\"9.9.9\"}}".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
     runner.start();
-    var uri = URI.create("http://127.0.0.1:" + runner.getAddress().getPort());
-    var instance =
-        new DefaultServiceInstance(
-            "runner-1",
-            "bluesky-boot-preview-service",
-            uri.getHost(),
-            uri.getPort(),
-            false,
-            Map.of("bluesky-boot-version", "9.9.9"));
     service =
         new PreviewService(
             editService,
             bundleService,
-            discovery(List.of(instance)),
+            () ->
+                List.of(
+                    RefreshServiceTests.pod(
+                        "bluesky-boot-preview-9-9-9",
+                        "runner-1",
+                        "127.0.0.1",
+                        runner.getAddress().getPort(),
+                        true),
+                    RefreshServiceTests.pod("other-app", "other-1", "127.0.0.1", 1, true)),
             JsonMapper.builder().build(),
-            "bluesky-boot-preview-service");
+            "bluesky-boot-preview",
+            "");
   }
 
   @AfterEach
@@ -177,6 +183,11 @@ class PreviewServiceTests {
     var result = service.preview(APP_K8S, null);
 
     assertThat(requests).hasSize(2);
+    assertThat(service.runners())
+        .as("라벨 app 이 bluesky-boot-preview 로 시작하는 Pod 만, 버전은 Runner 의 env 에서")
+        .containsExactly(
+            new PreviewService.Runner(
+                "runner-1", "http://127.0.0.1:" + runner.getAddress().getPort(), "9.9.9"));
     assertThat(result.runner().version()).isEqualTo("9.9.9");
     assertThat(result.error()).isNull();
     assertThat(result.beans())
@@ -192,9 +203,10 @@ class PreviewServiceTests {
         new PreviewService(
             editService,
             new BundleService(jdbc),
-            discovery(List.of()),
+            List::of,
             JsonMapper.builder().build(),
-            "bluesky-boot-preview-service");
+            "bluesky-boot-preview",
+            "");
 
     assertThat(none.preview(APP_K8S, null)).isNull();
   }
@@ -205,24 +217,5 @@ class PreviewServiceTests {
                 + " VALUES (?, ?, 'master', ?, ?)")
         .params(application, profile, key, value)
         .update();
-  }
-
-  private static DiscoveryClient discovery(List<ServiceInstance> instances) {
-    return new DiscoveryClient() {
-      @Override
-      public String description() {
-        return "test";
-      }
-
-      @Override
-      public List<ServiceInstance> getInstances(String serviceId) {
-        return instances;
-      }
-
-      @Override
-      public List<String> getServices() {
-        return List.of("bluesky-boot-preview-service");
-      }
-    };
   }
 }

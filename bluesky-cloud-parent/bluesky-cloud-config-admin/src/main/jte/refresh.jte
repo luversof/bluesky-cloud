@@ -15,7 +15,7 @@
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "Pod", content = @`
 	@template._components.ui.flow(step = 3)
-	@template._components.pageHeader(title = "Pod", description = "Eureka 에 등록된 앱 인스턴스입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
+	@template._components.pageHeader(title = "Pod", description = "k8s 에 떠 있는 앱 Pod 입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
 		<a class="btn btn-sm" href="/services">서비스 현황</a>
 		<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
 	`)
@@ -24,11 +24,11 @@
 	<template data-read-failed>@template._components.alert(message = "설정을 읽지 못했습니다. 설정 다시 조회를 눌러 주세요.", cssClass = "")</template>
 	!{var picked = snapshots != null ? snapshots.stream().map(Snapshot::instance) : results != null ? results.stream().map(Result::instance) : null;}
 	!{var selected = picked == null ? new java.util.HashSet<String>(chosen) : picked.map(Instance::key).collect(java.util.stream.Collectors.toSet());}
-	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "") + (instance.status() == null || instance.status().equals("UP") ? "" : " · " + instance.status())));}
+	!{var labels = instances.stream().collect(java.util.stream.Collectors.toMap(Instance::key, instance -> instance.serviceId() + " " + instance.uri().replaceFirst("^http://", "") + (instance.ready() ? "" : " · NotReady")));}
 	!{var readKeys = snapshots == null ? "" : String.join("\n", snapshots.stream().map(snapshot -> snapshot.instance().key()).toList());}
 	<%-- 단계 순서대로 위에서 아래로만 흐른다: 고르기 → 조회 → 요청 → 결과 --%>
 	<div class="flex flex-col gap-4">
-	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 Eureka 에 등록된 앱입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 고르면 아래에 그 인스턴스들의 지금 설정이 바로 나오고, 거기서 refresh 를 요청합니다. 설정 조회 단추는 같은 인스턴스를 다시 읽을 때 씁니다.", body = @`
+	@template._components.card(title = "1. 인스턴스 고르기", cssClass = "min-w-0", help = "지금 k8s 에 떠 있는 앱 Pod 입니다. 서비스 이름이나 주소로 찾아 여러 개 고를 수 있습니다. 고르면 아래에 그 인스턴스들의 지금 설정이 바로 나오고, 거기서 refresh 를 요청합니다. 설정 조회 단추는 같은 인스턴스를 다시 읽을 때 씁니다.", body = @`
 		<form method="post" action="/refresh" id="refresh-form" autocomplete="off" data-instance-picker data-read-keys="${readKeys}">
 			@template._components.ui.csrf(csrf = csrf)
 			<%-- 고른 칩은 검색칸 아래(흐름이 거꾸로 가지 않게), 많이 골라도 칩 줄만 스크롤한다 --%>
@@ -66,7 +66,7 @@
 				@endif
 				!{var status = statuses.get(snapshot.instance().key());}
 				<details class="border border-base-300 rounded-box p-2 mb-2" open="${snapshots.size() == 1 || !snapshot.pending().isEmpty()}" data-snapshot>
-					<summary class="text-sm cursor-pointer">@if(results == null)<input type="checkbox" class="checkbox checkbox-sm mr-2 align-middle" aria-label="refresh 요청에 넣기" title="refresh 요청에 넣기" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${snapshot.ok()}">@endif<span class="text-xs font-medium">${snapshot.instance().serviceId()}</span> <span class="hint mono">${snapshot.instance().uri().replaceFirst("^http://", "")}</span>@if(!snapshot.instance().actuator().equals(snapshot.instance().uri() + "/actuator"))<span class="hint mono"> actuator ${snapshot.instance().actuator()}</span>@endif
+					<summary class="text-sm cursor-pointer">@if(results == null)<input type="checkbox" class="checkbox checkbox-sm mr-2 align-middle" aria-label="refresh 요청에 넣기" title="refresh 요청에 넣기" name="send" value="${snapshot.instance().key()}" form="refresh-form" data-send-pick data-pending="${snapshot.ok() && snapshot.pendingError() == null ? snapshot.pending().size() : -1}" checked="${snapshot.ok()}">@endif<span class="text-xs font-medium">${snapshot.instance().serviceId()}</span> <span class="hint mono">${snapshot.instance().uri().replaceFirst("^http://", "")}</span>
 						@if(snapshot.ok())<span class="hint whitespace-nowrap">키 ${snapshot.properties().size()}개</span>
 							@if(!snapshot.pending().isEmpty())<span class="badge badge-sm badge-warning">refresh 하면 바뀔 값 ${snapshot.pending().size()}개</span>@endif
 						@else<span class="text-error">${snapshot.error()}</span>@endif
@@ -80,9 +80,9 @@
 						@elseif(snapshot.ok() && snapshot.pendingError() == null)
 							<span class="hint block mt-1 ml-10">config server 를 쓰지 않음</span>
 						@endif
-						<%-- 인스턴스 상황: Eureka 상태 · health · 빌드 · 떠 있는 시간 · pod --%>
+						<%-- 인스턴스 상황: Pod Ready · health · 빌드 · 떠 있는 시간 · pod --%>
 						<span class="hint flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 ml-10" data-instance-status>
-							@if(snapshot.instance().status() != null)<span title="Eureka 에 등록된 상태">Eureka <span class="badge badge-xs ${snapshot.instance().status().equals("UP") ? "badge-success" : "badge-warning"}">${snapshot.instance().status()}</span></span>@endif
+							<span title="Pod 의 readinessProbe 를 통과했는지">Pod <span class="badge badge-xs ${snapshot.instance().ready() ? "badge-success" : "badge-warning"}">${snapshot.instance().ready() ? "Ready" : "NotReady"}</span></span>
 							@if(status != null && status.error() == null)
 								@if(status.health() != null)<span title="/actuator/health">health <span class="badge badge-xs ${status.health().equals("UP") ? "badge-success" : "badge-error"}">${status.health()}</span></span>@endif
 								@if(status.build() != null)<span title="${status.buildTime() == null ? "/actuator/info 의 build" : "빌드 시각 " + status.buildTime()}">빌드 <span class="mono text-base-content">${status.build()}</span></span>@endif
@@ -90,10 +90,7 @@
 							@elseif(status != null)
 								<span class="text-warning" title="${status.error()}">상황(health · info · uptime)을 읽지 못했습니다</span>
 							@endif
-							<%-- pod: info 의 k8s 정보가 없으면 Eureka 인스턴스 id 앞부분(호스트 이름 = k8s 에서는 pod 이름) --%>
-							!{var instanceId = snapshot.instance().instanceId();}
-							!{var podName = status != null && status.podName() != null ? status.podName() : instanceId.contains(":") ? instanceId.substring(0, instanceId.indexOf(':')) : null;}
-							@if(podName != null)<span title="${status != null && status.node() != null ? "노드 " + status.node() : "Eureka 인스턴스 id 의 호스트 이름"}">pod <span class="mono text-base-content">${podName}</span></span>@endif
+							<span title="${snapshot.instance().node() == null ? "Pod 이름" : "노드 " + snapshot.instance().node()}">pod <span class="mono text-base-content">${snapshot.instance().instanceId()}</span></span>
 						</span></summary>
 					@if(snapshot.ok())
 						<div class="flex flex-wrap items-center gap-3 my-2">

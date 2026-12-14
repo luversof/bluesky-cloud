@@ -5,7 +5,7 @@
 @template._components.ui.layout(title = "서비스 현황", content = @`
 	!{var needRefresh = summaries.stream().filter(summary -> summary.pending() > 0).count();}
 	!{var instanceCount = summaries.stream().mapToInt(summary -> summary.keys().size()).sum();}
-	@template._components.pageHeader(title = "서비스 현황", description = "Eureka 에 등록된 서비스마다 인스턴스 수, 상태, 빌드, refresh 하면 바뀔 값이 있는 곳을 보여 줍니다. 서비스를 누르면 그 서비스의 인스턴스를 모두 고른 Pod 화면으로 갑니다.", actions = @`
+	@template._components.pageHeader(title = "서비스 현황", description = "k8s 에 떠 있는 서비스(Pod 라벨 app)마다 인스턴스 수, 상태, 빌드, refresh 하면 바뀔 값이 있는 곳을 보여 줍니다. 서비스를 누르면 그 서비스의 인스턴스를 모두 고른 Pod 화면으로 갑니다.", actions = @`
 		<a class="btn btn-sm" href="/services">다시 읽기</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
@@ -20,7 +20,7 @@
 				<tr data-row data-service-row="${summary.serviceId()}">
 					<td class="align-top whitespace-nowrap"><a class="link link-hover font-medium" href="${podUrl}" title="이 서비스의 인스턴스를 모두 고른 Pod 화면으로">${summary.serviceId()}</a></td>
 					<td class="align-top text-right tabular-nums">${summary.keys().size()}</td>
-					<td class="align-top whitespace-nowrap">@if(summary.notUp() == 0)<span class="badge badge-sm badge-success"><span>모두 UP</span></span>@else<span class="badge badge-sm badge-error" title="Eureka 상태나 health 가 UP 이 아니거나 상황을 읽지 못한 인스턴스"><span>${summary.notUp()}곳 이상</span></span>@endif</td>
+					<td class="align-top whitespace-nowrap">@if(summary.notUp() == 0)<span class="badge badge-sm badge-success"><span>모두 UP</span></span>@else<span class="badge badge-sm badge-error" title="Pod 가 Ready 가 아니거나 health 가 UP 이 아니거나 상황을 읽지 못한 인스턴스"><span>${summary.notUp()}곳 이상</span></span>@endif</td>
 					<td class="align-top">
 						@if(summary.builds().isEmpty())<span class="hint">(모름)</span>
 						@else<span class="mono text-xs whitespace-nowrap">${String.join(", ", summary.builds())}</span>@if(summary.builds().size() > 1) <span class="badge badge-sm badge-warning" title="같은 서비스인데 인스턴스마다 빌드가 다릅니다. 배포가 끝나지 않았을 수 있습니다"><span>${summary.builds().size()}가지 섞임</span></span>@endif@endif
@@ -36,7 +36,7 @@
 			@endfor
 			<tr data-row-empty hidden><td colspan="6" class="hint">검색한 글자가 들어간 서비스가 없습니다.</td></tr>
 			@if(summaries.isEmpty())
-				@template._components.emptyState(message = "Eureka 에 등록된 서비스가 없습니다.", colspan = 6)
+				@template._components.emptyState(message = "k8s 에 떠 있는 서비스가 없습니다.", colspan = 6)
 			@endif
 			</tbody>
 		</table>

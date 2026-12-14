@@ -229,8 +229,7 @@ public class ConfigAdminController {
               ResponseEntity.ok()
                   .contentType(MediaType.APPLICATION_JSON)
                   .body(PRETTY.writeValueAsString(body)))
-          .orElseGet(
-              () -> text(HttpStatus.NOT_FOUND, "지금 Eureka 에 없는 인스턴스입니다. Pod 화면에서 다시 골라 주세요."));
+          .orElseGet(() -> text(HttpStatus.NOT_FOUND, "지금 떠 있지 않은 인스턴스입니다. Pod 화면에서 다시 골라 주세요."));
     } catch (Exception exception) {
       return text(HttpStatus.BAD_GATEWAY, "원본 데이터를 읽지 못했습니다: " + exception.getMessage());
     }

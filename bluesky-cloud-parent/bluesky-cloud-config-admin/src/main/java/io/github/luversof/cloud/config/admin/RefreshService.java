@@ -12,16 +12,16 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import io.fabric8.kubernetes.api.model.Pod;
+
 /**
- * DiscoveryClient 로 찾은 인스턴스에 {@code /actuator/refresh} 또는 {@code /actuator/blueskyRefresh} 를 직접
- * POST 한다 (docs/adr/0003).
+ * k8s 에서 찾은 앱 Pod({@link PodLookup})에 {@code /actuator/refresh} 또는 {@code /actuator/blueskyRefresh}
+ * 를 직접 POST 한다 (docs/adr/0003).
  */
 @Service
 public class RefreshService {
@@ -50,15 +50,22 @@ public class RefreshService {
   }
 
   /**
-   * 화면에 보이는 인스턴스. key 는 폼이 돌려주는 값(serviceId/instanceId).
+   * 화면에 보이는 인스턴스(앱 Pod 하나). key 는 폼이 돌려주는 값(serviceId/instanceId).
    *
-   * @param uri 앱 주소(Eureka 에 등록된 것)
-   * @param actuator actuator 엔드포인트의 기준 주소. management port · 경로가 앱과 다를 수 있다
-   * @param status Eureka 에 등록된 상태(UP · DOWN · STARTING · OUT_OF_SERVICE). Eureka 가 아닌
-   *     DiscoveryClient 면 null
+   * @param serviceId Pod 라벨 {@code app}
+   * @param instanceId Pod 이름
+   * @param uri 앱 주소(pod IP 와 {@code http} 포트)
+   * @param actuator actuator 엔드포인트의 기준 주소
+   * @param ready readinessProbe 를 통과했는지
+   * @param node Pod 가 뜬 노드
    */
   public record Instance(
-      String serviceId, String instanceId, String uri, String actuator, String status) {
+      String serviceId,
+      String instanceId,
+      String uri,
+      String actuator,
+      boolean ready,
+      String node) {
 
     public String key() {
       return serviceId + "/" + instanceId;
@@ -115,7 +122,6 @@ public class RefreshService {
    * 값은 null 이고, 셋 다 못 읽으면 error.
    *
    * @param buildNumber 빌드 번호(Jenkins 빌드 번호를 build-info 에 넣은 앱만)
-   * @param podName k8s 안에서 뜬 앱만(spring-cloud-kubernetes 의 info)
    */
   public record Status(
       String instance,
@@ -124,8 +130,6 @@ public class RefreshService {
       String buildNumber,
       String buildTime,
       Double uptimeSeconds,
-      String podName,
-      String node,
       String error) {
 
     /** 같은 빌드인지 견줄 값. 버전 · 빌드 번호를 모르면 null. */
@@ -242,7 +246,7 @@ public class RefreshService {
       Pattern.compile(
           "(?i).*(password|passwd|secret|token|credential|private[-_.]?key|api[-_.]?key|access[-_.]?key).*");
 
-  private final DiscoveryClient discoveryClient;
+  private final PodLookup pods;
 
   private final RestClient restClient;
 
@@ -257,10 +261,10 @@ public class RefreshService {
    *     localdev 에서 localhost 로 바꿔 보낸다({@code config-admin.instance-host})
    */
   public RefreshService(
-      DiscoveryClient discoveryClient,
+      PodLookup pods,
       @Value("${config-admin.instance-host:}") String instanceHost,
       @Value("${config-admin.config-server-url:http://localhost:30101}") String configServerUrl) {
-    this.discoveryClient = discoveryClient;
+    this.pods = pods;
     this.instanceHost = instanceHost;
     this.configServerUrl = configServerUrl;
     var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
@@ -276,32 +280,16 @@ public class RefreshService {
             .build();
   }
 
-  /** 지금 등록된 인스턴스 전부(서비스 · 인스턴스 순). */
+  /** 지금 떠 있는 앱 Pod 전부(서비스 · 인스턴스 순). */
   public List<Instance> instances() {
-    return discoveryClient.getServices().stream()
-        .flatMap(serviceId -> instancesOf(discoveryClient, serviceId).stream())
+    return pods.apps().stream()
         .map(this::toInstance)
-        .distinct()
         .sorted(Comparator.comparing(Instance::serviceId).thenComparing(Instance::instanceId))
         .toList();
   }
 
   /**
-   * Eureka 는 {@code getServices()} 에 appname({@code <앱>-service}, bootstrap 규칙)을 주지만 {@code
-   * getInstances()} 는 VIP({@code spring.application.name})로 찾는다. 이름으로 비면 {@code -service} 를 뗀 VIP 로
-   * 한 번 더 찾는다.
-   */
-  static List<ServiceInstance> instancesOf(DiscoveryClient discoveryClient, String serviceId) {
-    var found = discoveryClient.getInstances(serviceId);
-    if (!found.isEmpty() || !serviceId.endsWith("-service")) {
-      return found;
-    }
-    return discoveryClient.getInstances(
-        serviceId.substring(0, serviceId.length() - "-service".length()));
-  }
-
-  /**
-   * 고른 인스턴스에 동시에 보낸다. 주소는 폼이 아니라 DiscoveryClient 에서 다시 찾는다 - 화면에서 받은 주소로 보내지 않는다.
+   * 고른 인스턴스에 동시에 보낸다. 주소는 폼이 아니라 k8s 에서 다시 찾는다 - 화면에서 받은 주소로 보내지 않는다.
    *
    * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
    */
@@ -315,8 +303,8 @@ public class RefreshService {
    * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
    */
   /**
-   * 주소(URL)에 남은 인스턴스 key 를 지금 Eureka 목록에 맞춘다. 그대로 있으면 두고, Pod 가 바뀌어 없어졌으면 같은 서비스의 지금 인스턴스로 바꾼다.
-   * 서비스까지 없어졌으면 버린다.
+   * 주소(URL)에 남은 인스턴스 key 를 지금 Pod 목록에 맞춘다. 그대로 있으면 두고, Pod 가 바뀌어 없어졌으면 같은 서비스의 지금 인스턴스로 바꾼다. 서비스까지
+   * 없어졌으면 버린다.
    */
   public Set<String> resolve(Set<String> keys) {
     var current = instances();
@@ -398,7 +386,7 @@ public class RefreshService {
   }
 
   /**
-   * 고른 인스턴스의 상황(health · 빌드 · 떠 있는 시간 · pod). refresh 대상을 고를 때 본다.
+   * 고른 인스턴스의 상황(health · 빌드 · 떠 있는 시간). refresh 대상을 고를 때 본다.
    *
    * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
    * @return key 마다 상황(인스턴스 순)
@@ -422,8 +410,6 @@ public class RefreshService {
     String version = null;
     String buildNumber = null;
     String buildTime = null;
-    String podName = null;
-    String node = null;
     try {
       var body = restClient.get().uri(instance.actuator() + "/info").retrieve().body(Map.class);
       var build = body == null ? null : (Map<String, Object>) body.get("build");
@@ -431,11 +417,6 @@ public class RefreshService {
         version = text(build.get("version"));
         buildNumber = text(build.get("buildNumber"));
         buildTime = text(build.get("time"));
-      }
-      var kubernetes = body == null ? null : (Map<String, Object>) body.get("kubernetes");
-      if (kubernetes != null) {
-        podName = text(kubernetes.get("podName"));
-        node = text(kubernetes.get("nodeName"));
       }
     } catch (Exception exception) {
       errors.add("info: " + exception.getMessage());
@@ -462,8 +443,6 @@ public class RefreshService {
         buildNumber,
         buildTime,
         uptime,
-        podName,
-        node,
         errors.size() == 3 ? String.join(" / ", errors) : null);
   }
 
@@ -471,7 +450,7 @@ public class RefreshService {
    * 서비스 하나의 요약(서비스 현황 화면의 한 줄).
    *
    * @param keys 이 서비스 인스턴스의 {@link Instance#key()}(Pod 화면으로 넘길 것)
-   * @param notUp UP 이 아닌 인스턴스 수(Eureka 상태나 health 가운데 하나라도 UP 이 아니면)
+   * @param notUp UP 이 아닌 인스턴스 수(Pod 가 Ready 가 아니거나 health 가 UP 이 아니면)
    * @param builds 인스턴스들의 빌드(겹치지 않게, 모르면 빼고). 둘 이상이면 배포 중일 수 있다
    * @param youngest 가장 최근에 뜬 인스턴스가 떠 있는 시간
    * @param pending refresh 하면 바뀔 값이 있는 인스턴스 수
@@ -531,7 +510,7 @@ public class RefreshService {
     for (var instance : instances) {
       var status = statuses.get(instance.key());
       var health = status == null ? null : status.health();
-      if ((instance.status() != null && !instance.status().equals("UP"))
+      if (!instance.ready()
           || (health != null && !health.equals("UP"))
           || (status != null && status.error() != null)) {
         notUp++;
@@ -931,46 +910,22 @@ public class RefreshService {
         : exception.getMessage();
   }
 
-  private Instance toInstance(ServiceInstance instance) {
-    var app = instance.getUri();
-    var host = instanceHost.isEmpty() ? app.getHost() : instanceHost;
-    var uri =
-        instanceHost.isEmpty()
-            ? app.toString()
-            : app.getScheme() + "://" + instanceHost + ":" + app.getPort();
-    uri = withoutTrailingSlash(uri);
-    return new Instance(
-        instance.getServiceId(),
-        instance.getInstanceId() == null ? uri : instance.getInstanceId(),
-        uri,
-        actuator(instance, app, host, uri),
-        instance instanceof org.springframework.cloud.netflix.eureka.EurekaServiceInstance eureka
-            ? eureka.getInstanceInfo().getStatus().name()
-            : null);
-  }
-
   /**
-   * actuator 기준 주소. Spring Cloud Eureka client 는 management port 가 앱 port 와 다르면 메타데이터 {@code
-   * management.port} 를 넣는다. 경로는 Spring Boot Admin 과 같은 메타데이터 {@code management.context-path}
-   * (actuator 까지의 전체 경로, 예: /manage)를 따르고, 없으면 /actuator.
+   * shortcut: actuator 는 앱 포트의 /actuator 로 본다(management.server.port 를 따로 쓰는 앱이 없다), 생기면 Pod 의 포트
+   * 이름이나 annotation 으로 받는다.
    */
-  private static String actuator(ServiceInstance instance, URI app, String host, String uri) {
-    var metadata =
-        instance.getMetadata() == null ? Map.<String, String>of() : instance.getMetadata();
-    var port = metadata.get("management.port");
-    var path = metadata.getOrDefault("management.context-path", "/actuator");
-    path = withoutTrailingSlash(path.startsWith("/") ? path : "/" + path);
-    if (port == null || port.equals(String.valueOf(app.getPort()))) {
-      // 같은 port 면 앱 주소(경로 포함)에 붙인다
-      return metadata.containsKey("management.context-path")
-          ? app.getScheme() + "://" + host + (app.getPort() < 0 ? "" : ":" + app.getPort()) + path
-          : uri + path;
-    }
-    // shortcut: management port 도 앱과 같은 scheme 으로 부른다, 다른 scheme 을 쓰는 앱이 생기면 메타데이터를 더 읽는다
-    return app.getScheme() + "://" + host + ":" + port + path;
-  }
-
-  private static String withoutTrailingSlash(String value) {
-    return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+  private Instance toInstance(Pod pod) {
+    var uri =
+        "http://"
+            + (instanceHost.isEmpty() ? pod.getStatus().getPodIP() : instanceHost)
+            + ":"
+            + PodLookup.httpPort(pod);
+    return new Instance(
+        PodLookup.app(pod),
+        pod.getMetadata().getName(),
+        uri,
+        uri + "/actuator",
+        PodLookup.ready(pod),
+        pod.getSpec().getNodeName());
   }
 }

@@ -4,8 +4,12 @@ RabbitMQ 가 이미 떠 있지만 Bus 를 쓰지 않는다. Config Admin 이 `Di
 
 ## Considered Options
 
-- **Kubernetes API 로 pod 목록 조회**: `DiscoveryClient` 의 Kubernetes 구현체로 갈아 끼우면 같은 코드로 된다. 그래서 따로 고르지 않는다(brick 쪽 config server 가 이 길을 갈 수 있다).
+- **Kubernetes API 로 pod 목록 조회**: 처음엔 `DiscoveryClient` 의 Kubernetes 구현체로 갈아 끼우면 같은 코드로 된다며 고르지 않았다. 2026-12-14 이 길로 바꿨다(아래).
 
 ## Consequences
 
 - Config Admin 이 모든 앱 인스턴스에 네트워크로 닿아야 한다. 다른 클러스터·망으로 나뉘거나 인스턴스가 아주 많아지면 Bus 를 다시 검토한다.
+
+## 2026-12-14 Eureka 대신 k8s API
+
+인스턴스는 Eureka(`DiscoveryClient`)가 아니라 fabric8 `kubernetes-client` 로 k8s API 의 Pod 를 직접 읽어 찾는다(`PodLookup`). 서비스는 라벨 `app`, 주소는 pod IP 와 이름이 `http` 인 containerPort, 상태는 Pod Ready. spring-cloud-kubernetes 의 `DiscoveryClient` 구현체는 쓰지 않는다: 그것도 kubernetes-client 위에 얹힌 것이고, pod 이름 · 노드처럼 `ServiceInstance` 에 없는 값은 어차피 kubernetes-client 로 따로 읽어야 한다. k8s 밖에서 띄워 Eureka 에 등록하던 앱은 목록에 나오지 않는다.

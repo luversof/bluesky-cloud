@@ -17,7 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.test.web.servlet.MockMvc;
@@ -135,7 +138,7 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("2번째 줄에 = 가 없습니다")));
     mvc.perform(post("/modules/preview").param("text", "a=1").with(ALLOWED).with(csrf()))
-        .andExpect(content().string(containsString("Preview Runner 가 discovery 에 없습니다")));
+        .andExpect(content().string(containsString("Preview Runner 가 떠 있지 않습니다")));
   }
 
   @Test
@@ -566,5 +569,18 @@ class ConfigAdminWebTests {
     return builder
         .contentType("application/x-www-form-urlencoded")
         .content(TARGET + extra.replace("<", "%3C").replace(">", "%3E").replace("/", "%2F"));
+  }
+
+  /** k8s 대신 앱 Pod 하나(닿지 않는 주소). Runner Pod 는 없다. */
+  @TestConfiguration
+  static class Pods {
+
+    @Bean
+    @Primary
+    PodLookup testPods() {
+      return () ->
+          java.util.List.of(
+              RefreshServiceTests.pod("web-test-service", "web-test-1", "127.0.0.1", 1, true));
+    }
   }
 }
