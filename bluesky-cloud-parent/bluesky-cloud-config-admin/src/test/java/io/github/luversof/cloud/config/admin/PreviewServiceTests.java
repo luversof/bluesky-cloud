@@ -217,6 +217,10 @@ class PreviewServiceTests {
     assertThat(PreviewService.lines("a\nb\nc", "a\nx\nc\nd"))
         .extracting(line -> line.kind() + line.text())
         .containsExactly(" a", "-b", "+x", " c", "+d");
+    assertThat(PreviewService.lines("{\n  \"a\" : 1\n}", "{\n  \"a\" : 1,\n  \"b\" : 2\n}"))
+        .as("뒤에 항목이 붙어 끝 쉼표만 생긴 줄은 바뀐 줄이 아니다")
+        .extracting(line -> line.kind() + line.text().strip())
+        .containsExactly(" {", " \"a\" : 1,", "+\"b\" : 2", " }");
     assertThat(PreviewService.lines(null, "a"))
         .as("운영 값에 없던 빈은 모든 줄이 새 줄")
         .extracting(PreviewService.Line::kind)

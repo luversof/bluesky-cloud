@@ -262,7 +262,10 @@ public class PreviewService {
     return jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value);
   }
 
-  /** 두 글을 줄 단위로 견준다(최장 공통 부분열). before 가 null 이면 모든 줄이 새 줄. */
+  /**
+   * 두 글을 줄 단위로 견준다(최장 공통 부분열). before 가 null 이면 모든 줄이 새 줄. JSON 은 뒤에 항목이 붙거나 빠지면 앞 줄 끝 쉼표만 바뀌므로 끝
+   * 쉼표는 빼고 견준다(같은 줄은 초안 글자로 보인다).
+   */
   static List<Line> lines(String before, String after) {
     var b = after.split("\r?\n", -1);
     var a = before == null ? new String[0] : before.split("\r?\n", -1);
@@ -270,7 +273,7 @@ public class PreviewService {
     for (var i = a.length - 1; i >= 0; i--) {
       for (var j = b.length - 1; j >= 0; j--) {
         common[i][j] =
-            a[i].equals(b[j])
+            same(a[i], b[j])
                 ? common[i + 1][j + 1] + 1
                 : Math.max(common[i + 1][j], common[i][j + 1]);
       }
@@ -279,7 +282,7 @@ public class PreviewService {
     var i = 0;
     var j = 0;
     while (i < a.length || j < b.length) {
-      if (i < a.length && j < b.length && a[i].equals(b[j])) {
+      if (i < a.length && j < b.length && same(a[i], b[j])) {
         lines.add(new Line(b[j++], " "));
         i++;
       } else if (i < a.length && (j == b.length || common[i + 1][j] >= common[i][j + 1])) {
@@ -289,6 +292,10 @@ public class PreviewService {
       }
     }
     return lines;
+  }
+
+  private static boolean same(String before, String after) {
+    return before.equals(after) || (before + ",").equals(after) || before.equals(after + ",");
   }
 
   /**
