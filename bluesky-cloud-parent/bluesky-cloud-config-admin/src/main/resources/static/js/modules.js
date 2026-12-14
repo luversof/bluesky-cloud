@@ -164,7 +164,13 @@ document.addEventListener("DOMContentLoaded", () => {
 		saveTo("", null);
 		source.setAttribute("aria-busy", "true");
 		try {
-			const loaded = await (await request(sourceUrl(source.value))).json();
+			const value = source.value;
+			const loaded = await (await request(sourceUrl(value))).json();
+			// 읽는 동안 다른 것(직접 쓰기 포함)으로 바꿨으면 늦게 온 결과는 버린다
+			if (source.value !== value) {
+				source.removeAttribute("aria-busy");
+				return;
+			}
 			if (loaded.error) throw new Error(loaded.error);
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
 			loadedText = loaded.text;
@@ -186,7 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 		source.removeAttribute("aria-busy");
 	};
-	// 고를 때 헛걸음하지 않게 항목마다 bluesky-boot 설정 수를 붙이고, 없거나 읽지 못하는 것은 못 고르게 한다
+	// 고를 때 헛걸음하지 않게 항목마다 bluesky-boot 설정 수를 붙이고, 없거나 읽지 못하는 것은 목록에서 뺀다(묶음이 비면 묶음째)
 	const sourceUrl = (value) => {
 		const at = value.indexOf(":");
 		const [kind, id] = [value.slice(0, at), value.slice(at + 1)];
@@ -200,13 +206,30 @@ document.addEventListener("DOMContentLoaded", () => {
 				const loaded = await (await request(sourceUrl(option.value))).json();
 				const count = loaded.error ? 0 : loaded.text.split("\n").length - 1;
 				option.textContent += loaded.error ? " · 읽지 못함" : count === 0 ? " · 설정 없음" : ` · 설정 ${count}개`;
-				option.disabled = count === 0 && !option.selected;
+				option.disabled = option.hidden = count === 0 && !option.selected;
+				const group = option.parentElement;
+				group.hidden = [...group.children].every((item) => item.hidden);
 			} catch {
 				// 수를 못 붙여도 고르면 까닭이 나온다
 			}
 		});
+	// 직접 쓰기: 화면을 처음 연 상태(빈 글 · 기본 profile · 결과 없음)로 되돌린다
+	const firstResult = result.innerHTML;
+	const reset = () => {
+		say("");
+		saveTo("", null);
+		area.value = loadedText = "";
+		form.elements.profiles.value = "";
+		lines.setOriginal("");
+		lines.paint();
+		running?.abort();
+		result.removeAttribute("aria-busy");
+		result.innerHTML = firstResult;
+	};
 	source.addEventListener("change", () => {
-		if (source.value !== "" && area.value.trim() !== "" && area.value !== loadedText && !confirm("쓰던 내용을 불러온 설정으로 바꿀까요?")) {
+		const edited = area.value.trim() !== "" && area.value !== loadedText;
+		const question = source.value === "" ? "쓰던 내용을 지우고 직접 쓰기로 바꿀까요?" : "쓰던 내용을 불러온 설정으로 바꿀까요?";
+		if (edited && !confirm(question)) {
 			source.value = picked;
 			return;
 		}
@@ -214,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		keepInUrl("source", picked);
 		showEdit();
 		if (picked !== "") load();
-		else saveTo("", null);
+		else reset();
 	});
 	// Config Properties 대상을 불러오면 그 대상의 Config Properties 편집으로 고치러 갈 수 있다
 	const editLink = form.querySelector("[data-module-edit]");
