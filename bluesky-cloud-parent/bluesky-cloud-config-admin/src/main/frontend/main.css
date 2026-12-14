@@ -142,7 +142,9 @@
 	.config-backdrop > div { width: max-content; min-width: 100%; }
 	.config-backdrop > div > span { display: block; }
 	.config-edited { background-color: color-mix(in oklab, var(--color-success) 16%, transparent); box-shadow: inset 3px 0 0 var(--color-success); }
-	.hint .config-edited { padding: 0 0.25rem 0 0.5rem; border-radius: 2px; }
+	/* 미리보기(preview.jte)에서 운영 값에만 있는 줄(초안에서 빠지거나 바뀐 줄) */
+	.config-removed { background-color: color-mix(in oklab, var(--color-error) 14%, transparent); box-shadow: inset 3px 0 0 var(--color-error); }
+	.hint .config-edited, .hint .config-removed { padding: 0 0.25rem 0 0.5rem; border-radius: 2px; }
 	.config-override { background-color: color-mix(in oklab, var(--color-warning) 30%, transparent); }
 	/* 테마 전환 단추(_components/themeToggle): 지금 테마의 반대를 보여 준다 */
 	.theme-icon-dark { display: none; }

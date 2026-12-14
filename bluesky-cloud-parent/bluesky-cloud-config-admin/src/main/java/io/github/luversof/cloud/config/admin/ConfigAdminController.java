@@ -2,6 +2,7 @@ package io.github.luversof.cloud.config.admin;
 
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 
 import org.springframework.beans.BeanInstantiationException;
@@ -81,9 +82,41 @@ public class ConfigAdminController {
       @RequestParam(required = false) String runner,
       @RequestParam(defaultValue = "false") boolean all,
       Model model) {
+    // 앱 jar 의 application.properties 같은 config server 밖 값은 떠 있는 앱에서 읽어 바닥에 깐다
+    var appValues = new TreeMap<String, String>();
+    String appNote;
+    try {
+      var environment = refreshService.environment(target.application());
+      if (target.profile() == null || environment.profiles().contains(target.profile())) {
+        environment
+            .values()
+            .forEach((key, value) -> {
+              if (key.startsWith("bluesky-boot.") && value != null) {
+                appValues.put(key, value);
+              }
+            });
+        appNote =
+            "앱 안 설정(jar 의 application.properties 등)은 떠 있는 "
+                + target.application()
+                + " 에서 읽어 깔았습니다.";
+      } else {
+        appNote =
+            "떠 있는 "
+                + target.application()
+                + " 의 profile("
+                + String.join(",", environment.profiles())
+                + ")이 달라 앱 안 설정(jar 의 application.properties 등)은 빠졌습니다. 실제와 다를 수 있습니다.";
+      }
+    } catch (IllegalStateException exception) {
+      appNote =
+          "앱 안 설정(jar 의 application.properties 등)은 빠졌습니다("
+              + exception.getMessage()
+              + "). 실제와 다를 수 있습니다.";
+    }
     model.addAttribute("target", target);
     model.addAttribute("runners", previewService.runners());
-    model.addAttribute("result", previewService.preview(target, runner));
+    model.addAttribute("result", previewService.preview(target, runner, appValues));
+    model.addAttribute("appNote", appNote);
     model.addAttribute("all", all);
     return "preview";
   }

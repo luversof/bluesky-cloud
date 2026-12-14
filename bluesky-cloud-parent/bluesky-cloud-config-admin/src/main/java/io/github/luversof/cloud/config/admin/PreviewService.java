@@ -120,8 +120,13 @@ public class PreviewService {
   /** Runner 가 아는 설정 키 하나(MetadataController.Property 와 같은 모양). */
   public record Metadata(String name, String type, String description, List<String> values) {}
 
-  /** 빈 하나의 계산 결과(보기 좋게 편 JSON). changed 는 운영 값으로 계산한 것과 다르면 true. */
-  public record Bean(String name, String json, boolean changed) {}
+  /**
+   * 빈 하나의 계산 결과(보기 좋게 편 JSON 을 줄마다). changed 는 운영 값으로 계산한 것과 다르면 true, lines 에는 운영 값에만 있는 줄도 들어 있다.
+   */
+  public record Bean(String name, List<Line> lines, boolean changed) {}
+
+  /** JSON 한 줄. kind: 같음 {@code " "}, 초안에만 {@code "+"}, 운영 값에만 {@code "-"}. */
+  public record Line(String text, String kind) {}
 
   /**
    * @param error Runner 를 못 부르거나 context 가 뜨지 못했으면 원인
@@ -208,19 +213,26 @@ public class PreviewService {
 
   /**
    * @param instanceId 고른 Runner, null 이면 가장 높은 버전
+   * @param appValues 앱이 config server 밖(jar 의 application.properties 등)에서 받는 값을 읽어 올 떠 있는 앱의 설정. 비어
+   *     있으면 config server 값만으로 계산한다
    * @return Runner 가 없으면 null
    */
-  public Result preview(ConfigTarget target, String instanceId) {
+  public Result preview(ConfigTarget target, String instanceId, Map<String, String> appValues) {
     var runner = runner(instanceId);
     if (runner == null) {
       return null;
     }
     var profiles = target.profile() == null ? List.<String>of() : List.of(target.profile());
+    var liveValues = merged(target, editService.live(target));
+    // config server 가 주는 키는 빼고 앱 안 값만 바닥에 깐다(지금 config server 값은 위에서 다시 덮는다)
+    // shortcut: 같은 키가 jar 에도 있고 초안에서 지우면 jar 값으로 돌아가는 것은 못 보인다, 필요해지면 Pod env 의 출처별 값을 쓴다
+    var base = new TreeMap<String, String>(appValues);
+    base.keySet().removeAll(liveValues.keySet());
     Response draft;
     Response live;
     try {
-      draft = call(runner, profiles, merged(target, editService.afterPublish(target)));
-      live = call(runner, profiles, merged(target, editService.live(target)));
+      draft = call(runner, profiles, over(base, merged(target, editService.afterPublish(target))));
+      live = call(runner, profiles, over(base, liveValues));
     } catch (RuntimeException exception) {
       return new Result(
           runner, "Runner 를 부르지 못했습니다: " + exception.getMessage(), null, Map.of(), List.of());
@@ -228,14 +240,55 @@ public class PreviewService {
     var beans = new ArrayList<Bean>();
     draft
         .blueskyProperties()
-        .forEach((name, value) ->
-            beans.add(
-                new Bean(
-                    name,
-                    jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value),
-                    live.error() == null
-                        && !Objects.equals(value, live.blueskyProperties().get(name)))));
+        .forEach((name, value) -> {
+          var compared = live.error() == null;
+          var before = compared ? live.blueskyProperties().get(name) : value;
+          beans.add(
+              new Bean(
+                  name,
+                  lines(before == null ? null : pretty(before), pretty(value)),
+                  compared && !Objects.equals(value, before)));
+        });
     return new Result(runner, draft.error(), live.error(), draft.environment(), beans);
+  }
+
+  private static Map<String, String> over(Map<String, String> base, Map<String, String> values) {
+    var result = new LinkedHashMap<>(base);
+    result.putAll(values);
+    return result;
+  }
+
+  private String pretty(JsonNode value) {
+    return jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(value);
+  }
+
+  /** 두 글을 줄 단위로 견준다(최장 공통 부분열). before 가 null 이면 모든 줄이 새 줄. */
+  static List<Line> lines(String before, String after) {
+    var b = after.split("\r?\n", -1);
+    var a = before == null ? new String[0] : before.split("\r?\n", -1);
+    var common = new int[a.length + 1][b.length + 1];
+    for (var i = a.length - 1; i >= 0; i--) {
+      for (var j = b.length - 1; j >= 0; j--) {
+        common[i][j] =
+            a[i].equals(b[j])
+                ? common[i + 1][j + 1] + 1
+                : Math.max(common[i + 1][j], common[i][j + 1]);
+      }
+    }
+    var lines = new ArrayList<Line>();
+    var i = 0;
+    var j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i].equals(b[j])) {
+        lines.add(new Line(b[j++], " "));
+        i++;
+      } else if (i < a.length && (j == b.length || common[i + 1][j] >= common[i][j + 1])) {
+        lines.add(new Line(a[i++], "-"));
+      } else {
+        lines.add(new Line(b[j++], "+"));
+      }
+    }
+    return lines;
   }
 
   /**

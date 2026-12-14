@@ -180,9 +180,15 @@ class PreviewServiceTests {
   void comparesDraftWithLive() {
     editService.stageText(APP_K8S, "who.k8s=draft-value\n");
 
-    var result = service.preview(APP_K8S, null);
+    var result =
+        service.preview(
+            APP_K8S, null, Map.of("bluesky-boot.from-jar", "jar", "who.k8s", "pod-stale"));
 
     assertThat(requests).hasSize(2);
+    assertThat(requests)
+        .as("앱 안 값은 두 계산 모두 바닥에 깔고, config server 가 주는 키는 Pod 값으로 깔지 않는다")
+        .allMatch(request -> request.contains("\"bluesky-boot.from-jar\":\"jar\""))
+        .noneMatch(request -> request.contains("pod-stale"));
     assertThat(service.runners())
         .as("라벨 app 이 bluesky-boot-preview 로 시작하는 Pod 만, 버전은 Runner 의 env 에서")
         .containsExactly(
@@ -195,6 +201,26 @@ class PreviewServiceTests {
         .containsExactlyInAnyOrder(
             org.assertj.core.groups.Tuple.tuple("same", false),
             org.assertj.core.groups.Tuple.tuple("core", true));
+    assertThat(result.beans())
+        .filteredOn(PreviewService.Bean::changed)
+        .singleElement()
+        .extracting(bean ->
+            bean.lines().stream()
+                .filter(line -> !line.kind().equals(" "))
+                .map(line -> line.kind() + line.text().strip())
+                .toList())
+        .isEqualTo(List.of("-\"greeting\" : \"live\"", "+\"greeting\" : \"draft\""));
+  }
+
+  @Test
+  void linesMarkAddedAndRemoved() {
+    assertThat(PreviewService.lines("a\nb\nc", "a\nx\nc\nd"))
+        .extracting(line -> line.kind() + line.text())
+        .containsExactly(" a", "-b", "+x", " c", "+d");
+    assertThat(PreviewService.lines(null, "a"))
+        .as("운영 값에 없던 빈은 모든 줄이 새 줄")
+        .extracting(PreviewService.Line::kind)
+        .containsExactly("+");
   }
 
   @Test
@@ -208,7 +234,7 @@ class PreviewServiceTests {
             "bluesky-boot-preview",
             "");
 
-    assertThat(none.preview(APP_K8S, null)).isNull();
+    assertThat(none.preview(APP_K8S, null, Map.of())).isNull();
   }
 
   private void live(String application, String profile, String key, String value) {
