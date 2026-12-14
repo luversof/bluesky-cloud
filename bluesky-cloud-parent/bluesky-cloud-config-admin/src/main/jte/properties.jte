@@ -1,19 +1,18 @@
 @import io.github.luversof.cloud.config.admin.ConfigDirectory.View
 @import io.github.luversof.cloud.config.admin.ConfigDirectory.Entry
 @import io.github.luversof.cloud.config.admin.ConfigTarget
-@import io.github.luversof.cloud.config.admin.HistoryEntry
 @import java.util.ArrayList
 @import java.util.List
 @param View directory
-@param List<HistoryEntry> history
 @param String error = null
 @param org.springframework.security.web.csrf.CsrfToken csrf
 !{var groups = new ArrayList<Entry>(); groups.add(directory.common()); groups.addAll(directory.bundles()); groups.addAll(directory.applications());}
 @template._components.ui.layout(title = "Config Properties", content = @`
 	@template._components.ui.flow(step = 1)
 	@template._components.pageHeader(title = "Config Properties", description = "편집할 대상을 고르세요. 이름을 누르면 모든 profile 이 함께 쓰는 값을, profile 을 누르면 그 profile 의 값을 엽니다. Bundle 은 여러 앱이 같이 쓰는 설정 묶음입니다. 앱에 Bundle 을 넣으려면 그 앱의 편집 화면에서 Bundle 태그를 씁니다.", actions = @`
-		<button type="button" class="btn btn-sm" data-open-dialog="new-application">+ Application</button>
-		<button type="button" class="btn btn-sm" data-open-dialog="new-bundle">+ Bundle</button>
+		<button type="button" class="btn btn-sm" data-open-dialog="new-application">@template._components.btnIcon(name = "plus")Application</button>
+		<button type="button" class="btn btn-sm" data-open-dialog="new-bundle">@template._components.btnIcon(name = "plus")Bundle</button>
+		<a class="btn btn-sm" href="/history/all">@template._components.btnIcon(name = "history")반영 이력</a>
 	`)
 	@template._components.ui.nameDialog(id = "new-application", title = "새 application", method = "get", action = "/edit", inputName = "application")
 	@template._components.ui.nameDialog(id = "new-bundle", title = "새 Bundle", method = "post", action = "/bundle-definitions", submitLabel = "만들기", csrf = csrf,
@@ -76,30 +75,6 @@
 					</tr>
 				@endfor
 				<tr data-list-empty hidden><td colspan="7" class="hint">맞는 이름이 없습니다.</td></tr>
-			</tbody>
-		</table>
-	</div>`)
-	@template._components.card(title = "전체 반영 이력", cssClass = "mb-4", body = @`<p class="hint mb-3">${"모든 대상의 반영 이력입니다. 최근 " + history.size() + "건까지 보여 줍니다. 대상을 누르면 그 대상의 이력만 볼 수 있습니다."}</p>
-	@template._components.ui.rowFilter(table = "#publish-history", label = "전체 반영 이력 검색", placeholder = "반영한 사람, 대상, 키, 전 · 후 값 검색")
-	<div class="overflow-x-auto">
-		<table class="table table-sm table-fixed min-w-[64rem]" aria-label="전체 반영 이력" id="publish-history">
-			<colgroup><col class="w-40"><col class="w-28"><col class="w-96"><col class="w-1/5"><col><col></colgroup>
-			<thead><tr><th>반영 시각</th><th>반영한 사람</th><th>대상</th><th>키</th><th>전</th><th>후</th></tr></thead>
-			<tbody>
-			@for(var entry : history)
-				<tr data-row>
-					<td class="whitespace-nowrap tabular-nums">${entry.publishedAtText()}</td>
-					<td>@if(entry.publishedBy() == null)<span class="hint">(없음)</span>@else${entry.publishedBy()}@endif</td>
-					<td class="whitespace-nowrap"><a class="link mono" href="/history?${entry.target().query()}">${entry.target().displayName()}</a></td>
-					<td><code class="mono font-medium">${entry.key()}</code></td>
-					<td>@template._components.ui.value(value = entry.beforeValue())</td>
-					<td>@template._components.ui.value(value = entry.afterValue())</td>
-				</tr>
-			@endfor
-			<tr data-row-empty hidden><td colspan="6" class="hint">검색한 글자가 들어간 이력이 없습니다.</td></tr>
-			@if(history.isEmpty())
-				@template._components.emptyState(message = "반영 이력이 없습니다.", colspan = 6)
-			@endif
 			</tbody>
 		</table>
 	</div>`)

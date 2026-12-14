@@ -16,8 +16,8 @@
 @template._components.ui.layout(title = "Pod", content = @`
 	@template._components.ui.flow(step = 3)
 	@template._components.pageHeader(title = "Pod", description = "k8s 에 떠 있는 앱 Pod 입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
-		<a class="btn btn-sm" href="/services">서비스 현황</a>
-		<a class="btn btn-sm" href="/refresh/history">refresh 이력</a>
+		<a class="btn btn-sm" href="/services">@template._components.btnIcon(name = "table")서비스 현황</a>
+		<a class="btn btn-sm" href="/refresh/history">@template._components.btnIcon(name = "history")refresh 이력</a>
 	`)
 	@template._components.alert(message = notice, tone = "info", hook = "refresh-notice")
 	<%-- 설정을 저절로 읽다 실패하면 js/refresh.js 가 이것을 복제해 설정 조회 자리에 넣는다 --%>

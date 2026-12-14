@@ -6,7 +6,7 @@
 	!{var needRefresh = summaries.stream().filter(summary -> summary.pending() > 0).count();}
 	!{var instanceCount = summaries.stream().mapToInt(summary -> summary.keys().size()).sum();}
 	@template._components.pageHeader(title = "서비스 현황", description = "k8s 에 떠 있는 서비스(Pod 라벨 app)마다 인스턴스 수, 상태, 빌드, refresh 하면 바뀔 값이 있는 곳을 보여 줍니다. 서비스를 누르면 그 서비스의 인스턴스를 모두 고른 Pod 화면으로 갑니다.", actions = @`
-		<a class="btn btn-sm" href="/services">다시 읽기</a>
+		<a class="btn btn-sm" href="/services">@template._components.btnIcon(name = "reset")다시 읽기</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
 	<p class="text-sm mb-3">서비스 ${summaries.size()}개 · 인스턴스 ${instanceCount}개 · @if(needRefresh == 0)refresh 할 서비스 없음@else<span class="text-warning font-medium">refresh 할 서비스 ${needRefresh}개</span>@endif</p>

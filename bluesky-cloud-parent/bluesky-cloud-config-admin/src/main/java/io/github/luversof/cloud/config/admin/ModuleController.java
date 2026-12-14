@@ -71,6 +71,19 @@ public class ModuleController {
     return modulesView(source, "", null, model);
   }
 
+  /** Pod Properties 가 다루는 bluesky-boot 설정의 반영 이력(어느 화면에서 반영했든, 최근 것부터). */
+  @GetMapping("/modules/history")
+  public String history(Model model) {
+    model.addAttribute("title", "Pod Properties 반영 이력");
+    model.addAttribute("description", "bluesky-boot 설정(" + PREFIX + "로 시작하는 키)의 반영 이력입니다.");
+    model.addAttribute("backHref", "/modules");
+    model.addAttribute("backLabel", "Pod Properties 로");
+    model.addAttribute(
+        "history", editService.recentHistory(ConfigAdminController.RECENT_HISTORY, PREFIX));
+    model.addAttribute("limit", ConfigAdminController.RECENT_HISTORY);
+    return "publishHistory";
+  }
+
   /** 저장: 서비스 전용 대상의 초안으로 두고 바뀐 점을 보여 준다. 대상은 화면이 아니라 서비스의 설정으로 다시 정한다. */
   @PostMapping("/modules/stage")
   public String stage(

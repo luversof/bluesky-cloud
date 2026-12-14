@@ -106,11 +106,19 @@ class ConfigAdminWebTests {
     mvc.perform(get("/history?" + TARGET).with(ALLOWED))
         .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")))
         .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")));
+    // 모든 대상의 이력은 목록 아래가 아니라 우상단 단추로 가는 따로 된 화면에 있다
     mvc.perform(get("/").with(ALLOWED))
         .andExpect(content().string(containsString("data-entry=\"web-test\"")))
-        .andExpect(content().string(containsString("전체 반영 이력")))
+        .andExpect(content().string(containsString("href=\"/history/all\"")))
+        .andExpect(content().string(not(containsString("id=\"publish-history\""))));
+    mvc.perform(get("/history/all").with(ALLOWED))
+        .andExpect(content().string(containsString("Config Properties 반영 이력")))
         .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")))
         .andExpect(content().string(containsString(">web-test / (profile 없음) / master</a>")));
+    // Pod Properties 이력은 bluesky-boot 설정만: greeting 은 빠진다
+    mvc.perform(get("/modules/history").with(ALLOWED))
+        .andExpect(content().string(containsString("Pod Properties 반영 이력")))
+        .andExpect(content().string(containsString("반영 이력이 없습니다.")));
   }
 
   @Test

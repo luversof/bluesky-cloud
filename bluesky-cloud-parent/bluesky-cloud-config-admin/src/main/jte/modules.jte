@@ -13,7 +13,9 @@
      Config Properties 대상을 불러오거나 직접 쓰면 보기만 한다 --%>
 @template._components.ui.layout(title = "Pod Properties 편집", content = @`
 	@template._components.ui.flow(step = 2)
-	@template._components.pageHeader(title = "Pod Properties 편집", description = "떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정(앱 안의 값 포함)을 불러와 고치고, 모듈마다 적용될 값을 바로 봅니다. 저장하면 그 서비스만 읽는 전용 대상에 바꾼 줄만 들어갑니다.")
+	@template._components.pageHeader(title = "Pod Properties 편집", description = "떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정(앱 안의 값 포함)을 불러와 고치고, 모듈마다 적용될 값을 바로 봅니다. 저장하면 그 서비스만 읽는 전용 대상에 바꾼 줄만 들어갑니다.", actions = @`
+		<a class="btn btn-sm" href="/modules/history">@template._components.btnIcon(name = "history")반영 이력</a>
+	`)
 	@template._components.guide(title = "Config Properties 와 Pod Properties 의 차이", rememberKey = "properties-kinds", content = @`@template._components.propertiesKinds()`)
 	@if(error != null)@template._components.alert(message = error)@endif
 	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage">

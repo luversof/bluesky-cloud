@@ -6,8 +6,8 @@
 @template._components.ui.layout(title = "반영 이력 · " + target.displayName(), content = @`
 	@template._components.breadcrumb(items = io.github.luversof.cloud.config.admin.Crumb.of(target, "반영 이력"))
 	@template._components.pageHeader(title = "반영 이력", description = "반영한 키의 반영 전 · 후 값입니다. 최근 것이 위에 옵니다.", actions = @`
-		<a class="btn btn-sm" href="/refresh?${target.query()}">refresh 요청</a>
-		<a class="btn btn-sm" href="/edit?${target.query()}">편집으로</a>
+		<a class="btn btn-sm" href="/refresh?${target.query()}">@template._components.btnIcon(name = "send")refresh 요청</a>
+		<a class="btn btn-sm" href="/edit?${target.query()}">@template._components.btnIcon(name = "edit")편집으로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
 	@template._components.ui.rowFilter(table = "#publish-history", label = "반영 이력 검색", placeholder = "반영한 사람, 키, 전 · 후 값 검색")

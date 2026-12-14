@@ -32,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Controller
 public class ConfigAdminController {
 
-  private static final int RECENT_HISTORY = 100;
+  /** 반영 이력 화면(Config Properties · Pod Properties)이 보여 주는 최근 줄 수. */
+  static final int RECENT_HISTORY = 100;
 
   private static final JsonMapper PRETTY =
       JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
@@ -338,6 +339,18 @@ public class ConfigAdminController {
     return refreshView(results, refreshService.read(keys), mode, model);
   }
 
+  /** Config Properties 의 모든 대상 반영 이력(최근 것부터). */
+  @GetMapping("/history/all")
+  public String allHistory(Model model) {
+    model.addAttribute("title", "Config Properties 반영 이력");
+    model.addAttribute("description", "모든 대상의 반영 이력입니다.");
+    model.addAttribute("backHref", "/");
+    model.addAttribute("backLabel", "Config Properties 로");
+    model.addAttribute("history", service.recentHistory(RECENT_HISTORY));
+    model.addAttribute("limit", RECENT_HISTORY);
+    return "publishHistory";
+  }
+
   @GetMapping("/history")
   public String history(@ModelAttribute ConfigTarget target, Model model) {
     model.addAttribute("target", target);
@@ -415,7 +428,6 @@ public class ConfigAdminController {
 
   private String propertiesView(String error, Model model) {
     model.addAttribute("directory", directory.load());
-    model.addAttribute("history", service.recentHistory(RECENT_HISTORY));
     model.addAttribute("error", error);
     return "properties";
   }

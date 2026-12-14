@@ -271,10 +271,17 @@ public class ConfigEditService {
 
   /** 모든 대상의 반영 이력, 최근 것부터 limit 줄. */
   public List<HistoryEntry> recentHistory(int limit) {
+    return recentHistory(limit, "");
+  }
+
+  /** 키가 keyPrefix 로 시작하는 반영 이력만, 최근 것부터 limit 줄. */
+  public List<HistoryEntry> recentHistory(int limit, String keyPrefix) {
     return jdbc.sql(
             "SELECT application, profile, label, property_key, before_value, after_value,"
-                + " published_at, published_by FROM config_property_history ORDER BY id DESC"
-                + " LIMIT :limit")
+                + " published_at, published_by FROM config_property_history"
+                + " WHERE LEFT(property_key, :length) = :prefix ORDER BY id DESC LIMIT :limit")
+        .param("length", keyPrefix.length())
+        .param("prefix", keyPrefix)
         .param("limit", limit)
         .query(HISTORY_ROW)
         .list();

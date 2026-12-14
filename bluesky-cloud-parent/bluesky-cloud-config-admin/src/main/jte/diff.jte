@@ -9,8 +9,8 @@
 	@template._components.ui.flow(step = 0, target = target)
 	@template._components.breadcrumb(items = io.github.luversof.cloud.config.admin.Crumb.of(target, "바뀐 점"))
 	@template._components.pageHeader(title = "바뀐 점", description = "초안과 운영 값이 다른 키입니다.", actions = @`
-		<a class="btn btn-sm" href="/preview?${target.query()}">미리보기</a>
-		<a class="btn btn-sm" href="/edit?${target.query()}">편집으로</a>
+		<a class="btn btn-sm" href="/preview?${target.query()}">@template._components.btnIcon(name = "play")미리보기</a>
+		<a class="btn btn-sm" href="/edit?${target.query()}">@template._components.btnIcon(name = "edit")편집으로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="바뀐 점">

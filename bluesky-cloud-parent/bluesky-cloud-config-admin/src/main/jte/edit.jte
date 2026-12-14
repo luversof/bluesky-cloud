@@ -51,7 +51,7 @@
 		actions = @`
 		@if(changeCount > 0)<a class="btn btn-sm" href="/diff?${target.query()}">반영 안 한 변경 (${changeCount})</a>@endif
 		@if(decrypted == null)<a class="btn btn-sm" href="/edit?${target.query()}&decrypt=true">복호화해서 보기</a>@else<a class="btn btn-sm" href="/edit?${target.query()}">암호문만 보기</a>@endif
-		<a class="btn btn-sm" href="/history?${target.query()}">반영 이력</a>
+		<a class="btn btn-sm" href="/history?${target.query()}">@template._components.btnIcon(name = "history")반영 이력</a>
 	`)
 	@if(error != null)
 		@template._components.alert(message = error)
