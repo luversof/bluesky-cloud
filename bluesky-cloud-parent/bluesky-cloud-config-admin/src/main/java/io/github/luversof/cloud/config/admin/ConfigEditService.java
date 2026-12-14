@@ -298,7 +298,6 @@ public class ConfigEditService {
               rs.getObject("published_at", OffsetDateTime.class),
               rs.getString("published_by"));
 
-  /** 키 → 값. 초안 테이블에선 null 값(삭제)도 키로 남는다. */
   /** 지금 운영 값. */
   public Map<String, String> live(ConfigTarget target) {
     return values("config_property", target);
@@ -315,6 +314,7 @@ public class ConfigEditService {
     return result;
   }
 
+  /** 키 → 값. 초안 테이블에선 null 값(삭제)도 키로 남는다. */
   private Map<String, String> values(String table, ConfigTarget target) {
     var result = new HashMap<String, String>();
     params(jdbc.sql("SELECT property_key, property_value FROM " + table + WHERE_TARGET), target)

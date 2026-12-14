@@ -1,6 +1,7 @@
 package io.github.luversof.cloud.config.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -305,6 +306,63 @@ class RefreshServiceTests {
     assertThat(snapshots.get(1).request().profile()).isEqualTo("default");
     assertThat(snapshots.get(1).request().label()).isNull();
     assertThat(snapshots.get(1).pending()).as("앱이 아직 config server 값을 못 받았어도 비교한다").hasSize(4);
+  }
+
+  @Test
+  void podPropertiesSavesToTheServiceOwnTargetOnlyWhenTheServiceReadsIt() throws IOException {
+    var board = appWithEnv("board", "bluesky-project,board", "\"k8sdev\"");
+    var gate = appWithEnv("gate", "bluesky-project", "\"k8sdev\"");
+    var user = appWithEnv("user", "bluesky-project,user", "\"k8sdev\",\"extra\"");
+    var services =
+        new RefreshService(
+            () ->
+                List.of(
+                    pod("board-service", "1", "127.0.0.1", board.getAddress().getPort(), true),
+                    pod("gate-service", "1", "127.0.0.1", gate.getAddress().getPort(), true),
+                    pod("user-service", "1", "127.0.0.1", user.getAddress().getPort(), true)),
+            "",
+            "http://127.0.0.1:" + app.getAddress().getPort());
+
+    var boardEnv = services.environment("board-service");
+    assertThat(boardEnv.own())
+        .as("앱 이름 / 켠 profile 하나 / 기본 label")
+        .isEqualTo(new ConfigTarget("board", "k8sdev", "master"));
+    assertThat(boardEnv.readsOwn()).isTrue();
+    assertThat(services.environment("gate-service").readsOwn())
+        .as("spring.cloud.config.name 에 앱 이름이 없으면 저장해도 앱이 읽지 않는다")
+        .isFalse();
+    assertThat(services.environment("user-service").own().profile())
+        .as("profile 이 여럿이면 profile 없는 대상")
+        .isNull();
+    assertThatThrownBy(() -> services.environment("missing-service"))
+        .hasMessageContaining("떠 있지 않습니다");
+  }
+
+  /** config server 를 쓰는 앱 하나의 /actuator/env: 앱 이름 · config 이름 · 켠 profile(JSON 배열 안쪽). */
+  private HttpServer appWithEnv(String application, String configName, String profiles)
+      throws IOException {
+    var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    others.add(server);
+    server.createContext(
+        "/actuator/env",
+        exchange -> {
+          var body =
+              ("{\"activeProfiles\":["
+                      + profiles
+                      + "],\"propertySources\":[{\"name\":\"configserver:bluesky-project\",\"properties\":{\"a\":{\"value\":\"1\"}}},"
+                      + "{\"name\":\"app\",\"properties\":{\"spring.application.name\":{\"value\":\""
+                      + application
+                      + "\"},\"spring.cloud.config.name\":{\"value\":\""
+                      + configName
+                      + "\"}}}]}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    server.start();
+    return server;
   }
 
   /** /actuator/env 만 답하는 앱 하나. config server 는 app 의 /board/default. */

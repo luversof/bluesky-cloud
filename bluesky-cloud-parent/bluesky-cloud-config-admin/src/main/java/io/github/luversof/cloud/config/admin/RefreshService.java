@@ -298,11 +298,6 @@ public class RefreshService {
   }
 
   /**
-   * 고른 인스턴스의 {@code /actuator/env} 를 읽기만 한다(refresh 를 보내지 않는다).
-   *
-   * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
-   */
-  /**
    * 주소(URL)에 남은 인스턴스 key 를 지금 Pod 목록에 맞춘다. 그대로 있으면 두고, Pod 가 바뀌어 없어졌으면 같은 서비스의 지금 인스턴스로 바꾼다. 서비스까지
    * 없어졌으면 버린다.
    */
@@ -358,6 +353,11 @@ public class RefreshService {
         .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
   }
 
+  /**
+   * 고른 인스턴스의 {@code /actuator/env} 를 읽기만 한다(refresh 를 보내지 않는다).
+   *
+   * @param keys 고른 인스턴스의 {@link Instance#key()}. 목록에 없는 key 는 버린다
+   */
   public List<Snapshot> read(Set<String> keys) {
     return each(keys, this::read);
   }

@@ -127,7 +127,6 @@ public class ConfigAdminController {
     return propertiesView(null, model);
   }
 
-  /** Bundle 마다 profile · 그것을 포함하는 앱, 그리고 Bundle 추가. */
   /** 앱이 값을 받는 길 · 우선순위 · 고치는 순서 설명. */
   @GetMapping("/guide")
   public String guide() {

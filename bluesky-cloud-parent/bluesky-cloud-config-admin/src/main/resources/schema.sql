@@ -22,6 +22,15 @@ CREATE TABLE IF NOT EXISTS config_property_history (
 	published_by VARCHAR(100)
 );
 
+-- Bundles an application includes, in order: a later bundle wins. The config server reads this table on every
+-- request, so it is created here (this file runs on every start) rather than only in the config server's seed script.
+CREATE TABLE IF NOT EXISTS config_bundle (
+	application VARCHAR(50) NOT NULL,
+	bundle VARCHAR(50) NOT NULL,
+	position INT NOT NULL,
+	PRIMARY KEY (application, bundle)
+);
+
 -- Names declared as Bundles, so a Bundle exists before any application includes it.
 -- A Bundle's values are config_property rows whose application is the Bundle's name.
 CREATE TABLE IF NOT EXISTS config_bundle_definition (
