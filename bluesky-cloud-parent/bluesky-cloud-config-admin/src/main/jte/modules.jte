@@ -74,7 +74,7 @@
 		<div class="sticky bottom-0 z-10" data-module-save-bar hidden>
 			@template._components.card(body = @`<div class="flex flex-wrap items-center gap-3">
 				<span class="text-sm min-w-0 flex-1">저장 대상 <b class="mono" data-module-target></b> - 불러온 값과 다른 줄만 넣고, 지운 줄은 원래 출처의 값으로 돌아갑니다. 반영하고 Pod 에서 refresh 해야 앱이 씁니다.</span>
-				<button type="submit" class="btn btn-sm btn-primary" data-module-save>저장하고 바뀐 점 보기</button>
+				<button type="submit" class="btn btn-sm btn-primary" data-module-save>@template._components.btnIcon(name = "check")저장하고 바뀐 점 보기</button>
 			</div>`)
 		</div>
 	</form>

@@ -18,6 +18,7 @@
 	@elseif("send".equals(name))<path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7z" />
 	@elseif("trash".equals(name))<path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" />
 	@elseif("settings".equals(name))<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
+	@elseif("sort".equals(name))<path d="m3 16 4 4 4-4" /><path d="M7 20V4" /><path d="M20 8h-5" /><path d="M15 10V6.5a2.5 2.5 0 0 1 5 0V10" /><path d="M15 14h5l-5 6h5" />
 	@elseif("warning".equals(name))<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" />
 	@elseif("error".equals(name))<circle cx="12" cy="12" r="10" /><path d="m15 9-6 6M9 9l6 6" />
 	@elseif("info".equals(name))<circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />

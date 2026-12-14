@@ -140,8 +140,8 @@
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="hint">빈 줄과 # 으로 시작하는 줄은 무시합니다. {cipher} 값은 건드리지 않습니다. <span class="config-edited">초록 띠</span>는 운영 값과 다르게 새로 쓰거나 고친 줄입니다.</span>
-				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">알파벳순 정렬</button>
-				<button type="submit" class="btn btn-sm btn-primary">바뀐 점 미리보기</button>
+				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">@template._components.btnIcon(name = "sort")알파벳순 정렬</button>
+				<button type="submit" class="btn btn-sm btn-primary">@template._components.btnIcon(name = "check")바뀐 점 미리보기</button>
 			</div>
 		</form>
 	</details>

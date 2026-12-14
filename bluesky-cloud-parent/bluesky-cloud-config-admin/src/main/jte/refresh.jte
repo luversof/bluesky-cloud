@@ -38,7 +38,7 @@
 			</div>
 			@if(instances.isEmpty())<p class="hint mt-2">등록된 인스턴스가 없습니다.</p>@endif
 			<div class="flex items-center gap-3 mt-3">
-				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정을 다시 읽습니다">설정 다시 조회</button>
+				<button type="submit" class="btn btn-sm" name="action" value="read" data-read title="refresh 하지 않고 앱의 지금 설정을 다시 읽습니다">@template._components.btnIcon(name = "reset")설정 다시 조회</button>
 				<span class="hint">등록된 인스턴스 ${instances.size()}개</span>
 			</div>
 		</form>
@@ -191,7 +191,7 @@
 		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
 		@endfor
-		<button type="submit" form="refresh-form" class="btn btn-sm btn-primary ml-1" name="action" value="send" data-send>refresh 요청<span data-send-count></span></button>
+		<button type="submit" form="refresh-form" class="btn btn-sm btn-primary ml-1" name="action" value="send" data-send>@template._components.btnIcon(name = "send")refresh 요청<span data-send-count></span></button>
 	`, body = @`<p class="flex flex-wrap gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>`)
 	@if(results != null)
 		<div id="refresh-result" class="min-w-0" data-refresh-result>
