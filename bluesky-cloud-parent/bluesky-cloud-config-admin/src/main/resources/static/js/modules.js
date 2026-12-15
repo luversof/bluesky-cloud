@@ -1,5 +1,6 @@
-// Pod Properties 편집(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
-// 떠 있는 서비스를 불러오면 그 서비스 전용 대상에 저장할 수 있다(저장 막대). 그 밖의 출처 · 직접 쓰기는 보기만 한다.
+// Pod 모듈 편집(modules.jte): 왼쪽 글을 고치면 오른쪽 결과를 다시 계산하고, 설정 키 · 값을 자동완성한다.
+// 떠 있는 서비스를 불러오면 받는 출처의 반영 안 한 초안을 모두 얹어 보이고, 여기서 고친 줄을 고른 곳의 초안에 담을 수 있다(담기 막대).
+// 그 밖의 출처 · 직접 쓰기는 보기만 한다.
 document.addEventListener("DOMContentLoaded", () => {
 	const form = document.querySelector("[data-module-form]");
 	const area = form.querySelector("[data-module-text]");
@@ -10,7 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	const own = form.querySelector("[data-module-own]");
 	const runner = form.elements.runner;
 	// 줄 칠하기(js/editor-lines.js): 운영 값(대상) · 불러온 설정과 다르게 새로 쓰거나 고친 줄
-	const lines = editorLines(area);
+	const lines = editorLines(area, { gutter: true });
 	// say: 잘못 · 실패(빨강), tell: 해낸 일(초록). 하나를 띄우면 다른 하나는 내린다
 	const notice = form.querySelector("[data-alert=module-notice]");
 	const show = (box, text) => {
@@ -142,7 +143,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		search();
 		keepInUrl("q", filter.value.trim());
 	});
-	// 저장 단추(서비스를 불러온 Pod Properties 편집)만 보낸다. Enter 따위로 폼이 보내지지 않게 한다
+	// 초안에 담기 단추(서비스를 불러온 Pod 모듈 편집)만 보낸다. Enter 따위로 폼이 보내지지 않게 한다
 	form.addEventListener("submit", (event) => {
 		if (event.submitter?.dataset.moduleSave === undefined) event.preventDefault();
 	});
@@ -151,17 +152,253 @@ document.addEventListener("DOMContentLoaded", () => {
 	// 기존 설정 불러오기 ---------------------------------------------------
 	let loadedText = "";
 	let picked = source.value;
-	// 저장 막대: 저장할 수 있는 서비스(전용 대상을 읽는)를 불러왔을 때만. 대상은 서버가 서비스 설정으로 다시 정한다
+	// 담기 막대: 담을 수 있는 서비스(config server 를 쓰는)를 불러왔을 때만. 담을 곳은 그 서비스가 묻는 application 가운데 고르고,
+	// 서버가 서비스 설정으로 다시 확인한다. 담기가 막혀 다시 열린 화면은 고른 곳(data-initial)을 이어 간다
 	const saveBar = form.querySelector("[data-module-save-bar]");
-	const saveTo = (service, target) => {
-		form.elements.service.value = target ? service : "";
-		form.querySelector("[data-module-target]").textContent = target ?? "";
-		saveBar.hidden = !target;
+	const targetSelect = form.querySelector("[data-module-target]");
+	let chosenTarget = targetSelect.dataset.initial || (new URLSearchParams(location.search).get("target") ?? "");
+	const saveTo = (service, targets) => {
+		form.elements.service.value = targets?.length ? service : "";
+		targetSelect.replaceChildren(
+			...(targets ?? []).map((target) => new Option(target.name, target.application, target.selected, target.selected)),
+		);
+		chosenTarget = targets?.find((target) => target.selected)?.application ?? chosenTarget;
+		saveBar.hidden = !targets?.length || scope === "all";
+	};
+	// 보기 범위: 모듈 설정만(편집기) · 전체 설정(불러온 대상이 쓰는 모든 값, 보기만). 전체 설정을 보는 동안은 담기 막대를 내린다
+	let scope = "module";
+	const allView = form.querySelector("[data-module-all]");
+	// 전체 설정의 줄 앞 표식도 편집기처럼 바깥 왼쪽 칸에(css .config-gutter). 줄마다 높이가 달라(# 묶음 줄) 그 줄 위치에 둔다
+	const allGutter = document.createElement("div");
+	allGutter.className = "config-gutter text-sm";
+	allGutter.setAttribute("aria-hidden", "true");
+	const allTags = document.createElement("div");
+	allTags.style.position = "relative";
+	allGutter.append(allTags);
+	allView.parentElement.classList.add("config-gutter-wrap");
+	allView.parentElement.prepend(allGutter);
+	allView.addEventListener("scroll", () => (allTags.style.transform = `translateY(${-allView.scrollTop}px)`));
+	const placeAllTags = () => {
+		allTags.replaceChildren(
+			...[...allView.children]
+				.filter((row) => row.dataset.tag)
+				.map((row) => {
+					const tag = document.createElement("span");
+					// 유틸 클래스는 js 에서 쓰면 CSS 빌드가 못 찾으므로 직접 둔다
+					tag.style.position = "absolute";
+					tag.style.insetInline = "0";
+					tag.style.top = `${row.offsetTop + allView.clientTop}px`;
+					tag.style.lineHeight = `${row.offsetHeight}px`;
+					tag.textContent = row.dataset.tag;
+					return tag;
+				}),
+		);
+		allTags.style.transform = `translateY(${-allView.scrollTop}px)`;
+	};
+	let allText = "";
+	let originalText = "";
+	// 서비스를 불러왔을 때: 반영 안 한 초안(키 → 초안 위치, 같은 키는 우선순위가 가장 높은 것 하나 - 서버가 config server 순서로 합침),
+	// 불러온 값(지금 값 + 모든 초안). 이와 다른 줄이 여기서 고친 줄 - 초안에 담기는 이것만 담는다
+	let drafts = new Map();
+	let loadedValues = new Map();
+	// 초안 위치 번호: 우선순위 높은 곳이 1
+	let originNumbers = new Map();
+	// key=value 줄만(주석 · 빈 줄 빼고) 키 → 값
+	const entries = (text) =>
+		new Map(
+			text
+				.split("\n")
+				.map((line) => line.trim())
+				.filter((line) => line.includes("=") && !line.startsWith("#") && !line.startsWith("!"))
+				.map((line) => [line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim()]),
+		);
+	// 줄 앞 표식(아래 범례가 풀이): 여기서 고친 줄은 ✎(담을 곳에 담김), 반영 안 한 초안 줄은 그 초안 위치 번호, 앞선 출처가 쥔 키는 ! 를 붙인다
+	const draftTag = (key, value) => {
+		const draft = drafts.get(key);
+		if (form.elements.service.value && draft?.module !== false && loadedValues.get(key) !== value) return "✎";
+		if (!draft) return null;
+		return originNumbers.get(draft.origin) + (draft.shadowed ? "!" : "");
+	};
+	lines.paint((line) => {
+		if (line.trimStart().startsWith("#") || !line.includes("=")) return null;
+		const tag = draftTag(line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim());
+		return tag ? { className: "", tag } : null;
+	});
+	const legend = form.querySelector("[data-module-draft-legend]");
+	const tagBadge = (text) => {
+		const badge = document.createElement("span");
+		badge.className = "config-tag";
+		badge.textContent = text;
+		return badge;
+	};
+	const renderLegend = () => {
+		legend.hidden = !form.elements.service.value;
+		const items = [...originNumbers].map(([origin, number]) => {
+			const item = document.createElement("li");
+			const link = document.createElement("a");
+			const draft = [...drafts.values()].find((each) => each.origin === origin);
+			link.className = "link mono";
+			link.href = draft.originHref;
+			link.title = `${origin} 의 바뀐 점 · 반영`;
+			link.textContent = origin;
+			const only = [...drafts.values()].every((each) => each.origin !== origin || !each.module);
+			item.append(tagBadge(number), link, ` 의 반영 안 한 초안${only ? " (모듈 설정이 아닌 키만 - 전체 설정에서 보입니다)" : ""}`);
+			return item;
+		});
+		const edited = document.createElement("li");
+		edited.append(tagBadge("✎"), `여기서 고친 줄 - 초안에 담으면 ${targetSelect.selectedOptions[0]?.text ?? "담을 곳"} 의 초안이 됩니다`);
+		items.push(edited);
+		if ([...drafts.values()].some((draft) => draft.shadowed)) {
+			const shadowed = document.createElement("li");
+			shadowed.append(tagBadge("!"), "환경변수 · 실행 인자처럼 config server 보다 앞선 출처가 쥔 키 - 반영해도 서비스 값은 안 바뀝니다");
+			items.push(shadowed);
+		}
+		legend.querySelector("ul").replaceChildren(...items);
+	};
+	// 불러온 전체 설정 위에 모듈 설정과 같은 기준(앱이 지금 쓰는 값)으로 바뀐 점을 얹는다:
+	// 반영 안 한 초안 · 이 화면에서 고친 값은 맨 위 묶음(초록), 그 키의 지금 값은 빨강, 지운 키는 맨 위에 빨강으로
+	const showAllText = (text) => {
+		allText = text ?? "";
+		renderAll();
+	};
+	// 지금 값과 달라지는 키: 모듈 설정(편집기 - 반영 안 한 초안 · 여기서 고친 줄)과 편집기에 없는 모듈 밖 키의 초안
+	const pendingChanges = () => {
+		// 직접 쓰기는 얹을 전체 설정이 없다
+		const now = entries(picked === "" ? "" : area.value);
+		const before = entries(originalText);
+		// 모듈 설정이 아닌 키의 초안은 편집기에 없어 서버가 준 값으로 얹는다(비밀값은 가려 와 값끼리 견주지 않는다)
+		const others = [...drafts.values()].filter((draft) => !draft.module);
+		others.forEach((draft) => before.set(draft.key, draft.now));
+		const changed = [
+			...[...now].filter(([key, value]) => before.get(key) !== value),
+			...others.filter((draft) => draft.after != null).map((draft) => [draft.key, draft.after]),
+		];
+		const removed = [
+			...[...before.keys()].filter((key) => !now.has(key) && drafts.get(key)?.module !== false),
+			...others.filter((draft) => draft.after == null).map((draft) => draft.key),
+		];
+		return { before, changed, removed, others };
+	};
+	// 보기 범위 단추의 배지: 바뀔 키 수. 모듈 설정만에는 모듈 밖 초안이 없어 전체 설정 수가 더 클 수 있다
+	const showCounts = () => {
+		const { changed, removed, others } = pendingChanges();
+		const all = changed.length + removed.length;
+		for (const [scopeName, count, what] of [["module", all - others.length, "모듈 설정"], ["all", all, "전체 설정"]]) {
+			const badge = form.querySelector(`[data-scope-count=${scopeName}]`);
+			badge.hidden = count === 0;
+			badge.textContent = count;
+			badge.title = `${what}에서 지금 값과 달라질 키 ${count}개(반영 안 한 초안 · 여기서 고친 줄)`;
+		}
+	};
+	const renderAll = () => {
+		const { before, changed, removed } = pendingChanges();
+		const touched = new Set([...changed.map(([key]) => key), ...removed]);
+		const row = (text, className, title, tag) => {
+			const item = document.createElement("div");
+			if (className) item.className = className;
+			if (title) item.title = title;
+			if (tag) item.dataset.tag = tag;
+			item.append(text);
+			return item;
+		};
+		const heading = "hint font-semibold mt-3 first:mt-0";
+		const top =
+			touched.size === 0
+				? []
+				: [
+						row("# 반영 전(초안 · 이 화면에서 고친 값)", heading),
+						...changed.map(([key, value]) => row(`${key}=${value}`, "config-edited", "반영하면 쓰일 값", draftTag(key, value))),
+						...removed.map((key) => row(`${key}=${before.get(key)}`, "config-removed", "반영하면 지워지는 값", draftTag(key, undefined))),
+					];
+		// 출처 묶음 사이 빈 줄은 # 줄 위 여백으로 대신한다
+		const rest = allText
+			.split("\n")
+			.filter((line) => line !== "")
+			.map((line) =>
+				line.startsWith("# ")
+					? row(line, heading)
+					: touched.has(line.slice(0, line.indexOf("=")))
+						? row(line, "config-removed", "반영하면 바뀌는 지금 값")
+						: row(line),
+			);
+		if (top.length + rest.length === 0) {
+			allView.textContent = picked === "" ? "직접 쓰기에는 전체 설정이 없습니다. 편집 기준을 고르세요." : "설정이 없습니다.";
+			placeAllTags();
+			return;
+		}
+		allView.replaceChildren(...top, ...rest);
+		placeAllTags();
+	};
+	const showScope = (next) => {
+		scope = next;
+		form.querySelectorAll("[data-module-scope]").forEach((tab) => tab.setAttribute("aria-selected", tab.dataset.moduleScope === scope));
+		form.querySelectorAll("[data-scope-view]").forEach((view) => (view.hidden = view.dataset.scopeView !== scope));
+		// 보이고 나서 그려야 줄 위치(표식 칸)를 잴 수 있다
+		if (scope === "all") renderAll();
+		saveBar.hidden = !form.elements.service.value || scope === "all";
+	};
+	form.querySelectorAll("[data-module-scope]").forEach((tab) =>
+		tab.addEventListener("click", () => {
+			showScope(tab.dataset.moduleScope);
+			keepInUrl("scope", scope === "module" ? "" : scope);
+		}),
+	);
+	showAllText("");
+	if (new URLSearchParams(location.search).get("scope") === "all") showScope("all");
+	// 떠 있는 서비스가 config server 에 묻는 요청 · 받아 둔 출처(서비스를 불러왔을 때만)
+	const requestBox = form.querySelector("[data-module-request]");
+	const showRequest = (request) => {
+		requestBox.hidden = !request;
+		if (!request) return;
+		// 주소는 앱이 묻는 k8s 안 주소 그대로 보이고, 누르면 Config Admin 이 대신 읽은 응답을 연다
+		const url = requestBox.querySelector("[data-request-url]");
+		url.textContent = request.url ?? "(앱 설정에 spring.cloud.config.uri 가 없어 주소를 알 수 없습니다)";
+		url.href = request.raw;
+		requestBox.querySelector("[data-request-application]").replaceChildren(
+			...request.application.split(",").map((name) => {
+				const link = document.createElement("a");
+				link.className = "link mono";
+				// Pod 정보가 아니라 이 Config Admin 에서 그 이름의 Config Properties(config server 가 주는 값)를 연다
+				link.href = `/edit?${new URLSearchParams({ application: name.trim() })}`;
+				link.title = `Config Properties 에서 ${name.trim()} 열기`;
+				link.textContent = name.trim();
+				return link;
+			}),
+		);
+		requestBox.querySelector("[data-request-profile]").textContent = request.profile;
+		requestBox.querySelector("[data-request-label]").textContent = request.label + (request.defaultLabel ? " (기본값)" : "");
+		requestBox.querySelector("[data-request-sources-title]").textContent = `받아 둔 config 출처 ${request.sources.length}개 (위가 우선)`;
+		requestBox.querySelector("[data-request-sources]").replaceChildren(
+			...request.sources.map((name) => {
+				const item = document.createElement("li");
+				item.className = "break-all";
+				item.textContent = name;
+				return item;
+			}),
+		);
+	};
+	// 서비스를 불러오면 반영 목록으로 가는 단추를 단다
+	const draftsLink = form.querySelector("[data-module-drafts-link]");
+	const showDrafts = (loaded) => {
+		drafts = new Map((loaded?.drafts ?? []).map((draft) => [draft.key, draft]));
+		loadedValues = entries(loaded ? loadedText : "");
+		originNumbers = new Map(
+			[...new Map([...drafts.values()].map((draft) => [draft.origin, draft.rank]))]
+				.sort(([, a], [, b]) => a - b)
+				.map(([origin], index) => [origin, String(index + 1)]),
+		);
+		renderLegend();
+		draftsLink.hidden = !loaded?.draftsHref;
+		if (loaded?.draftsHref) draftsLink.href = loaded.draftsHref;
 	};
 	// keepText: 저장이 막혀 쓰던 글로 다시 열린 화면 - 글은 두고 기준(초록 띠) · 저장 대상만 다시 읽는다
 	const load = async (keepText = false) => {
 		say("");
 		saveTo("", null);
+		showRequest(null);
+		showDrafts(null);
+		allView.textContent = "불러오는 중…";
+		placeAllTags();
 		source.setAttribute("aria-busy", "true");
 		try {
 			const value = source.value;
@@ -175,19 +412,30 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (loaded.text === "") say("이 대상에는 bluesky-boot 설정이 없습니다.");
 			loadedText = loaded.text;
 			// 기준은 앱이 지금 쓰는 값: 반영 안 한 초안 줄도 고친 줄로 칠한다
-			lines.setOriginal(loaded.original ?? loadedText);
+			originalText = loaded.original ?? loadedText;
+			lines.setOriginal(originalText);
 			if (!keepText) {
 				area.value = loadedText;
 				area.scrollTop = area.scrollLeft = 0;
 			}
+			showAllText(loaded.all);
+			// 불러온 설정의 profile 은 그 Pod · 대상이 정한 값이라 바꾸지 못한다(보내는 값에는 남도록 disabled 가 아니라 readOnly)
 			form.elements.profiles.value = loaded.profiles;
+			form.elements.profiles.readOnly = true;
+			form.elements.profiles.title = "불러온 설정의 profile 이라 바꿀 수 없습니다. 바꿔 보려면 편집 기준을 직접 쓰기로 고르세요.";
 			if (source.value.startsWith("service:")) {
-				saveTo(source.value.slice("service:".length), loaded.target);
+				saveTo(source.value.slice("service:".length), loaded.targets);
+				showRequest(loaded.request);
+				showDrafts(loaded);
 				if (loaded.note) say(loaded.note);
 			}
 			lines.paint();
+			showCounts();
+			// 전체 설정은 초안 위치를 받은 뒤에 다시 그린다(모듈 밖 초안 · 표식)
+			if (scope === "all") renderAll();
 			preview();
 		} catch (error) {
+			showAllText("");
 			say(`설정을 불러오지 못했습니다: ${error.message}`);
 		}
 		source.removeAttribute("aria-busy");
@@ -198,6 +446,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		const [kind, id] = [value.slice(0, at), value.slice(at + 1)];
 		const query = kind === "service" ? new URLSearchParams({ id }) : new URLSearchParams(id);
 		query.set("runner", runner.value);
+		if (kind === "service" && value === picked && chosenTarget) query.set("target", chosenTarget);
 		return `/modules/${kind}?${query}`;
 	};
 	const countSources = () =>
@@ -218,10 +467,16 @@ document.addEventListener("DOMContentLoaded", () => {
 	const reset = () => {
 		say("");
 		saveTo("", null);
-		area.value = loadedText = "";
+		showRequest(null);
+		showDrafts(null);
+		area.value = loadedText = originalText = "";
+		showAllText("");
 		form.elements.profiles.value = "";
+		form.elements.profiles.readOnly = false;
+		form.elements.profiles.title = "";
 		lines.setOriginal("");
 		lines.paint();
+		showCounts();
 		running?.abort();
 		result.removeAttribute("aria-busy");
 		result.innerHTML = firstResult;
@@ -235,9 +490,19 @@ document.addEventListener("DOMContentLoaded", () => {
 		}
 		picked = source.value;
 		keepInUrl("source", picked);
+		// 담을 곳은 서비스마다 다르다
+		chosenTarget = "";
+		keepInUrl("target", "");
 		showEdit();
 		if (picked !== "") load();
 		else reset();
+	});
+	// 담을 곳: 편집기는 이미 모든 초안을 얹은 값이라 다시 불러오지 않고, 고친 줄 끝의 담을 곳만 바꾼다
+	targetSelect.addEventListener("change", () => {
+		chosenTarget = targetSelect.value;
+		keepInUrl("target", chosenTarget);
+		renderLegend();
+		lines.paint();
 	});
 	// Config Properties 대상을 불러오면 그 대상의 Config Properties 편집으로 고치러 갈 수 있다
 	const editLink = form.querySelector("[data-module-edit]");
@@ -445,6 +710,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	area.addEventListener("input", () => {
 		lines.paint();
+		showCounts();
 		previewSoon();
 		suggest(false);
 	});

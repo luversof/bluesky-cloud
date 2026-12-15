@@ -8,6 +8,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -129,6 +130,42 @@ class RefreshServiceTests {
   void tearDown() {
     app.stop(0);
     others.forEach(server -> server.stop(0));
+  }
+
+  @Test
+  void suggestsBlueskyRefreshOnlyWhenEveryChangingKeyIsABlueskyBootKey() {
+    assertThat(Mode.suggest(null)).as("조회 전").isEqualTo(Mode.BLUESKY);
+    assertThat(Mode.suggest(List.of(changes()))).as("바뀔 값 없음").isEqualTo(Mode.BLUESKY);
+    assertThat(
+            Mode.suggest(
+                List.of(
+                    changes(pending("bluesky-boot.core.module-names", null)),
+                    changes(pending("bluesky-boot.web.cookie.name", null)))))
+        .isEqualTo(Mode.BLUESKY);
+    assertThat(
+            Mode.suggest(
+                List.of(
+                    changes(pending("bluesky-boot.core.module-names", null)),
+                    changes(pending("spring.datasource.url", null)))))
+        .as("인스턴스 하나라도 모듈 밖 키가 바뀌면")
+        .isEqualTo(Mode.REFRESH);
+    assertThat(
+            Mode.suggest(
+                List.of(
+                    changes(
+                        pending("bluesky-boot.core.module-names", null),
+                        pending("server.port", "systemEnvironment")))))
+        .as("앞선 출처가 이기는 키는 refresh 해도 안 바뀌어 셈하지 않는다")
+        .isEqualTo(Mode.BLUESKY);
+  }
+
+  private static RefreshService.Pending pending(String key, String overriddenBy) {
+    return new RefreshService.Pending(key, "before", "after", false, overriddenBy);
+  }
+
+  private static RefreshService.Snapshot changes(RefreshService.Pending... pending) {
+    return new RefreshService.Snapshot(
+        null, List.of(), List.of(), List.of(), null, List.of(pending), null, null);
   }
 
   @Test
@@ -309,7 +346,7 @@ class RefreshServiceTests {
   }
 
   @Test
-  void podPropertiesSavesToTheServiceOwnTargetOnlyWhenTheServiceReadsIt() throws IOException {
+  void podPropertiesSavesToAnApplicationTheServiceReads() throws IOException {
     var board = appWithEnv("board", "bluesky-project,board", "\"k8sdev\"");
     var gate = appWithEnv("gate", "bluesky-project", "\"k8sdev\"");
     var user = appWithEnv("user", "bluesky-project,user", "\"k8sdev\",\"extra\"");
@@ -328,9 +365,84 @@ class RefreshServiceTests {
         .as("앱 이름 / 켠 profile 하나 / 기본 label")
         .isEqualTo(new ConfigTarget("board", "k8sdev", "master"));
     assertThat(boardEnv.readsOwn()).isTrue();
-    assertThat(services.environment("gate-service").readsOwn())
+    assertThat(boardEnv.request().appUrl())
+        .as("앱 설정에 spring.cloud.config.uri 가 없으면 앱이 묻는 주소는 모른다")
+        .isNull();
+    var request =
+        new RefreshService.ConfigRequest(
+            "http://localhost:30101", "http://config-server:8080", "a,b", "k8sdev", null);
+    assertThat(request.appUrl())
+        .as("Pod 모듈 편집은 앱이 묻는 주소(앱의 uri)를 보인다")
+        .isEqualTo("http://config-server:8080/a,b/k8sdev");
+    assertThat(request.url())
+        .as("Config Admin 이 대신 묻는 주소(localdev 는 host 를 바꾼다)")
+        .isEqualTo("http://localhost:30101/a,b/k8sdev");
+    assertThat(boardEnv.request().url())
+        .as("Config Admin 이 대신 묻는 주소")
+        .isEqualTo(
+            "http://127.0.0.1:" + app.getAddress().getPort() + "/bluesky-project,board/k8sdev");
+    assertThat(boardEnv.configSources())
+        .as("config server 에서 받아 둔 출처(configserver: 뒤)")
+        .containsExactly("bluesky-project");
+    assertThat(ModuleController.Request.of(boardEnv).raw())
+        .as("k8s 안 주소 대신 Config Admin 이 대신 읽는 원본 응답 주소")
+        .isEqualTo(
+            "/refresh/raw?instance="
+                + boardEnv.instance().replace("/", "%2F")
+                + "&source=CONFIG_SERVER");
+    assertThat(ModuleController.all(boardEnv))
+        .as("Pod 모듈 편집 전체 설정: 이긴 출처마다 # 줄 아래 키 이름 순, 출처는 우선순위 순")
+        .isEqualTo(
+            "# configserver:bluesky-project\na=1\n\n# app\nspring.application.name=board\n"
+                + "spring.cloud.config.name=bluesky-project,board\n");
+    assertThat(
+            ModuleController.all(
+                new RefreshService.ServiceEnvironment(
+                    java.util.Map.of(),
+                    List.of(),
+                    null,
+                    false,
+                    null,
+                    List.of("blueskyDecrypted", "app"),
+                    List.of(
+                        new RefreshService.Property(
+                            "db.url", "plain-after-decrypt", "blueskyDecrypted", false),
+                        new RefreshService.Property("db.password", "secret", "app", false).shown(),
+                        new RefreshService.Property("name", "board", "app", false)),
+                    "board-service/1")))
+        .as("풀어 둔 암호문 출처와 비밀 키 이름은 값을 가린다")
+        .isEqualTo("# blueskyDecrypted\ndb.url=(값 숨김)\n\n# app\ndb.password=(값 숨김)\nname=board\n");
+    assertThat(ModuleController.saveTargets(boardEnv))
+        .as("저장할 수 있는 곳: 서비스가 묻는 application 마다, 우선순위 높은 것(뒤에 묻는 것)부터")
+        .containsExactly(
+            new ConfigTarget("board", "k8sdev", null),
+            new ConfigTarget("bluesky-project", "k8sdev", null));
+    assertThat(ModuleController.saveTarget(boardEnv, null))
+        .as("고르지 않으면 전용 대상")
+        .isEqualTo(boardEnv.own());
+    assertThat(ModuleController.saveTarget(boardEnv, "bluesky-project"))
+        .isEqualTo(new ConfigTarget("bluesky-project", "k8sdev", null));
+    assertThatThrownBy(() -> ModuleController.saveTarget(boardEnv, "other-app"))
+        .as("서비스가 묻지 않는 곳에는 저장하지 않는다")
+        .hasMessageContaining("묻지 않는 application");
+    // 아래(bluesky-project)에 저장하는 줄이 위(board)에도 있으면 가려 바뀌지 않으니 막는다. 지금 값과 같은 줄은 저장하지 않으니 살피지 않는다
+    var project = new ConfigTarget("bluesky-project", "k8sdev", null);
+    var targets = ModuleController.saveTargets(boardEnv);
+    java.util.function.Function<ConfigTarget, Map<String, String>> drafts =
+        target -> target.equals(boardEnv.own()) ? Map.of("x", "board") : Map.of();
+    assertThatThrownBy(
+            () -> ModuleController.checkNotShadowed(targets, project, "x=new\n", Map.of(), drafts))
+        .hasMessageContaining("x 는 우선순위가 더 높은 board / k8sdev / master 에도 있어");
+    ModuleController.checkNotShadowed(
+        targets, project, "x=same\ny=1\n", Map.of("x", "same"), drafts);
+    ModuleController.checkNotShadowed(targets, boardEnv.own(), "x=new\n", Map.of(), drafts);
+    var gateEnv = services.environment("gate-service");
+    assertThat(gateEnv.readsOwn())
         .as("spring.cloud.config.name 에 앱 이름이 없으면 저장해도 앱이 읽지 않는다")
         .isFalse();
+    assertThat(ModuleController.saveTarget(gateEnv, null))
+        .as("전용 대상을 읽지 않으면 묻는 곳 가운데 우선순위가 가장 높은 곳")
+        .isEqualTo(new ConfigTarget("bluesky-project", "k8sdev", null));
     assertThat(services.environment("user-service").own().profile())
         .as("profile 이 여럿이면 profile 없는 대상")
         .isNull();

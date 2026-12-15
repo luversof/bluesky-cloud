@@ -10,7 +10,7 @@
 @template._components.ui.layout(title = "미리보기 · " + target.displayName(), content = @`
 	@template._components.breadcrumb(items = io.github.luversof.cloud.config.admin.Crumb.of(target, "미리보기"))
 	@template._components.pageHeader(title = "미리보기", description = "초안을 반영했을 때 이 앱의 bluesky-boot properties 가 어떤 값이 되는지 Preview Runner 로 미리 계산해 봅니다. Bundle · application 값은 config server 와 같은 순서로 합치고, {cipher} 값은 복호화하지 않습니다.", actions = @`
-		<a class="btn btn-sm" href="/diff?${target.query()}">바뀐 점으로</a>
+		<a class="btn btn-sm" href="/diff?${target.query()}">@template._components.btnIcon(name = "diff")바뀐 점으로</a>
 	`)
 	@if(result == null)
 		@template._components.alert(message = "Preview Runner 가 discovery 에 없습니다.")
@@ -25,7 +25,7 @@
 				</select>
 			</label>
 			<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" name="all" value="true" checked="${all}"> 모든 키 보기</label>
-			<button type="submit" class="btn btn-sm">다시 계산</button>
+			<button type="submit" class="btn btn-sm">@template._components.btnIcon(name = "reset")다시 계산</button>
 		</form>
 		@if(result.error() != null)
 			@template._components.alert(content = @`

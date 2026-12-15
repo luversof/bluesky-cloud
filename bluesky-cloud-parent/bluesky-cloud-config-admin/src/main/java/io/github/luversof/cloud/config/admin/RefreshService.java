@@ -47,6 +47,30 @@ public class RefreshService {
     public String label() {
       return label;
     }
+
+    /**
+     * 설정 조회 결과로 고르는 기본 방식: refresh 하면 바뀔 키가 모두 bluesky-boot 모듈 설정({@code bluesky-boot.*})이면
+     * blueskyRefresh, 하나라도 그 밖이면 refresh. 바뀔 값이 없으면 blueskyRefresh.
+     */
+    public static Mode suggest(List<Snapshot> snapshots) {
+      return changingKeys(snapshots).stream().allMatch(key -> key.startsWith(BLUESKY_PREFIX))
+          ? BLUESKY
+          : REFRESH;
+    }
+  }
+
+  /** blueskyRefresh 가 다시 읽는 키. */
+  static final String BLUESKY_PREFIX = "bluesky-boot.";
+
+  /** refresh 하면 바뀔 키(키 이름 순, 인스턴스끼리 겹치면 하나). 앞선 출처가 이기는 키는 refresh 해도 앱 값이 그대로라 뺀다. */
+  public static java.util.SortedSet<String> changingKeys(List<Snapshot> snapshots) {
+    return snapshots == null
+        ? new java.util.TreeSet<>()
+        : snapshots.stream()
+            .flatMap(snapshot -> snapshot.pending().stream())
+            .filter(pending -> pending.overriddenBy() == null)
+            .map(Pending::key)
+            .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
   }
 
   /**
@@ -221,12 +245,25 @@ public class RefreshService {
   /**
    * 앱이 config server 에 묻는 설정.
    *
+   * @param base Config Admin 이 같은 요청을 대신 보낼 config server 주소(localdev 는 host 를 instance-host 로 바꾼다)
+   * @param uri 앱 설정의 {@code spring.cloud.config.uri}(여럿이면 처음, 끝 / 없이). 앱이 정하지 않았으면 null
    * @param label 앱이 정하지 않았으면 null(config server 기본 label 을 쓴다)
    */
-  public record ConfigRequest(String base, String application, String profile, String label) {
+  public record ConfigRequest(
+      String base, String uri, String application, String profile, String label) {
 
+    /** Config Admin 이 묻는 주소. */
     String url() {
-      return base + "/" + application + "/" + profile + (label == null ? "" : "/" + label);
+      return base + path();
+    }
+
+    /** 앱이 실제로 묻는 주소. 앱 설정에 uri 가 없으면 null. */
+    String appUrl() {
+      return uri == null ? null : uri + path();
+    }
+
+    private String path() {
+      return "/" + application + "/" + profile + (label == null ? "" : "/" + label);
     }
   }
 
@@ -245,6 +282,11 @@ public class RefreshService {
   private static final Pattern SECRET_KEY =
       Pattern.compile(
           "(?i).*(password|passwd|secret|token|credential|private[-_.]?key|api[-_.]?key|access[-_.]?key).*");
+
+  /** 화면에서 값을 가리는 키(비밀번호 · 토큰 따위). */
+  static boolean secret(String key) {
+    return SECRET_KEY.matcher(key).matches();
+  }
 
   private final PodLookup pods;
 
@@ -647,6 +689,7 @@ public class RefreshService {
     }
     var label = first(env, "spring.cloud.config.label");
     var uri = first(env, "spring.cloud.config.uri");
+    var own = uri == null ? null : uri.split(",")[0].trim().replaceFirst("/+$", "");
     var base = configServerUrl;
     if (uri != null) {
       var parsed = java.net.URI.create(uri.split(",")[0].trim());
@@ -659,7 +702,7 @@ public class RefreshService {
                   + (parsed.getPort() < 0 ? "" : ":" + parsed.getPort());
     }
     base = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
-    return new ConfigRequest(base, name, profile, label);
+    return new ConfigRequest(base, own, name, profile, label);
   }
 
   private static String first(Env env, String... keys) {
@@ -716,7 +759,7 @@ public class RefreshService {
   }
 
   /** 앱 Environment 에서 config server 가 준 property source 이름의 앞머리. */
-  private static final String CONFIG_SERVER_SOURCE = "configserver:";
+  static final String CONFIG_SERVER_SOURCE = "configserver:";
 
   /**
    * @param winners 키마다 이긴 값
@@ -863,9 +906,29 @@ public class RefreshService {
    *     server 를 안 쓰거나 이름을 모르면 null. profile 이 여럿이면 profile 없음
    * @param readsOwn 서비스가 own 을 실제로 config server 에 묻는가({@code spring.cloud.config.name} 에 앱 이름이
    *     있는가)
+   * @param request 서비스가 config server 에 묻는 요청. config server 를 안 쓰면 null
+   * @param sources 서비스 Environment 의 property source 이름(우선순위 높은 것부터)
+   * @param properties 키마다 이긴 값과 그 출처(키 이름 순, 비밀값은 가림)
+   * @param instance 읽은 인스턴스의 {@link Instance#key()}(원본 응답 {@link #raw} 에 쓴다)
    */
   public record ServiceEnvironment(
-      Map<String, String> values, List<String> profiles, ConfigTarget own, boolean readsOwn) {}
+      Map<String, String> values,
+      List<String> profiles,
+      ConfigTarget own,
+      boolean readsOwn,
+      ConfigRequest request,
+      List<String> sources,
+      List<Property> properties,
+      String instance) {
+
+    /** config server 에서 받아 둔 출처 이름({@code configserver:} 뒤, 우선순위 높은 것부터). */
+    public List<String> configSources() {
+      return sources.stream()
+          .filter(name -> name.startsWith(CONFIG_SERVER_SOURCE))
+          .map(name -> name.substring(CONFIG_SERVER_SOURCE.length()))
+          .toList();
+    }
+  }
 
   /**
    * 서비스 인스턴스 하나의 {@code /actuator/env} 를 읽는다.
@@ -885,8 +948,9 @@ public class RefreshService {
       var app = values.get("spring.application.name");
       ConfigTarget own = null;
       var readsOwn = false;
+      ConfigRequest request = null;
       if (app != null && !app.isBlank() && env.usesConfigServer()) {
-        var request = configRequest(env);
+        request = configRequest(env);
         var profiles = request.profile().split(",");
         // profile 붙은 값이 profile 없는 값보다 앞서므로 공통 bluesky-project-{profile} 을 이기려면 같은 profile 로 둔다
         var profile =
@@ -897,7 +961,15 @@ public class RefreshService {
                 .map(String::trim)
                 .anyMatch(app.trim()::equals);
       }
-      return new ServiceEnvironment(values, env.activeProfiles(), own, readsOwn);
+      return new ServiceEnvironment(
+          values,
+          env.activeProfiles(),
+          own,
+          readsOwn,
+          request,
+          env.sources(),
+          env.winners().values().stream().map(Property::shown).toList(),
+          instance.key());
     } catch (Exception exception) {
       throw new IllegalStateException(envFailure(exception), exception);
     }

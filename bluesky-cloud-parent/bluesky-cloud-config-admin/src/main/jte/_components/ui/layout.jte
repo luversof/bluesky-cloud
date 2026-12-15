@@ -42,7 +42,7 @@
 					@if(csrf != null)
 						<form action="/logout" method="post">
 							<input type="hidden" name="${csrf.getParameterName()}" value="${csrf.getToken()}">
-							<button class="btn btn-sm btn-ghost">로그아웃</button>
+							<button class="btn btn-sm btn-ghost">@template._components.btnIcon(name = "logout")로그아웃</button>
 						</form>
 					@endif
 				@endif
@@ -53,12 +53,12 @@
 		@if(login != null)
 			<aside class="md:w-44 shrink-0 text-sm" aria-label="메뉴">
 				<nav class="grid gap-0.5 md:sticky md:top-4">
-					<%-- 설정 반영: 고치고(Config Properties · Pod Properties) 앱에 알리는(Pod refresh) 차례대로. 운영 현황은 보기만 하는 메뉴라 따로 묶는다 --%>
+					<%-- 설정 반영: 단계 표시(ui/flow)와 같은 번호로 1 Config Properties 변경(그 아래 들여 쓴 Pod 모듈 편집도 같은 단계) → 2 Pod refresh. 운영 현황은 보기만 하는 메뉴라 따로 묶는다 --%>
 					<p class="side-group" id="side-group-publish">설정 반영</p>
 					<div class="grid gap-0.5" role="group" aria-labelledby="side-group-publish">
-						<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>Config Properties</a>
-						<a class="side-link" href="/modules" aria-current="${section.equals("modules") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Pod Properties</a>
-						<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/></svg>Pod refresh</a>
+						<a class="side-link" href="/" aria-current="${section.equals("properties") ? "page" : null}"><b class="side-step" aria-label="1단계">1</b>Config Properties</a>
+						<a class="side-link side-sub" title="Config Properties 변경의 다른 입구: 떠 있는 Pod 의 bluesky-boot 모듈 설정만 그 Pod 가 쓰는 값을 기준으로 고쳐 Config Properties 초안에 담습니다" href="/modules" aria-current="${section.equals("modules") ? "page" : null}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Pod 모듈 편집</a>
+						<a class="side-link" href="/refresh" aria-current="${section.equals("pod") ? "page" : null}"><b class="side-step" aria-label="2단계">2</b>Pod refresh</a>
 					</div>
 					<p class="side-group" id="side-group-status">운영 현황</p>
 					<div class="grid gap-0.5" role="group" aria-labelledby="side-group-status">

@@ -16,7 +16,7 @@
 		@for(var key : all)
 			@template._components.pickChip(key = key, label = labelOf.apply(key), name = name, picked = selected.contains(key))
 		@endfor
-		<button type="button" class="btn btn-xs order-last" data-pick-clear hidden="${selected.size() < 2}">모두 지우기</button>
+		<button type="button" class="btn btn-xs order-last" data-pick-clear hidden="${selected.size() < 2}">@template._components.btnIcon(name = "x")모두 지우기</button>
 	</div>
 	@template._components.combobox(id = id, required = false, small = true, placeholder = placeholder, ariaLabel = placeholder, options = @`
 		@for(var key : all)

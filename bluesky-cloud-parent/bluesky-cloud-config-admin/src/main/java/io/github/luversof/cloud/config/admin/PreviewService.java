@@ -347,27 +347,104 @@ public class PreviewService {
    * 같은 순서. 대상 자신은 빠지고, 대상은 언제나 이들 모두를 이긴다.
    */
   public List<Layer> layers(ConfigTarget target) {
-    var applications = new LinkedHashSet<String>();
-    applications.add("application");
-    applications.addAll(bundleService.bundles(target.application()));
-    applications.add(target.application());
+    return sources(target).stream()
+        .filter(source -> !source.equals(target))
+        .map(source -> new Layer(source, editService.live(source)))
+        .toList();
+  }
 
-    var profiles = new ArrayList<String>();
-    profiles.add(null);
-    if (target.profile() != null) {
-      profiles.add(target.profile());
+  /** 대상이 받는 출처 전부(대상 자신 포함), {@link #layers} 와 같은 순서. */
+  public List<ConfigTarget> sources(ConfigTarget target) {
+    return sources(
+        List.of(target.application()),
+        target.profile() == null ? List.of() : List.of(target.profile()),
+        target.label());
+  }
+
+  /**
+   * 여러 application 을 함께 묻는 서비스가 받는 출처, config server(BundleEnvironmentRepository)가 합치는 순서(뒤가 이김):
+   * profile 없는 값이 먼저, 그 안에서 application → 묻는 application 마다 그 Bundle 다음 그 application.
+   *
+   * @param profiles 묻는 profile(뒤가 이김)
+   */
+  public List<ConfigTarget> sources(
+      List<String> applications, List<String> profiles, String label) {
+    var names = new LinkedHashSet<String>();
+    names.add("application");
+    for (var application : applications) {
+      names.addAll(bundleService.bundles(application.trim()));
+      names.remove(application.trim());
+      names.add(application.trim());
     }
+    var withProfiles = new ArrayList<String>();
+    withProfiles.add(null);
+    withProfiles.addAll(profiles);
 
-    var layers = new ArrayList<Layer>();
-    for (var profile : profiles) {
-      for (var application : applications) {
-        var source = new ConfigTarget(application, profile, target.label());
-        if (!source.equals(target)) {
-          layers.add(new Layer(source, editService.live(source)));
-        }
+    var sources = new ArrayList<ConfigTarget>();
+    for (var profile : withProfiles) {
+      for (var name : names) {
+        sources.add(new ConfigTarget(name, profile, label));
       }
     }
-    return layers;
+    return sources;
+  }
+
+  /** 출처 가운데 반영 안 한 초안이 있는 것, 우선순위 높은 것부터. */
+  public List<TargetSummary> draftTargets(List<ConfigTarget> sources) {
+    var counts = new java.util.HashMap<ConfigTarget, TargetSummary>();
+    editService.targets().stream()
+        .filter(summary -> summary.draftCount() > 0)
+        .forEach(summary -> counts.put(summary.target(), summary));
+    return sources.reversed().stream()
+        .distinct()
+        .map(counts::get)
+        .filter(Objects::nonNull)
+        .toList();
+  }
+
+  /**
+   * 반영 안 한 초안 때문에 합친 값이 달라지는 키 하나.
+   *
+   * @param live 지금 운영 값을 합친 값(없으면 null)
+   * @param after 모든 초안을 반영하면 합쳐질 값(초안이 지우면 null)
+   * @param origin 그 키를 바꾸는 초안이 있는 출처(바꾼 것 가운데 우선순위가 가장 높은 것)
+   */
+  public record DraftChange(String key, String live, String after, ConfigTarget origin) {}
+
+  /** 출처들을 운영 값과 초안 반영 뒤 값으로 각각 합쳐(config server 순서) 값이 달라지는 키. 키 이름 순. */
+  public List<DraftChange> draftChanges(List<ConfigTarget> sources) {
+    var live = new LinkedHashMap<ConfigTarget, Map<String, String>>();
+    var after = new LinkedHashMap<ConfigTarget, Map<String, String>>();
+    var hasDraft = draftTargets(sources);
+    for (var source : sources) {
+      var values = editService.live(source);
+      live.put(source, values);
+      after.put(
+          source,
+          hasDraft.stream().anyMatch(summary -> summary.target().equals(source))
+              ? editService.afterPublish(source)
+              : values);
+    }
+    var mergedLive = new java.util.HashMap<String, String>();
+    var mergedAfter = new java.util.HashMap<String, String>();
+    live.values().forEach(mergedLive::putAll);
+    after.values().forEach(mergedAfter::putAll);
+    var keys = new java.util.TreeSet<>(mergedLive.keySet());
+    keys.addAll(mergedAfter.keySet());
+    var changes = new ArrayList<DraftChange>();
+    for (var key : keys) {
+      if (Objects.equals(mergedLive.get(key), mergedAfter.get(key))) {
+        continue;
+      }
+      var origin =
+          sources.reversed().stream()
+              .filter(
+                  source -> !Objects.equals(live.get(source).get(key), after.get(source).get(key)))
+              .findFirst()
+              .orElseThrow();
+      changes.add(new DraftChange(key, mergedLive.get(key), mergedAfter.get(key), origin));
+    }
+    return changes;
   }
 
   /** config server 와 같은 순서로 합친다. 대상 자리에는 targetValues 를 쓴다. */

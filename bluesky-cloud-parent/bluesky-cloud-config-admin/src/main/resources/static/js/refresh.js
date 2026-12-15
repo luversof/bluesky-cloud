@@ -8,6 +8,10 @@
 	const sendCount = document.querySelector("[data-send-count]");
 	const read = document.querySelector("[data-read]");
 	const modes = [...document.querySelectorAll("input[name=mode]")];
+	// 서버가 설정 조회 결과(바뀔 키)로 고른 방식. 이와 다르게 고른 것만 주소에 남기고, 고른 까닭은 다르게 고르면 내린다
+	const suggested = document.querySelector("[data-mode-suggested]")?.dataset.modeSuggested ?? "BLUESKY";
+	const modeReason = document.querySelector("[data-mode-reason]");
+	modes.forEach((radio) => radio.addEventListener("change", () => modeReason && (modeReason.hidden = radio.value !== suggested)));
 	const note = document.querySelector("[data-endpoint-note]");
 	// 고른 인스턴스가 열어 둔 actuator 엔드포인트(key -> 이름 Set, 못 읽으면 null). 한 번 물은 것은 다시 묻지 않는다
 	const known = new Map();
@@ -50,8 +54,8 @@
 		// 고른 인스턴스 · refresh 종류 · 조회 여부를 주소에 남긴다(주소로 열면 같은 화면, 보낸 뒤 새로 고침해도 다시 보내지 않고 다시 읽는다)
 		const params = new URLSearchParams();
 		new FormData(form).forEach((value, name) => {
-			// mode 는 기본(BLUESKY)이면 빼서 주소를 짧게 둔다
-			if (["application", "profile", "label", "instance"].includes(name) || (name === "mode" && value !== "BLUESKY")) params.append(name, value);
+			// mode 는 서버가 고른 것과 같으면 빼서, 주소로 다시 열 때 새 조회 결과로 다시 고르게 둔다
+			if (["application", "profile", "label", "instance"].includes(name) || (name === "mode" && value !== suggested)) params.append(name, value);
 		});
 		if (sameAsRead && keys.length > 0) params.set("read", "true");
 		history.replaceState(null, "", `/refresh${params.size ? `?${params}` : ""}`);

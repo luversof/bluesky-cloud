@@ -13,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -43,6 +45,8 @@ class ConfigAdminWebTests {
   @Autowired private MockMvc mvc;
 
   @Autowired private JdbcClient jdbc;
+
+  @Autowired private PreviewService previewService;
 
   @Autowired
   @Qualifier("textEncryptor")
@@ -115,9 +119,9 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("Config Properties 반영 이력")))
         .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")))
         .andExpect(content().string(containsString(">web-test / (profile 없음) / master</a>")));
-    // Pod Properties 이력은 bluesky-boot 설정만: greeting 은 빠진다
+    // Pod 모듈 편집 이력은 bluesky-boot 설정만: greeting 은 빠진다
     mvc.perform(get("/modules/history").with(ALLOWED))
-        .andExpect(content().string(containsString("Pod Properties 반영 이력")))
+        .andExpect(content().string(containsString("Pod 모듈 편집 반영 이력")))
         .andExpect(content().string(containsString("반영 이력이 없습니다.")));
   }
 
@@ -162,14 +166,12 @@ class ConfigAdminWebTests {
                         "name=\"_csrf\"",
                         "name=\"service\"",
                         "data-module-save-bar hidden")))
-        .andExpect(content().string(containsString("<b>2</b>Pod Properties 편집")))
+        .andExpect(content().string(containsString("<b>1</b>Config Properties 변경")))
         .andExpect(
-            content()
-                .string(containsString("aria-label=\"Config Properties 와 Pod Properties 의 차이\"")));
+            content().string(containsString("aria-label=\"Config Properties 와 Pod 모듈 편집의 차이\"")));
     mvc.perform(get("/").with(ALLOWED))
         .andExpect(
-            content()
-                .string(containsString("aria-label=\"Config Properties 와 Pod Properties 의 차이\"")));
+            content().string(containsString("aria-label=\"Config Properties 와 Pod 모듈 편집의 차이\"")));
     // 예전 모듈 편집 주소(대상을 단 /modules)는 그 대상의 Config Properties 편집으로 간다
     mvc.perform(get("/modules?application=module-test&label=master").with(ALLOWED))
         .andExpect(redirectedUrl("/edit?application=module-test&profile=&label=master"));
@@ -292,8 +294,9 @@ class ConfigAdminWebTests {
                 .string(
                     stringContainsInOrder(
                         "refresh 요청",
-                        "data-bundle=\"shared-one\"",
-                        "data-bundle=\"shared-two\"",
+                        // 저장은 받는 순서(뒤가 이김), 화면은 우선순위가 높은 것부터
+                        "data-id=\"shared-two\"",
+                        "data-id=\"shared-one\"",
                         "Bundle 변경 이력 (1)",
                         "<td>allowed-user</td>")));
     mvc.perform(get("/edit?application=web-bundle-app").with(ALLOWED))
@@ -322,6 +325,116 @@ class ConfigAdminWebTests {
             content().string(containsString("data-entry=\"shared-two\" data-kind=\"bundle\"")))
         .andExpect(content().string(containsString("title=\"web-bundle-app 편집\"")))
         .andExpect(content().string(containsString("title=\"shared-one 편집\"")));
+    // 바뀐 점은 깔리는 Bundle 을 운영 값으로 계산하므로, Bundle 의 반영 안 한 초안을 알리고 그리로 보낸다
+    mvc.perform(get("/diff?application=web-bundle-app").with(ALLOWED))
+        .andExpect(content().string(not(containsString("깔리는 출처에 반영 안 한 초안"))));
+    mvc.perform(
+            post("/stage")
+                .param("application", "shared-one")
+                .param("profile", "")
+                .param("label", "master")
+                .param("text", "bundle.pending=1")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(get("/diff?application=web-bundle-app").with(ALLOWED))
+        .andExpect(
+            content()
+                .string(
+                    stringContainsInOrder(
+                        "깔리는 출처에 반영 안 한 초안",
+                        "href=\"/diff?application=shared-one&amp;profile=&amp;label=master\"",
+                        "shared-one / (profile 없음) / master (1)")));
+    mvc.perform(get("/diff?application=shared-one").with(ALLOWED))
+        .andExpect(content().string(not(containsString("깔리는 출처에 반영 안 한 초안"))));
+  }
+
+  @Test
+  void podSourcesMergeDraftsInConfigServerOrderAndTellWhereEachLives() throws Exception {
+    mvc.perform(
+            post("/bundle-definitions").param("name", "drafts-bundle").with(ALLOWED).with(csrf()))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(
+            post("/bundles")
+                .param("application", "drafts-app")
+                .param("text", "drafts-bundle")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().is3xxRedirection());
+    // 운영 값: drafts-app 의 k=app. 초안: Bundle 에 k · b, 앱에 k
+    mvc.perform(stageTo("drafts-app", "k=app\n")).andExpect(status().is3xxRedirection());
+    mvc.perform(
+            post("/publish")
+                .param("application", "drafts-app")
+                .param("profile", "")
+                .param("label", "master")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(stageTo("drafts-bundle", "k=bundle\nb=only-bundle\n"))
+        .andExpect(status().is3xxRedirection());
+    mvc.perform(stageTo("drafts-app", "k=app2\n")).andExpect(status().is3xxRedirection());
+
+    var app = new ConfigTarget("drafts-app", null, null);
+    var bundle = new ConfigTarget("drafts-bundle", null, null);
+    assertThat(previewService.sources(List.of("other", "drafts-app"), List.of("k8s"), null))
+        .as(
+            "config server 순서(뒤가 이김): profile 없는 값 먼저, application → 묻는 application 마다 그 Bundle 다음 그 application")
+        .containsExactly(
+            new ConfigTarget("application", null, null),
+            new ConfigTarget("other", null, null),
+            bundle,
+            app,
+            new ConfigTarget("application", "k8s", null),
+            new ConfigTarget("other", "k8s", null),
+            new ConfigTarget("drafts-bundle", "k8s", null),
+            new ConfigTarget("drafts-app", "k8s", null));
+    var sources = previewService.sources(app);
+    assertThat(previewService.draftTargets(sources))
+        .as("초안이 있는 대상, 우선순위 높은 것부터")
+        .extracting(TargetSummary::target)
+        .containsExactly(app, bundle);
+    assertThat(previewService.draftChanges(sources))
+        .as("초안을 모두 반영하면 바뀌는 키와 그 초안 위치. Bundle 의 k 초안은 앱 값에 가려 앱 초안이 위치다")
+        .containsExactly(
+            new PreviewService.DraftChange("b", null, "only-bundle", bundle),
+            new PreviewService.DraftChange("k", "app", "app2", app));
+
+    // 반영 목록 · 바뀐 점이 서로 잇는다: 반영 목록에서 연 바뀐 점은 돌아가는 길을 보이고, 반영 · 버리면 목록으로 돌아간다
+    mvc.perform(get("/modules/drafts?service=NOT-RUNNING-SERVICE").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("반영 목록 · NOT-RUNNING-SERVICE")))
+        .andExpect(content().string(containsString("NOT-RUNNING-SERVICE 가 떠 있지 않습니다")))
+        .andExpect(content().string(containsString("<b>1</b>Config Properties 변경")));
+    mvc.perform(
+            get("/diff?application=drafts-bundle&profile=&label=master&service=board-service")
+                .with(ALLOWED))
+        .andExpect(content().string(containsString("board-service 반영 목록의 대상 하나입니다")))
+        .andExpect(content().string(containsString("name=\"service\" value=\"board-service\"")))
+        .andExpect(content().string(not(containsString("깔리는 출처에 반영 안 한 초안"))));
+    mvc.perform(
+            post("/publish")
+                .param("application", "drafts-bundle")
+                .param("profile", "")
+                .param("label", "master")
+                .param("service", "board-service")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(redirectedUrl("/modules/drafts?service=board-service"));
+    assertThat(previewService.draftTargets(sources))
+        .extracting(TargetSummary::target)
+        .containsExactly(app);
+  }
+
+  /** 대상(profile 없음, master)에 초안을 둔다. */
+  private static MockHttpServletRequestBuilder stageTo(String application, String text) {
+    return post("/stage")
+        .param("application", application)
+        .param("profile", "")
+        .param("label", "master")
+        .param("text", text)
+        .with(ALLOWED)
+        .with(csrf());
   }
 
   @Test

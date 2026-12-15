@@ -44,29 +44,25 @@
 	}
 
 	// Bundle 태그: 순서 바꾸기 · 빼기 · 더하기 모두 목록을 한 줄에 하나로 모아 바로 저장한다
+	// 태그는 우선순위가 높은 것부터 놓이고, 저장은 받는 순서(뒤가 이김)라 뒤집어 보낸다. 더한 Bundle 은 맨 앞(가장 우선)
+	// 순서는 js/reorder.js 가 태그를 옮긴 뒤 내는 reorder 이벤트로 받는다 - 제자리에 놓았으면 저장하지 않는다
 	const tags = document.querySelector("[data-bundle-tags]");
 	if (tags) {
 		const save = (names) => {
-			tags.elements.text.value = names.join("\n");
+			tags.elements.text.value = names.toReversed().join("\n");
 			tags.submit();
 		};
-		const names = () => [...tags.querySelectorAll("[data-bundle]")].map((tag) => tag.dataset.bundle);
+		const names = () => [...tags.querySelectorAll("[data-id]")].map((tag) => tag.dataset.id);
+		const initial = names().join("\n");
+		tags.addEventListener("reorder", () => {
+			if (names().join("\n") !== initial) save(names());
+		});
 		tags.addEventListener("click", (event) => {
-			const button = event.target.closest("button");
-			const tag = button?.closest("[data-bundle]");
-			if (!tag) return;
-			const list = names();
-			const at = list.indexOf(tag.dataset.bundle);
-			if (button.hasAttribute("data-remove")) {
-				list.splice(at, 1);
-			} else {
-				const to = at + Number(button.dataset.move);
-				[list[at], list[to]] = [list[to], list[at]];
-			}
-			save(list);
+			const tag = event.target.closest("[data-remove]")?.closest("[data-id]");
+			if (tag) save(names().filter((name) => name !== tag.dataset.id));
 		});
 		tags.querySelector("[data-add]")?.addEventListener("change", (event) => {
-			if (event.target.value) save([...names(), event.target.value]);
+			if (event.target.value) save([event.target.value, ...names()]);
 		});
 	}
 

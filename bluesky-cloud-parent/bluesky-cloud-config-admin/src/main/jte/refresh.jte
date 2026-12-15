@@ -10,11 +10,13 @@
 @param List<Snapshot> snapshots
 @param java.util.Map<String, Status> statuses = java.util.Map.of()
 @param Mode mode
+@param String modeReason = null
+@param Mode suggestedMode = Mode.BLUESKY
 @param List<String> chosen = java.util.List.of()
 @param String notice = null
 @param org.springframework.security.web.csrf.CsrfToken csrf
 @template._components.ui.layout(title = "Pod", content = @`
-	@template._components.ui.flow(step = 3)
+	@template._components.ui.flow(step = 2)
 	@template._components.pageHeader(title = "Pod", description = "k8s 에 떠 있는 앱 Pod 입니다. 반영한 설정은 앱이 refresh 해야 실제로 쓰입니다. 여기서 refresh 를 요청하면 앱이 재시작 없이 새 설정을 읽어 들입니다.", actions = @`
 		<a class="btn btn-sm" href="/services">@template._components.btnIcon(name = "table")서비스 현황</a>
 		<a class="btn btn-sm" href="/refresh/history">@template._components.btnIcon(name = "history")refresh 이력</a>
@@ -49,7 +51,7 @@
 		!{var changing = snapshots.stream().mapToInt(snapshot -> snapshot.pending().size()).sum();}
 		!{var unknown = snapshots.stream().filter(snapshot -> !snapshot.ok() || snapshot.pendingError() != null).count();}
 		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", help = "refresh 요청은 체크한 서비스에만 갑니다. 설정을 읽은 곳은 처음부터 체크되어 있고, 읽지 못한 곳은 빠져 있습니다.", body = @`<div data-snapshots>
-			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@if(results == null && changing > 0)<button type="button" class="btn btn-xs whitespace-nowrap" data-pick-pending title="바뀔 값이 있는 곳만 refresh 요청에 넣습니다">바뀔 값 있는 곳만 체크</button>@endif@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ".")}</p></div>
+			<div class="flex items-start gap-2 mb-3">@if(snapshots.size() > 1)@template._components.allToggle(scope = "[data-snapshots]", items = "[data-snapshot]", what = "서비스")@if(results == null && changing > 0)<button type="button" class="btn btn-xs whitespace-nowrap" data-pick-pending title="바뀔 값이 있는 곳만 refresh 요청에 넣습니다">@template._components.btnIcon(name = "check")바뀔 값 있는 곳만 체크</button>@endif@endif<p class="hint">${snapshots.size() + (results != null ? "곳의 설정을 refresh 뒤에 다시 읽었습니다. refresh 했는데도 config server 와 다른 값이 있으면 아래 바뀔 값에 남아 있습니다." : "곳의 지금 설정입니다(refresh 는 하지 않았습니다). " + (changing == 0 && unknown == 0 ? "지금 refresh 를 요청해도 바뀌는 config server 값이 없습니다" : "지금 refresh 를 요청하면 바뀔 값은 모두 " + changing + "개입니다") + (unknown > 0 ? "(바뀔 값을 확인하지 못한 곳 " + unknown + "곳)" : "") + ".")}</p></div>
 			@for(int index = 0; index < snapshots.size(); index++)
 				!{var snapshot = snapshots.get(index);}
 				!{var serviceId = snapshot.instance().serviceId();}
@@ -187,12 +189,12 @@
 		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">인스턴스를 고르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
 	@endif
 	</div>
-	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "blueskyRefresh(기본): bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
+	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "설정 조회에서 바뀔 값이 모두 bluesky-boot 모듈 설정이면 blueskyRefresh, 그 밖의 키가 있으면 refresh 를 미리 고릅니다. blueskyRefresh: bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
 		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
 		@endfor
 		<button type="submit" form="refresh-form" class="btn btn-sm btn-primary ml-1" name="action" value="send" data-send>@template._components.btnIcon(name = "send")refresh 요청<span data-send-count></span></button>
-	`, body = @`<p class="flex flex-wrap gap-x-3 text-sm"><span class="hint" data-chip-count></span><span class="text-warning" role="status" data-endpoint-note></span></p>`)
+	`, body = @`<p class="flex flex-wrap gap-x-3 text-sm" data-mode-suggested="${suggestedMode.name()}"><span class="hint" data-chip-count></span>@if(modeReason != null)<span class="hint" data-mode-reason>${modeReason}</span>@endif<span class="text-warning" role="status" data-endpoint-note></span></p>`)
 	@if(results != null)
 		<div id="refresh-result" class="min-w-0" data-refresh-result>
 		!{var failed = results.stream().filter(result -> !result.ok()).count();}

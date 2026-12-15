@@ -19,6 +19,6 @@
 	<div id="${id}" class="alert ${"neutral".equals(tone) ? "" : "alert-" + tone} ${cssClass}" role="${"error".equals(tone) || "warning".equals(tone) ? "alert" : "status"}" data-alert="${hook}" hidden="${hidden}">
 		<span class="alert-icon">@template._components.btnIcon(name = "success".equals(tone) ? "check" : "neutral".equals(tone) ? "info" : tone)</span>
 		<div class="min-w-0 flex-1" data-alert-text>@if(content != null)${content}@else${message}@endif</div>
-		@if(action != null)<div class="shrink-0">${action}</div>@endif
+		@if(action != null)<div class="alert-action">${action}</div>@endif
 	</div>
 @endif

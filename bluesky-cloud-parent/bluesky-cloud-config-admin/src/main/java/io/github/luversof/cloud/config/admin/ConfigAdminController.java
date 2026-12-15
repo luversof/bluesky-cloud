@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Controller
 public class ConfigAdminController {
 
-  /** 반영 이력 화면(Config Properties · Pod Properties)이 보여 주는 최근 줄 수. */
+  /** 반영 이력 화면(Config Properties · Pod 모듈 편집)이 보여 주는 최근 줄 수. */
   static final int RECENT_HISTORY = 100;
 
   private static final JsonMapper PRETTY =
@@ -212,24 +212,44 @@ public class ConfigAdminController {
     return redirect("/diff", target);
   }
 
+  /** 초안 버리기. 이 Pod 반영 목록에서 왔으면(pod) 그리로 돌아간다. */
   @PostMapping("/discard")
-  public String discard(@ModelAttribute ConfigTarget target) {
+  public String discard(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(name = "service", required = false) String pod) {
     service.discard(target);
-    return redirect("/edit", target);
+    return pod == null || pod.isBlank()
+        ? redirect("/edit", target)
+        : "redirect:" + ModuleController.draftsHref(pod);
   }
 
+  /** 바뀐 점. 이 Pod 반영 목록에서 왔으면(pod) 그 목록으로 돌아가는 길을 보이고, 반영 · 버린 뒤 그리로 돌아간다. */
   @GetMapping("/diff")
-  public String diff(@ModelAttribute ConfigTarget target, Model model) {
+  public String diff(
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(name = "service", required = false) String pod,
+      Model model) {
     model.addAttribute("target", target);
+    model.addAttribute("service", pod == null || pod.isBlank() ? null : pod);
     model.addAttribute("changes", service.changes(target));
+    model.addAttribute(
+        "pending",
+        previewService.draftTargets(previewService.sources(target)).stream()
+            .filter(summary -> !summary.target().equals(target))
+            .toList());
     return "diff";
   }
 
+  /** 반영. 이 Pod 반영 목록에서 왔으면(pod) 남은 대상을 이어 반영하도록 그리로, 아니면 그 대상을 받는 Pod 의 refresh 로 간다. */
   @PostMapping("/publish")
   public String publish(
-      @ModelAttribute ConfigTarget target, @AuthenticationPrincipal OAuth2User user) {
+      @ModelAttribute ConfigTarget target,
+      @RequestParam(name = "service", required = false) String pod,
+      @AuthenticationPrincipal OAuth2User user) {
     service.publish(target, SecurityConfig.loginOf(user));
-    return redirect("/refresh", target);
+    return pod == null || pod.isBlank()
+        ? redirect("/refresh", target)
+        : "redirect:" + ModuleController.draftsHref(pod);
   }
 
   /** 왼쪽 Pod 메뉴: 인스턴스를 보고 refresh 를 보낸다. */
@@ -237,7 +257,8 @@ public class ConfigAdminController {
   public String pods(
       @RequestParam(name = "instance", required = false) Set<String> instances,
       @RequestParam(defaultValue = "false") boolean read,
-      @RequestParam(defaultValue = "BLUESKY") RefreshService.Mode mode,
+      // 없으면 설정 조회 결과로 고른다(RefreshService.Mode.suggest)
+      @RequestParam(required = false) RefreshService.Mode mode,
       Model model) {
     return pick(instances, read, mode, model);
   }
@@ -346,16 +367,13 @@ public class ConfigAdminController {
       Model model) {
     var keys = instances == null ? Set.<String>of() : instances;
     if ("read".equals(action)) {
-      // 조회는 주소로 돌려보내 새로 고침 · 주소 공유에도 같은 조회가 나온다
+      // 조회는 주소로 돌려보내 새로 고침 · 주소 공유에도 같은 조회가 나온다. 방식은 새 조회 결과로 다시 고른다
       var query = new StringBuilder();
       keys.forEach(key ->
           query
               .append("instance=")
               .append(java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8))
               .append('&'));
-      if (mode != RefreshService.Mode.BLUESKY) {
-        query.append("mode=").append(mode.name()).append('&');
-      }
       return "redirect:/refresh?" + query + "read=true";
     }
     // 보낸 뒤 다시 읽어 refresh 하고도 남은 차이(앞선 출처가 이기는 키 등)를 바로 보인다
@@ -419,8 +437,27 @@ public class ConfigAdminController {
                 snapshots.stream()
                     .map(snapshot -> snapshot.instance().key())
                     .collect(java.util.stream.Collectors.toSet())));
-    model.addAttribute("mode", mode);
+    // 방식을 고르지 않았으면 바뀔 키로 고르고 까닭을 보인다
+    var changing = RefreshService.changingKeys(snapshots);
+    var suggested = RefreshService.Mode.suggest(snapshots);
+    model.addAttribute("mode", mode == null ? suggested : mode);
+    model.addAttribute("suggestedMode", suggested);
+    model.addAttribute(
+        "modeReason", mode != null || changing.isEmpty() ? null : modeReason(changing));
     return "refresh";
+  }
+
+  private static String modeReason(java.util.SortedSet<String> changing) {
+    var outside =
+        changing.stream().filter(key -> !key.startsWith(RefreshService.BLUESKY_PREFIX)).toList();
+    return outside.isEmpty()
+        ? "바뀔 값이 모두 bluesky-boot 모듈 설정이라 blueskyRefresh 를 골랐습니다."
+        : "bluesky-boot 모듈 설정 밖의 키 "
+            + outside.size()
+            + "개("
+            + String.join(", ", outside.subList(0, Math.min(3, outside.size())))
+            + (outside.size() > 3 ? " …" : "")
+            + ")가 바뀌어 refresh 를 골랐습니다.";
   }
 
   private String editView(ConfigTarget target, String text, String error, Model model) {

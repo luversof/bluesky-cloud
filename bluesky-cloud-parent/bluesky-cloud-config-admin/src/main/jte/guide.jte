@@ -32,11 +32,11 @@
 				<li><b>label</b>: 같은 이름 · profile 의 다른 판입니다. 앱이 label 을 정하지 않으면 <code>master</code> 를 받습니다.</li>
 			</ul>
 		`)
-		@template._components.card(title = "4. Config Properties 와 Pod Properties", body = @`@template._components.propertiesKinds()`)
+		@template._components.card(title = "4. Config Properties 와 Pod 모듈 편집", body = @`@template._components.propertiesKinds()`)
 		@template._components.card(title = "5. 고치는 순서", body = @`
 			<ol>
-				<li><b>편집</b>: Config Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다. 서비스마다 다른 bluesky-boot 모듈 설정은 <b>Pod Properties 편집</b>에서 그 서비스가 실제로 쓰는 값(앱 안의 값 포함)을 불러와 고칩니다. 저장하면 그 서비스만 읽는 전용 대상(<code>{앱 이름}</code> / profile / label)에 바꾼 줄만 들어갑니다.</li>
-				<li><b>바뀐 점 · 반영</b>: 추가 · 변경 · 삭제를 확인하고 반영하면 운영 값이 되고 반영 이력이 남습니다. 이때부터 새로 뜨는 앱은 새 값을 받습니다.</li>
+				<li><b>초안 만들기</b>: Config Properties 에서 대상을 열고 <code>key=value</code> 를 한 줄에 하나씩 고칩니다. 줄을 지우면 그 키를 지웁니다. "바뀐 점 미리보기" 를 누르면 초안으로 저장됩니다 - 아직 앱에는 가지 않습니다. 서비스마다 다른 bluesky-boot 모듈 설정은 <b>Pod 모듈 편집</b>에서 그 서비스가 실제로 쓰는 값(앱 안의 값 포함)을 불러와 고칩니다. 그 서비스가 받는 출처의 반영 안 한 초안도 모두 얹어 보이고, 바뀌는 키마다 초안 위치를 보입니다. "초안에 담기" 를 누르면 여기서 고친 줄만 고른 대상(기본은 그 서비스만 읽는 전용 대상 <code>{앱 이름}</code> / profile / label)의 초안에 들어가고, 그 서비스의 반영 목록으로 갑니다.</li>
+				<li><b>바뀐 점 · 반영</b>: 초안은 대상마다 반영합니다. Pod 모듈 편집에서 왔으면 반영 목록의 대상을 차례로 엽니다. 추가 · 변경 · 삭제를 확인하고 반영하면 운영 값이 되고 반영 이력이 남습니다. 이때부터 새로 뜨는 앱은 새 값을 받습니다.</li>
 				<li><b>refresh</b>: 이미 떠 있는 앱은 refresh 를 받아야 새 값을 씁니다. 반영하면 그 대상을 받는 인스턴스를 미리 고르고 설정 조회까지 한 <b>Pod</b> 화면이 열립니다. 바뀔 값을 확인하고 보냅니다.
 					<ul>
 						<li><code>refresh</code>: 설정 전체를 다시 읽습니다. Environment 와 <code>@ConfigurationProperties</code> · <code>@RefreshScope</code> 빈이 새 값을 씁니다. 뜰 때 <code>@Value</code> 로 넣은 값은 <code>@RefreshScope</code> 빈이 아니면 그대로입니다.</li>

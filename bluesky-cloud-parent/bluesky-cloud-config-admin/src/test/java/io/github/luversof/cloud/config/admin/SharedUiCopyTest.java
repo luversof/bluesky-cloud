@@ -57,9 +57,16 @@ class SharedUiCopyTest {
                 + korean(read(original), ko));
       }
     }
-    check(
-        APP.resolve("resources/static/js/ui.js"),
-        "// bluesky-web-ui/js/ui.js 복사본. " + HOW + "\n" + read(UI.resolve("js/ui.js")));
+    for (var script : new String[] {"ui.js", "reorder.js"}) {
+      check(
+          APP.resolve("resources/static/js").resolve(script),
+          "// bluesky-web-ui/js/"
+              + script
+              + " 복사본. "
+              + HOW
+              + "\n"
+              + read(UI.resolve("js").resolve(script)));
+    }
   }
 
   /** 원본의 Msg.t 호출을 한국어 글자(인자가 있으면 이어 붙이는 식)로, dynamiccrud2 의 Crumb 를 이 앱의 것으로. */

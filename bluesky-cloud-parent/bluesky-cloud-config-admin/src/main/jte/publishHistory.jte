@@ -6,10 +6,10 @@
 @param String backLabel
 @param List<HistoryEntry> history
 @param int limit
-<%-- 여러 대상을 모은 반영 이력(Config Properties 전체 · Pod Properties 의 bluesky-boot 설정). 대상 하나의 이력은 history.jte --%>
+<%-- 여러 대상을 모은 반영 이력(Config Properties 전체 · Pod 모듈 편집 의 bluesky-boot 설정). 대상 하나의 이력은 history.jte --%>
 @template._components.ui.layout(title = title, content = @`
 	@template._components.pageHeader(title = title, description = description + " 최근 " + limit + "건까지 보여 줍니다. 대상을 누르면 그 대상의 이력만 볼 수 있습니다.", actions = @`
-		<a class="btn btn-sm" href="${backHref}">${backLabel}</a>
+		<a class="btn btn-sm" href="${backHref}">@template._components.btnIcon(name = "arrow-left")${backLabel}</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
 	@template._components.ui.rowFilter(table = "#publish-history", label = title + " 검색", placeholder = "반영한 사람, 대상, 키, 전 · 후 값 검색")

@@ -12,6 +12,10 @@
 			row.hidden = (kind.value !== "" && row.dataset.kind !== kind.value) || !row.dataset.entry.toLowerCase().includes(query);
 			if (!row.hidden) shown++;
 		}
+		// 보이는 이름이 없는 구분은 제목 줄도 감춘다
+		for (const group of document.querySelectorAll("tr[data-group]")) {
+			group.hidden = !rows.some((row) => !row.hidden && row.dataset.kind === group.dataset.group);
+		}
 		boldMatches(empty.parentNode, rows.filter((row) => !row.hidden).map((row) => row.querySelector("[data-entry-name]")), query);
 		empty.hidden = shown > 0;
 		count.textContent = shown === rows.length ? "" : `${shown} / ${rows.length}`;

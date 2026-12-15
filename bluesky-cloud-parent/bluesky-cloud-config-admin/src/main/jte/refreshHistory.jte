@@ -3,7 +3,7 @@
 @param List<RefreshHistoryEntry> history
 @template._components.ui.layout(title = "refresh 이력", content = @`
 	@template._components.pageHeader(title = "refresh 이력", description = "Pod 화면에서 요청한 refresh 의 결과입니다. 인스턴스마다 한 줄이고, 최근 것이 위에 옵니다.", actions = @`
-		<a class="btn btn-sm" href="/refresh">Pod 로</a>
+		<a class="btn btn-sm" href="/refresh">@template._components.btnIcon(name = "arrow-left")Pod 로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
 	@template._components.ui.rowFilter(table = "#refresh-history", label = "refresh 이력 검색", placeholder = "서비스, 인스턴스, 요청한 사람, 바뀐 키 검색")
