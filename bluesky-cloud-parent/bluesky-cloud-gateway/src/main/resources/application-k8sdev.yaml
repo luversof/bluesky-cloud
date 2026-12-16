@@ -14,6 +14,14 @@ spring:
       #  이 증상이 해결되지 않아 Host 자체를 보존해야 했다)
       server.webflux.default-filters:
       - PreserveHostHeader
+      # 배포로 내려가는 pod 에 연결하지 못하면 한 번 다시 보낸다. 연결 전 실패라 POST 도 두 번 실행되지 않는다.
+      # series 를 비우지 않으면 앱이 실제로 낸 5xx 까지 반복한다(기본값 SERVER_ERROR).
+      - name: Retry
+        args:
+          retries: 1
+          series: ""
+          methods: GET,HEAD,POST,PUT,PATCH,DELETE
+          exceptions: java.net.ConnectException,java.net.NoRouteToHostException
       server.webflux.routes:
       - id: bluesky-api-blog
         uri: lb://bluesky-api-blog-service
