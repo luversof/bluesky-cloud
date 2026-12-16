@@ -9,15 +9,15 @@
 	@template._components.ui.rowFilter(table = "#refresh-history", label = "refresh 이력 검색", placeholder = "서비스, 인스턴스, 요청한 사람, 바뀐 키 검색")
 	<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="refresh 이력" id="refresh-history">
-			<thead><tr><th class="w-40">요청 시각</th><th class="w-32">요청한 사람</th><th>종류</th><th>서비스</th><th>인스턴스</th><th class="w-20">결과</th><th>바뀐 키</th></tr></thead>
+			<thead><tr><th class="w-40">요청 시각</th><th class="w-32">요청한 사람</th><th>종류</th><th>서비스</th><th>인스턴스</th><th class="w-20">결과</th><th class="min-w-32">바뀐 키</th></tr></thead>
 			<tbody>
 			@for(var entry : history)
 				<tr data-refresh-history data-row>
 					<td class="whitespace-nowrap tabular-nums align-top">${entry.requestedAtText()}</td>
 					<td class="align-top">@if(entry.requestedBy() == null)<span class="hint">(없음)</span>@else${entry.requestedBy()}@endif</td>
-					<td class="mono align-top">${entry.endpoint()}</td>
+					<td class="mono whitespace-nowrap align-top">${entry.endpoint()}</td>
 					<td class="whitespace-nowrap align-top">${entry.serviceId()}</td>
-					<td class="mono align-top">${entry.instanceUri()}</td>
+					<td class="mono whitespace-nowrap align-top">${entry.instanceUri()}</td>
 					<td class="align-top">@if(entry.ok())<span class="badge badge-sm badge-success"><span>성공</span></span>@else<span class="badge badge-sm badge-error"><span>실패</span></span>@endif</td>
 					<td class="align-top">
 						@if(!entry.ok())<span class="text-error text-sm break-all">${entry.error()}</span>
