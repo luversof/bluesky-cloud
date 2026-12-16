@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Controller
 public class ConfigAdminController {
 
-  /** 반영 이력 화면(Config Properties · Pod 모듈 편집)이 보여 주는 최근 줄 수. */
+  /** 반영 이력 화면(Config Properties · Pod 모듈 편집 · 대상 하나)이 보여 주는 최근 반영 횟수. 반영 한 번의 키 줄은 모두 보인다. */
   static final int RECENT_HISTORY = 100;
 
   private static final JsonMapper PRETTY =
@@ -404,7 +404,8 @@ public class ConfigAdminController {
   @GetMapping("/history")
   public String history(@ModelAttribute ConfigTarget target, Model model) {
     model.addAttribute("target", target);
-    model.addAttribute("history", service.history(target));
+    model.addAttribute("history", service.history(target, RECENT_HISTORY));
+    model.addAttribute("limit", RECENT_HISTORY);
     return "history";
   }
 

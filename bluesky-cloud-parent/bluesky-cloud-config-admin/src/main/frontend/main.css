@@ -156,6 +156,12 @@
 	.config-removed { background-color: color-mix(in oklab, var(--color-error) 14%, transparent); box-shadow: inset 3px 0 0 var(--color-error); }
 	.hint .config-edited, .hint .config-removed { padding: 0 0.25rem 0 0.5rem; border-radius: 2px; }
 	.config-override { background-color: color-mix(in oklab, var(--color-warning) 30%, transparent); }
+	/* 반영 이력(publishHistory · history): 반영 한 번이 바뀐 키마다 남긴 줄을 묶는다. 이어지는 줄(data-publish-cont)은 위 선을 지우고
+	   반영 시각 · 사람 · 대상(data-publish-meta)을 감춘다 - 글자는 남아 검색 · 화면 낭독기가 쓴다. 검색으로 줄이 숨으면 묶음이 끊겨 다시 보인다 */
+	#publish-history:not(:has(tr[data-row][hidden])) tr[data-publish-cont] { border-top-color: transparent; }
+	#publish-history:not(:has(tr[data-row][hidden])) tr[data-publish-cont] > [data-publish-meta],
+	#publish-history:not(:has(tr[data-row][hidden])) tr[data-publish-cont] > [data-publish-meta] * { color: transparent; }
+
 	/* 테마 전환 단추(_components/themeToggle): 지금 테마의 반대를 보여 준다 */
 	.theme-icon-dark { display: none; }
 	[data-theme="dark"] .theme-icon-light { display: none; }

@@ -108,7 +108,10 @@ class ConfigAdminWebTests {
                 .single())
         .isEqualTo("<b>hi</b>");
     mvc.perform(get("/history?" + TARGET).with(ALLOWED))
-        .andExpect(content().string(containsString("<td data-published-by>allowed-user</td>")))
+        .andExpect(
+            content()
+                .string(
+                    containsString("<td data-published-by data-publish-meta>allowed-user</td>")))
         .andExpect(content().string(containsString("data-row-filter=\"#publish-history\"")));
     // 모든 대상의 이력은 목록 아래가 아니라 우상단 단추로 가는 따로 된 화면에 있다
     mvc.perform(get("/").with(ALLOWED))

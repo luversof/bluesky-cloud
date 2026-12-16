@@ -255,35 +255,43 @@ public class ConfigEditService {
     return changes.size();
   }
 
-  /** 반영 이력, 최근 것부터. */
-  public List<HistoryEntry> history(ConfigTarget target) {
-    return params(
-            jdbc.sql(
-                "SELECT application, profile, label, property_key, before_value, after_value,"
-                    + " published_at, published_by FROM config_property_history"
-                    + WHERE_TARGET
-                    + " ORDER BY id DESC"),
-            target)
+  /** 대상 하나의 반영 이력, 최근 반영 publishes 번(그 키 줄 전부)을 최근 것부터. */
+  public List<HistoryEntry> history(ConfigTarget target, int publishes) {
+    return params(jdbc.sql(recentPublishes(WHERE_TARGET)), target)
+        .param("limit", publishes)
         .query(HISTORY_ROW)
         .list();
   }
 
-  /** 모든 대상의 반영 이력, 최근 것부터 limit 줄. */
-  public List<HistoryEntry> recentHistory(int limit) {
-    return recentHistory(limit, "");
+  /** 모든 대상의 반영 이력, 최근 반영 publishes 번을 최근 것부터. */
+  public List<HistoryEntry> recentHistory(int publishes) {
+    return recentHistory(publishes, "");
   }
 
-  /** 키가 keyPrefix 로 시작하는 반영 이력만, 최근 것부터 limit 줄. */
-  public List<HistoryEntry> recentHistory(int limit, String keyPrefix) {
-    return jdbc.sql(
-            "SELECT application, profile, label, property_key, before_value, after_value,"
-                + " published_at, published_by FROM config_property_history"
-                + " WHERE LEFT(property_key, :length) = :prefix ORDER BY id DESC LIMIT :limit")
+  /** 키가 keyPrefix 로 시작하는 반영 이력만, 최근 반영 publishes 번을 최근 것부터. */
+  public List<HistoryEntry> recentHistory(int publishes, String keyPrefix) {
+    return jdbc.sql(recentPublishes(" WHERE LEFT(property_key, :length) = :prefix"))
         .param("length", keyPrefix.length())
         .param("prefix", keyPrefix)
-        .param("limit", limit)
+        .param("limit", publishes)
         .query(HISTORY_ROW)
         .list();
+  }
+
+  /**
+   * where 에 맞는 이력 가운데 최근 반영 :limit 번의 줄. 반영 한 번은 바뀐 키마다 한 줄을 남기므로(같은 대상 · 같은 published_at) 줄이 아니라
+   * 반영으로 세야 한 번에 여러 키를 바꾼 반영이 목록을 다 차지하지 않는다. 그 반영들의 첫 id 부터 끝까지를 읽는다.
+   */
+  private static String recentPublishes(String where) {
+    return "SELECT application, profile, label, property_key, before_value, after_value,"
+        + " published_at, published_by FROM config_property_history"
+        + where
+        + " AND id >= (SELECT MIN(first_id) FROM (SELECT MIN(id) AS first_id"
+        + " FROM config_property_history"
+        + where
+        + " GROUP BY application, profile, label, published_at"
+        + " ORDER BY first_id DESC LIMIT :limit) recent)"
+        + " ORDER BY id DESC";
   }
 
   private static final org.springframework.jdbc.core.RowMapper<HistoryEntry> HISTORY_ROW =

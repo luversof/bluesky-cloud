@@ -163,7 +163,7 @@ class ConfigEditServiceTests {
     assertThat(liveValue(PROJECT, "c")).isEqualTo("3");
     assertThat(liveValue(PROJECT_K8S, "a")).isEqualTo("k8s");
     assertThat(service.changes(PROJECT)).isEmpty();
-    assertThat(service.history(PROJECT))
+    assertThat(service.history(PROJECT, 100))
         .extracting(
             HistoryEntry::key,
             HistoryEntry::beforeValue,
@@ -173,7 +173,29 @@ class ConfigEditServiceTests {
             tuple("a", "1", "10", "tester"),
             tuple("b", "2", null, "tester"),
             tuple("c", null, "3", "tester"));
-    assertThat(service.history(PROJECT_K8S)).isEmpty();
+    assertThat(service.history(PROJECT_K8S, 100)).isEmpty();
+  }
+
+  @Test
+  void historyCountsPublishesNotKeyRows() {
+    service.stageText(PROJECT, "a=10\nb=20\nc=30\n");
+    service.publish(PROJECT, "first");
+    service.stageText(PROJECT, "a=11\nb=20\nc=30\n");
+    service.publish(PROJECT, "second");
+    service.stageText(PROJECT, "a=12\nb=21\nc=30\n");
+    service.publish(PROJECT, "third");
+
+    // 반영 2번 = 줄 3개(셋째 2줄 + 둘째 1줄). 첫 반영의 3줄은 줄 수로 세면 들어왔을 자리지만 빠진다
+    assertThat(service.history(PROJECT, 2))
+        .extracting(HistoryEntry::key, HistoryEntry::publishedBy)
+        .containsExactlyInAnyOrder(tuple("a", "third"), tuple("b", "third"), tuple("a", "second"));
+    assertThat(service.recentHistory(1))
+        .extracting(HistoryEntry::publishedBy)
+        .containsOnly("third")
+        .hasSize(2);
+    var third = service.history(PROJECT, 1);
+    assertThat(third.get(1).samePublish(third.get(0))).isTrue();
+    assertThat(service.history(PROJECT, 2).get(2).samePublish(third.get(1))).isFalse();
   }
 
   @Test
