@@ -10,6 +10,7 @@
   const focusKey = 'reorder-focus';
   let dragged = null;
   let from = null;
+  let fromNext = null;
 
   const items = (list) => [...list.children].filter((c) => c.dataset.id);
   const groupOf = (list) => list.dataset.reorderGroup || null;
@@ -41,7 +42,7 @@
         try { sessionStorage.setItem(focusKey, focusId); } catch (e) {}
         location.reload();
       }
-    });
+    }).catch(() => location.reload()); // 서버에 닿지 못했다 - 저장 안 된 순서를 남겨 두지 않는다
 
   // 다른 목록으로 옮긴 뒤 다시 그렸으면 옮긴 항목 손잡이로 초점을 돌려 준다(키보드로 이어서 옮기게)
   try {
@@ -71,6 +72,7 @@
       e.stopPropagation();
       dragged = item;
       from = list;
+      fromNext = item.nextSibling;
       e.dataTransfer.effectAllowed = 'move';
       item.classList.add('opacity-50');
       document.body.classList.add('reorder-dragging');
@@ -89,9 +91,6 @@
         // 빈 목록(메뉴가 없는 메인 메뉴): 끄는 동안 놓을 자리가 보인다(main.css .reorder-dragging)
         list.appendChild(dragged);
       }
-    });
-    list.addEventListener('drop', (e) => {
-      if (accepts()) e.preventDefault();
     });
 
     list.addEventListener('keydown', (e) => {
@@ -124,8 +123,15 @@
     });
   });
 
-  // 끝난 곳은 놓은 목록 - 처음 목록과 다르면 옮긴 것
-  document.addEventListener('dragend', () => {
+  // 목록을 조금 벗어나 놓아도 놓은 것으로 친다 - 그래야 dragend 의 dropEffect 'none' 이 취소(Esc · 창 밖)만 뜻한다
+  for (const type of ['dragover', 'drop']) {
+    document.addEventListener(type, (e) => {
+      if (dragged) e.preventDefault();
+    });
+  }
+
+  // 끝난 곳은 놓은 목록 - 처음 목록과 다르면 옮긴 것. 취소했으면 처음 자리로 되돌리고 저장하지 않는다
+  document.addEventListener('dragend', (e) => {
     if (!dragged) return;
     const item = dragged;
     const to = item.parentElement;
@@ -133,7 +139,8 @@
     item.draggable = false;
     document.body.classList.remove('reorder-dragging');
     dragged = null;
-    if (from === to) save(to);
+    if (e.dataTransfer.dropEffect === 'none') from.insertBefore(item, fromNext);
+    else if (from === to) save(to);
     else save(to, true, item.dataset.id);
     from = null;
   });
