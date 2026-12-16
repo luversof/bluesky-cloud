@@ -322,13 +322,25 @@ public class RefreshService {
             .build();
   }
 
-  /** opensource Pod(이름 순). 보기만 한다. */
-  public List<OpensourcePod> opensource() {
+  /** 우리 앱이 뜨는 namespace. */
+  static final String APP_NAMESPACE = "default";
+
+  /** Pod 가 있는 namespace 와 그 Pod(이름 순). {@link #APP_NAMESPACE} 가 맨 앞이고, 읽지 못해도 들어 있다. */
+  public Map<String, List<PodRow>> podsByNamespace() {
     var now = java.time.Instant.now();
-    return pods.opensource().stream()
-        .map(pod -> OpensourcePod.of(pod, now))
-        .sorted(Comparator.comparing(OpensourcePod::name).thenComparing(OpensourcePod::pod))
-        .toList();
+    var found = new java.util.LinkedHashMap<String, List<PodRow>>();
+    found.put(APP_NAMESPACE, new java.util.ArrayList<>());
+    pods.all().stream()
+        .sorted(Comparator.comparing(pod -> pod.getMetadata().getNamespace()))
+        .forEach(pod ->
+            found
+                .computeIfAbsent(
+                    pod.getMetadata().getNamespace(), key -> new java.util.ArrayList<>())
+                .add(PodRow.of(pod, now)));
+    found
+        .values()
+        .forEach(rows -> rows.sort(Comparator.comparing(PodRow::name).thenComparing(PodRow::pod)));
+    return found;
   }
 
   /** 지금 떠 있는 앱 Pod 전부(서비스 · 인스턴스 순). */

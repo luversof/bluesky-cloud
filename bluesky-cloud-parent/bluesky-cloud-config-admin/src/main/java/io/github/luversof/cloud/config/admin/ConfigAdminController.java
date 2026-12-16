@@ -330,11 +330,22 @@ public class ConfigAdminController {
     return restartService.progress(service);
   }
 
-  /** 서비스 현황: 서비스마다 인스턴스 수 · 상태 · 빌드 · refresh 할 곳을 한 줄로. 줄을 누르면 그 서비스를 고른 Pod 화면으로 간다. */
+  /**
+   * 서비스 현황: 서비스마다 인스턴스 수 · 상태 · 빌드 · refresh 할 곳을 한 줄로. 줄을 누르면 그 서비스를 고른 Pod 화면으로 간다. 다른 namespace
+   * 는 Pod 만 보인다.
+   */
   @GetMapping("/services")
-  public String services(Model model) {
-    model.addAttribute("summaries", refreshService.summaries());
-    model.addAttribute("opensource", refreshService.opensource());
+  public String services(
+      @RequestParam(defaultValue = RefreshService.APP_NAMESPACE) String namespace, Model model) {
+    var pods = refreshService.podsByNamespace();
+    // Pod 가 모두 없어진 namespace 의 옛 주소는 우리 앱으로
+    var chosen = pods.containsKey(namespace) ? namespace : RefreshService.APP_NAMESPACE;
+    var apps = RefreshService.APP_NAMESPACE.equals(chosen);
+    model.addAttribute("namespaces", List.copyOf(pods.keySet()));
+    model.addAttribute("namespace", chosen);
+    // 앱 표는 actuator 까지 읽어 느리므로 그 namespace 를 볼 때만 만든다
+    model.addAttribute("summaries", apps ? refreshService.summaries() : null);
+    model.addAttribute("pods", apps ? null : pods.get(chosen));
     return "services";
   }
 

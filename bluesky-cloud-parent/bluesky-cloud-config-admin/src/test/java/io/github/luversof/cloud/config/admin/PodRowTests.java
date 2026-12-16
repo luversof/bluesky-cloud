@@ -10,7 +10,7 @@ import io.fabric8.kubernetes.api.model.ContainerStateBuilder;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.PodBuilder;
 
-class OpensourcePodTests {
+class PodRowTests {
 
   private static final Instant NOW = Instant.parse("2026-01-02T03:00:00Z");
 
@@ -37,8 +37,17 @@ class OpensourcePodTests {
             .withStartedAt("2026-01-02T01:55:00Z")
             .endRunning();
 
-    assertThat(OpensourcePod.of(pod("redis", true, state), NOW))
-        .isEqualTo(new OpensourcePod("redis", "redis-1", true, "Ready", "redis:latest", "1시간 5분"));
+    assertThat(PodRow.of(pod("redis", true, state), NOW))
+        .isEqualTo(new PodRow("redis", "redis-1", true, "Ready", "redis:latest", "1시간 5분"));
+  }
+
+  @Test
+  void nameFallsBackToOtherLabelsThenThePodName() {
+    var pod = pod("traefik", true, new ContainerStateBuilder());
+    pod.getMetadata().setLabels(java.util.Map.of("k8s-app", "kube-dns"));
+    assertThat(PodRow.of(pod, NOW).name()).isEqualTo("kube-dns");
+    pod.getMetadata().setLabels(null);
+    assertThat(PodRow.of(pod, NOW).name()).isEqualTo("traefik-1");
   }
 
   @Test
@@ -46,7 +55,7 @@ class OpensourcePodTests {
     var state =
         new ContainerStateBuilder().withNewWaiting().withReason("CrashLoopBackOff").endWaiting();
 
-    var row = OpensourcePod.of(pod("mongo", false, state), NOW);
+    var row = PodRow.of(pod("mongo", false, state), NOW);
 
     assertThat(row.ready()).isFalse();
     assertThat(row.state()).isEqualTo("CrashLoopBackOff");

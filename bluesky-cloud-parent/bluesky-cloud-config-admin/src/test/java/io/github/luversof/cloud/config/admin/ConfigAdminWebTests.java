@@ -659,10 +659,16 @@ class ConfigAdminWebTests {
   }
 
   @Test
-  void opensourceIsListedWithoutRestart() throws Exception {
+  void otherNamespacesAreChosenAndOnlyViewed() throws Exception {
     mvc.perform(get("/services").with(ALLOWED))
+        .andExpect(content().string(containsString("value=\"web-test-ns\">web-test-ns</option>")))
+        .andExpect(content().string(not(containsString("web-test-redis:latest"))));
+    mvc.perform(get("/services").param("namespace", "web-test-ns").with(ALLOWED))
         .andExpect(content().string(containsString("web-test-redis:latest")))
-        .andExpect(content().string(not(containsString("web-test-redis 재시작"))));
+        .andExpect(content().string(not(containsString("data-confirm"))));
+    mvc.perform(get("/services").param("namespace", "gone").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("web-test-service 재시작")));
   }
 
   @Test
@@ -747,12 +753,14 @@ class ConfigAdminWebTests {
         }
 
         @Override
-        public List<io.fabric8.kubernetes.api.model.Pod> opensource() {
-          return List.of(
-              OpensourcePodTests.pod(
+        public List<io.fabric8.kubernetes.api.model.Pod> all() {
+          var redis =
+              PodRowTests.pod(
                   "web-test-redis",
                   true,
-                  new io.fabric8.kubernetes.api.model.ContainerStateBuilder()));
+                  new io.fabric8.kubernetes.api.model.ContainerStateBuilder());
+          redis.getMetadata().setNamespace("web-test-ns");
+          return List.of(redis);
         }
       };
     }

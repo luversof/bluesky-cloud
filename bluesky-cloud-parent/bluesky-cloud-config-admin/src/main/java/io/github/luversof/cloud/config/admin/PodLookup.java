@@ -7,8 +7,7 @@ import org.slf4j.LoggerFactory;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.api.model.PodList;
 import io.fabric8.kubernetes.client.KubernetesClient;
-import io.fabric8.kubernetes.client.dsl.AnyNamespaceOperation;
-import io.fabric8.kubernetes.client.dsl.PodResource;
+import io.fabric8.kubernetes.client.dsl.Listable;
 
 /**
  * k8s 에 떠 있는 앱 Pod 를 찾는다(docs/adr/0003). Eureka 대신 k8s API 를 직접 읽는다: 서비스는 라벨 {@code app}, 주소는 pod
@@ -20,17 +19,14 @@ public interface PodLookup {
   /** 라벨 {@code app} 의 이름. */
   String APP_LABEL = "app";
 
-  /** DB · Jenkins 처럼 우리 앱이 아닌 것이 뜨는 namespace. */
-  String OPENSOURCE = "opensource";
-
   /** 앱이 받는 containerPort 의 이름. */
   String HTTP_PORT = "http";
 
   /** 모든 namespace 의 앱 Pod. 읽지 못하면 빈 목록. */
   List<Pod> apps();
 
-  /** opensource namespace 의 떠 있는 Pod(준비 안 된 것도). 라벨 {@code app} 이 없는 백업 Job 따위는 뺀다. */
-  default List<Pod> opensource() {
+  /** 모든 namespace 의 Pod(준비 안 된 것도). Job 이 만든 것과 끝난 것은 뺀다. 읽지 못하면 빈 목록. */
+  default List<Pod> all() {
     return List.of();
   }
 
@@ -42,7 +38,7 @@ public interface PodLookup {
     return new PodLookup() {
       @Override
       public List<Pod> apps() {
-        return read(client.pods().inAnyNamespace()).stream()
+        return read(client.pods().inAnyNamespace().withLabel(APP_LABEL)).stream()
             .filter(pod ->
                 "Running".equals(pod.getStatus().getPhase())
                     && pod.getStatus().getPodIP() != null
@@ -51,17 +47,20 @@ public interface PodLookup {
       }
 
       @Override
-      public List<Pod> opensource() {
-        return read(client.pods().inNamespace(OPENSOURCE)).stream()
+      public List<Pod> all() {
+        return read(client.pods().inAnyNamespace()).stream()
             .filter(pod -> !List.of("Succeeded", "Failed").contains(pod.getStatus().getPhase()))
+            .filter(pod ->
+                pod.getMetadata().getOwnerReferences().stream()
+                    .noneMatch(owner -> "Job".equals(owner.getKind())))
             .toList();
       }
     };
   }
 
-  private static List<Pod> read(AnyNamespaceOperation<Pod, PodList, PodResource> pods) {
+  private static List<Pod> read(Listable<PodList> pods) {
     try {
-      return pods.withLabel(APP_LABEL).list().getItems().stream()
+      return pods.list().getItems().stream()
           .filter(
               pod -> pod.getStatus() != null && pod.getMetadata().getDeletionTimestamp() == null)
           .toList();

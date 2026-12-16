@@ -1,5 +1,7 @@
-// 서비스 현황: 재시작 단추. 요청한 뒤 끝날 때까지 묻고, 상태를 그 서비스 바로 아래 줄에 보인다
+// 서비스 현황: 네임스페이스 고르기와 재시작 단추. 요청한 뒤 끝날 때까지 묻고, 상태를 그 서비스 바로 아래 줄에 보인다
 (() => {
+	// 네임스페이스를 고르면 바로 연다
+	document.querySelector("[data-namespace]").addEventListener("change", (event) => event.target.form.requestSubmit());
 	const table = document.querySelector("#service-summary");
 	const ask = async (service, options) => {
 		const response = await fetch(options ? "/services/restart" : `/services/restart?${new URLSearchParams({ service })}`, { headers: { Accept: "application/json" }, ...options });

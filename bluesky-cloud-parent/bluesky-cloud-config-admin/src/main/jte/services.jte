@@ -1,17 +1,27 @@
 @import io.github.luversof.cloud.config.admin.RefreshService.ServiceSummary
 @import java.util.List
+<%-- summaries: 우리 앱의 namespace 일 때, pods: 그 밖의 namespace 일 때. 나머지 하나는 null --%>
 @param List<ServiceSummary> summaries
-@param List<io.github.luversof.cloud.config.admin.OpensourcePod> opensource = List.of()
+@param List<io.github.luversof.cloud.config.admin.PodRow> pods
+@param List<String> namespaces
+@param String namespace
 @param org.springframework.security.web.csrf.CsrfToken csrf
 <%-- 서비스 현황: 서비스마다 한 줄. 서비스 이름을 누르면 그 서비스 인스턴스를 모두 고르고 설정까지 조회한 Pod 화면으로 간다 --%>
 @template._components.ui.layout(title = "서비스 현황", content = @`
-	!{var needRefresh = summaries.stream().filter(summary -> summary.pending() > 0).count();}
-	!{var instanceCount = summaries.stream().mapToInt(summary -> summary.keys().size()).sum();}
 	@template._components.pageHeader(title = "서비스 현황", description = "k8s 에 떠 있는 서비스(Pod 라벨 app)마다 인스턴스 수, 상태, 빌드, refresh 하면 바뀔 값이 있는 곳을 보여 줍니다. 서비스를 누르면 그 서비스의 인스턴스를 모두 고른 Pod 화면으로 갑니다. DB 연결처럼 앱이 뜰 때 한 번만 읽는 설정은 refresh 로 바뀌지 않아 재시작해야 합니다.", actions = @`
 		<a class="btn btn-sm" href="/refresh/history">@template._components.btnIcon(name = "history")재시작 이력</a>
-		<a class="btn btn-sm" href="/services">@template._components.btnIcon(name = "reset")다시 읽기</a>
+		<a class="btn btn-sm" href="/services?namespace=${namespace}">@template._components.btnIcon(name = "reset")다시 읽기</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
+	<form method="get" action="/services" class="mb-3">
+		<label class="flex items-center gap-2 text-sm">네임스페이스
+			<select class="input input-sm w-auto h-8 py-0 pr-8" name="namespace" autocomplete="off" data-namespace>
+				@for(var each : namespaces)<option value="${each}" selected="${each.equals(namespace)}">${each}</option>@endfor
+			</select></label>
+	</form>
+	@if(summaries != null)
+	!{var needRefresh = summaries.stream().filter(summary -> summary.pending() > 0).count();}
+	!{var instanceCount = summaries.stream().mapToInt(summary -> summary.keys().size()).sum();}
 	<p class="text-sm mb-3">서비스 ${summaries.size()}개 · 인스턴스 ${instanceCount}개 · @if(needRefresh == 0)refresh 할 서비스 없음@else<span class="text-warning font-medium">refresh 할 서비스 ${needRefresh}개</span>@endif</p>
 	@template._components.ui.rowFilter(table = "#service-summary", label = "서비스 검색", placeholder = "서비스 이름, 빌드 검색")
 	<div class="overflow-x-auto">
@@ -52,27 +62,27 @@
 			@endif
 			</tbody>
 		</table>
-	</div>`)
-	!{var notReady = opensource.stream().filter(pod -> !pod.ready()).count();}
-	@template._components.card(title = "opensource", help = "opensource namespace 에 떠 있는 DB · Jenkins 등입니다. 보기만 합니다. Spring 앱이 아니라 빌드와 refresh 는 없습니다.", cssClass = "mb-4", body = @`
-	<p class="text-sm mb-3">Pod ${opensource.size()}개 · @if(notReady == 0)모두 Ready@else<span class="text-warning font-medium">준비 안 됨 ${notReady}개</span>@endif</p>
+	</div>
+	@else
+	!{var notReady = pods.stream().filter(pod -> !pod.ready()).count();}
+	<p class="text-sm mb-3">Pod ${pods.size()}개 · @if(notReady == 0)모두 Ready@else<span class="text-warning font-medium">준비 안 됨 ${notReady}개</span>@endif <span class="hint">· 우리 앱이 아니라 보기만 합니다</span></p>
+	@template._components.ui.rowFilter(table = "#service-summary", label = "Pod 검색", placeholder = "이름, 이미지 검색")
 	<div class="overflow-x-auto">
-		<table class="table table-sm" aria-label="opensource 현황">
+		<table class="table table-sm" aria-label="${namespace} Pod 현황" id="service-summary">
 			<thead class="whitespace-nowrap"><tr><th>이름</th><th>상태</th><th>이미지</th><th title="컨테이너가 떠 있는 시간">최근 시작</th></tr></thead>
 			<tbody>
-			@for(var pod : opensource)
-				<tr>
+			@for(var pod : pods)
+				<tr data-row>
 					<td class="align-top whitespace-nowrap font-medium" title="${pod.pod()}">${pod.name()}</td>
 					<td class="align-top whitespace-nowrap"><span class="badge badge-sm ${pod.ready() ? "badge-success" : "badge-error"}"><span>${pod.state()}</span></span></td>
 					<td class="align-top mono text-xs break-all">${pod.image()}</td>
 					<td class="align-top whitespace-nowrap">@if(pod.uptime() == null)<span class="hint">(모름)</span>@else${pod.uptime()}@endif</td>
 				</tr>
 			@endfor
-			@if(opensource.isEmpty())
-				@template._components.emptyState(message = "opensource namespace 에 떠 있는 Pod 가 없거나 읽지 못했습니다.", colspan = 4)
-			@endif
+			<tr data-row-empty hidden><td colspan="4" class="hint">검색한 글자가 들어간 Pod 가 없습니다.</td></tr>
 			</tbody>
 		</table>
-	</div>`)
+	</div>
+	@endif`)
 	<script src="/js/services.js"></script>
 `)
