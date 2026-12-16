@@ -1,6 +1,7 @@
 @import io.github.luversof.cloud.config.admin.RefreshService.ServiceSummary
 @import java.util.List
 @param List<ServiceSummary> summaries
+@param List<io.github.luversof.cloud.config.admin.OpensourcePod> opensource = List.of()
 @param org.springframework.security.web.csrf.CsrfToken csrf
 <%-- 서비스 현황: 서비스마다 한 줄. 서비스 이름을 누르면 그 서비스 인스턴스를 모두 고르고 설정까지 조회한 Pod 화면으로 간다 --%>
 @template._components.ui.layout(title = "서비스 현황", content = @`
@@ -48,6 +49,27 @@
 			<tr data-row-empty hidden><td colspan="7" class="hint">검색한 글자가 들어간 서비스가 없습니다.</td></tr>
 			@if(summaries.isEmpty())
 				@template._components.emptyState(message = "k8s 에 떠 있는 서비스가 없습니다.", colspan = 7)
+			@endif
+			</tbody>
+		</table>
+	</div>`)
+	!{var notReady = opensource.stream().filter(pod -> !pod.ready()).count();}
+	@template._components.card(title = "opensource", help = "opensource namespace 에 떠 있는 DB · Jenkins 등입니다. 보기만 합니다. Spring 앱이 아니라 빌드와 refresh 는 없습니다.", cssClass = "mb-4", body = @`
+	<p class="text-sm mb-3">Pod ${opensource.size()}개 · @if(notReady == 0)모두 Ready@else<span class="text-warning font-medium">준비 안 됨 ${notReady}개</span>@endif</p>
+	<div class="overflow-x-auto">
+		<table class="table table-sm" aria-label="opensource 현황">
+			<thead class="whitespace-nowrap"><tr><th>이름</th><th>상태</th><th>이미지</th><th title="컨테이너가 떠 있는 시간">최근 시작</th></tr></thead>
+			<tbody>
+			@for(var pod : opensource)
+				<tr>
+					<td class="align-top whitespace-nowrap font-medium" title="${pod.pod()}">${pod.name()}</td>
+					<td class="align-top whitespace-nowrap"><span class="badge badge-sm ${pod.ready() ? "badge-success" : "badge-error"}"><span>${pod.state()}</span></span></td>
+					<td class="align-top mono text-xs break-all">${pod.image()}</td>
+					<td class="align-top whitespace-nowrap">@if(pod.uptime() == null)<span class="hint">(모름)</span>@else${pod.uptime()}@endif</td>
+				</tr>
+			@endfor
+			@if(opensource.isEmpty())
+				@template._components.emptyState(message = "opensource namespace 에 떠 있는 Pod 가 없거나 읽지 못했습니다.", colspan = 4)
 			@endif
 			</tbody>
 		</table>

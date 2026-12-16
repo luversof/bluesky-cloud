@@ -5,7 +5,10 @@ import java.util.List;
 import org.slf4j.LoggerFactory;
 
 import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.PodList;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.dsl.AnyNamespaceOperation;
+import io.fabric8.kubernetes.client.dsl.PodResource;
 
 /**
  * k8s 에 떠 있는 앱 Pod 를 찾는다(docs/adr/0003). Eureka 대신 k8s API 를 직접 읽는다: 서비스는 라벨 {@code app}, 주소는 pod
@@ -17,33 +20,56 @@ public interface PodLookup {
   /** 라벨 {@code app} 의 이름. */
   String APP_LABEL = "app";
 
+  /** DB · Jenkins 처럼 우리 앱이 아닌 것이 뜨는 namespace. */
+  String OPENSOURCE = "opensource";
+
   /** 앱이 받는 containerPort 의 이름. */
   String HTTP_PORT = "http";
 
   /** 모든 namespace 의 앱 Pod. 읽지 못하면 빈 목록. */
   List<Pod> apps();
 
+  /** opensource namespace 의 떠 있는 Pod(준비 안 된 것도). 라벨 {@code app} 이 없는 백업 Job 따위는 뺀다. */
+  default List<Pod> opensource() {
+    return List.of();
+  }
+
   /**
    * Running 이고 pod IP · 라벨 {@code app} · {@code http} 포트가 있는 Pod. 끝난 Pod 는 IP 를 새 Pod 에 넘겨줄 수 있어
    * 뺀다. 내려가는 중인 Pod(재시작 · 배포로 바뀐 옛 Pod)도 뺀다.
    */
   static PodLookup of(KubernetesClient client) {
-    return () -> {
-      try {
-        return client.pods().inAnyNamespace().withLabel(APP_LABEL).list().getItems().stream()
+    return new PodLookup() {
+      @Override
+      public List<Pod> apps() {
+        return read(client.pods().inAnyNamespace()).stream()
             .filter(pod ->
-                pod.getStatus() != null
-                    && pod.getMetadata().getDeletionTimestamp() == null
-                    && "Running".equals(pod.getStatus().getPhase())
+                "Running".equals(pod.getStatus().getPhase())
                     && pod.getStatus().getPodIP() != null
                     && httpPort(pod) != null)
             .toList();
-      } catch (RuntimeException exception) {
-        LoggerFactory.getLogger(PodLookup.class)
-            .warn("k8s Pod 를 읽지 못했습니다: {}", exception.getMessage());
-        return List.of();
+      }
+
+      @Override
+      public List<Pod> opensource() {
+        return read(client.pods().inNamespace(OPENSOURCE)).stream()
+            .filter(pod -> !List.of("Succeeded", "Failed").contains(pod.getStatus().getPhase()))
+            .toList();
       }
     };
+  }
+
+  private static List<Pod> read(AnyNamespaceOperation<Pod, PodList, PodResource> pods) {
+    try {
+      return pods.withLabel(APP_LABEL).list().getItems().stream()
+          .filter(
+              pod -> pod.getStatus() != null && pod.getMetadata().getDeletionTimestamp() == null)
+          .toList();
+    } catch (RuntimeException exception) {
+      LoggerFactory.getLogger(PodLookup.class)
+          .warn("k8s Pod 를 읽지 못했습니다: {}", exception.getMessage());
+      return List.of();
+    }
   }
 
   static String app(Pod pod) {

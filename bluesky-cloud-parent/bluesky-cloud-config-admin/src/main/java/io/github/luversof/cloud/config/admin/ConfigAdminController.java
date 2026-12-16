@@ -334,6 +334,7 @@ public class ConfigAdminController {
   @GetMapping("/services")
   public String services(Model model) {
     model.addAttribute("summaries", refreshService.summaries());
+    model.addAttribute("opensource", refreshService.opensource());
     return "services";
   }
 

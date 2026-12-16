@@ -165,17 +165,17 @@ public class RefreshService {
 
     /** 떠 있는 시간을 사람이 읽는 꼴로(예: 3일 4시간, 2시간 5분, 40초). */
     public String uptime() {
-      if (uptimeSeconds == null) {
-        return null;
-      }
-      var total = uptimeSeconds.longValue();
-      long days = total / 86400;
-      long hours = total % 86400 / 3600;
-      long minutes = total % 3600 / 60;
-      return days > 0
-          ? days + "일 " + hours + "시간"
-          : hours > 0 ? hours + "시간 " + minutes + "분" : minutes > 0 ? minutes + "분" : total + "초";
+      return uptimeSeconds == null ? null : uptimeText(uptimeSeconds.longValue());
     }
+  }
+
+  static String uptimeText(long total) {
+    long days = total / 86400;
+    long hours = total % 86400 / 3600;
+    long minutes = total % 3600 / 60;
+    return days > 0
+        ? days + "일 " + hours + "시간"
+        : hours > 0 ? hours + "시간 " + minutes + "분" : minutes > 0 ? minutes + "분" : total + "초";
   }
 
   /** 인스턴스 하나가 열어 둔 actuator 엔드포인트 이름({@code GET /actuator} 의 _links). 실패면 error. */
@@ -320,6 +320,15 @@ public class RefreshService {
               return execution.execute(request, body);
             })
             .build();
+  }
+
+  /** opensource Pod(이름 순). 보기만 한다. */
+  public List<OpensourcePod> opensource() {
+    var now = java.time.Instant.now();
+    return pods.opensource().stream()
+        .map(pod -> OpensourcePod.of(pod, now))
+        .sorted(Comparator.comparing(OpensourcePod::name).thenComparing(OpensourcePod::pod))
+        .toList();
   }
 
   /** 지금 떠 있는 앱 Pod 전부(서비스 · 인스턴스 순). */

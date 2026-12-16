@@ -659,6 +659,13 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void opensourceIsListedWithoutRestart() throws Exception {
+    mvc.perform(get("/services").with(ALLOWED))
+        .andExpect(content().string(containsString("web-test-redis:latest")))
+        .andExpect(content().string(not(containsString("web-test-redis 재시작"))));
+  }
+
+  @Test
   void restartShowsUpInTheRefreshHistory(@Autowired RefreshHistoryService history)
       throws Exception {
     history.recordRestart(
@@ -732,9 +739,22 @@ class ConfigAdminWebTests {
     @Bean
     @Primary
     PodLookup testPods() {
-      return () ->
-          java.util.List.of(
+      return new PodLookup() {
+        @Override
+        public List<io.fabric8.kubernetes.api.model.Pod> apps() {
+          return List.of(
               RefreshServiceTests.pod("web-test-service", "web-test-1", "127.0.0.1", 1, true));
+        }
+
+        @Override
+        public List<io.fabric8.kubernetes.api.model.Pod> opensource() {
+          return List.of(
+              OpensourcePodTests.pod(
+                  "web-test-redis",
+                  true,
+                  new io.fabric8.kubernetes.api.model.ContainerStateBuilder()));
+        }
+      };
     }
   }
 }
