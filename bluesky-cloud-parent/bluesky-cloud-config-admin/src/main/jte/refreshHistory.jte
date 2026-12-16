@@ -2,7 +2,7 @@
 @import java.util.List
 @param List<RefreshHistoryEntry> history
 @template._components.ui.layout(title = "refresh 이력", content = @`
-	@template._components.pageHeader(title = "refresh 이력", description = "Pod 화면에서 요청한 refresh 와 재시작의 결과입니다. refresh 는 인스턴스마다, 재시작은 서비스마다 한 줄이고, 최근 것이 위에 옵니다.", actions = @`
+	@template._components.pageHeader(title = "refresh 이력", description = "Pod 화면에서 요청한 refresh 와 서비스 현황에서 요청한 재시작의 결과입니다. refresh 는 인스턴스마다, 재시작은 서비스마다 한 줄이고, 최근 것이 위에 옵니다.", actions = @`
 		<a class="btn btn-sm" href="/refresh">@template._components.btnIcon(name = "arrow-left")Pod 로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`

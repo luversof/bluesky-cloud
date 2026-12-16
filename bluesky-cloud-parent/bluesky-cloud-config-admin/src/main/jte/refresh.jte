@@ -189,7 +189,7 @@
 		@template._components.card(title = "2. 설정 조회", cssClass = "min-w-0", body = @`<p class="hint">인스턴스를 고르면 여기에 지금 설정과 refresh 하면 바뀔 값이 나옵니다.</p>`)
 	@endif
 	</div>
-	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "설정 조회에서 바뀔 값이 모두 bluesky-boot 모듈 설정이면 blueskyRefresh, 그 밖의 키가 있으면 refresh 를 미리 고릅니다. blueskyRefresh: bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 앱을 재시작해야 합니다.", actions = @`
+	@template._components.card(title = "3. refresh 요청", cssClass = "min-w-0 sticky bottom-0 z-10 [&_.help-tip]:top-auto! [&_.help-tip]:bottom-full!", help = "설정 조회에서 바뀔 값이 모두 bluesky-boot 모듈 설정이면 blueskyRefresh, 그 밖의 키가 있으면 refresh 를 미리 고릅니다. blueskyRefresh: bluesky-boot.* 설정만 다시 읽고, 바뀐 키 목록을 알려 줍니다. refresh: 앱의 설정 전체를 다시 읽습니다. @ConfigurationProperties 와 @RefreshScope 빈도 새 값으로 바뀝니다. 둘 다 앱이 시작할 때 한 번만 읽는 설정(DB 연결 등)은 바꾸지 못합니다. 그런 설정은 서비스 현황에서 앱을 재시작해야 합니다.", actions = @`
 		@for(var option : new Mode[] {Mode.BLUESKY, Mode.REFRESH})
 			<label class="flex items-center gap-1.5 text-sm" title="${option.label()}"><input type="radio" form="refresh-form" name="mode" value="${option.name()}" data-endpoint="${option.endpoint()}" checked="${option == mode}"> ${option.endpoint()}</label>
 		@endfor
@@ -241,27 +241,6 @@
 		`)
 		</div>
 	@endif
-	<%-- refresh 로 안 되는 것의 마지막 수단이라 맨 아래. 고른 인스턴스가 바뀌면 설정 조회 칸과 같이 새로 받는다 --%>
-	<div class="min-w-0" data-restart-area>
-	@template._components.card(title = "앱 재시작", cssClass = "min-w-0", help = "DB 연결처럼 앱이 뜰 때 한 번만 읽는 설정은 refresh 로 바뀌지 않아 재시작해야 합니다. 새 Pod 를 먼저 띄우고, 준비되면 옛 Pod 를 내립니다(kubectl rollout restart 와 같음). 서비스의 모든 인스턴스가 바뀝니다.", body = @`
-		@if(snapshots == null || snapshots.isEmpty())
-			<p class="hint">인스턴스를 고르면 여기에서 그 서비스를 재시작할 수 있습니다.</p>
-		@else
-			<p class="hint mb-2">refresh 로 바뀌지 않는 설정(DB 연결 등)이 있을 때만 씁니다. 새 Pod 로 바뀌는 동안 잠깐 호출이 실패할 수 있습니다.</p>
-			@for(var serviceId : snapshots.stream().map(snapshot -> snapshot.instance().serviceId()).distinct().toList())
-				!{var running = instances.stream().filter(instance -> instance.serviceId().equals(serviceId)).count();}
-				<form method="post" action="/refresh/restart" class="flex flex-wrap items-center gap-3 py-1" data-restart="${serviceId}">
-					@template._components.ui.csrf(csrf = csrf)
-					<input type="hidden" name="service" value="${serviceId}">
-					<button type="submit" class="btn btn-sm" data-confirm="${serviceId} 의 인스턴스 ${running}개를 모두 재시작할까요?" aria-label="${serviceId} 재시작">@template._components.btnIcon(name = "reset")재시작</button>
-					<span class="text-sm font-medium">${serviceId}</span>
-					<span class="hint">인스턴스 ${running}개</span>
-					<span class="text-sm" role="status" data-restart-status></span>
-				</form>
-			@endfor
-		@endif
-	`)
-	</div>
 	</div>
 	<script src="/js/refresh.js"></script>
 `)

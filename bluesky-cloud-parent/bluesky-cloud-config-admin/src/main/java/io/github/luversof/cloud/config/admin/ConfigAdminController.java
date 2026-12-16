@@ -312,8 +312,8 @@ public class ConfigAdminController {
     return sendOrRead(instances, sendTo, mode, action, user, model);
   }
 
-  /** 서비스를 rolling restart 한다. 요청만 하고 바로 답하고, 화면(js/refresh.js)이 아래 GET 으로 끝났는지 묻는다. */
-  @PostMapping("/refresh/restart")
+  /** 서비스를 rolling restart 한다. 요청만 하고 바로 답하고, 화면(js/services.js)이 아래 GET 으로 끝났는지 묻는다. */
+  @PostMapping("/services/restart")
   @ResponseBody
   public RestartService.Progress restart(
       @RequestParam String service, @AuthenticationPrincipal OAuth2User user) {
@@ -324,7 +324,7 @@ public class ConfigAdminController {
     return progress;
   }
 
-  @GetMapping("/refresh/restart")
+  @GetMapping("/services/restart")
   @ResponseBody
   public RestartService.Progress restartProgress(@RequestParam String service) {
     return restartService.progress(service);

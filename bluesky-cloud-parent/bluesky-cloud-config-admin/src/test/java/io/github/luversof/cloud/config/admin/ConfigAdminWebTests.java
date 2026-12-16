@@ -642,15 +642,15 @@ class ConfigAdminWebTests {
   }
 
   @Test
-  void podScreenOffersRestartOfTheChosenService() throws Exception {
-    mvc.perform(get("/refresh?instance=web-test-service&read=true").with(ALLOWED))
+  void serviceListOffersRestart() throws Exception {
+    mvc.perform(get("/services").with(ALLOWED))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString("data-restart=\"web-test-service\"")));
-    mvc.perform(post("/refresh/restart").param("service", "web-test-service").with(ALLOWED))
+        .andExpect(content().string(containsString("aria-label=\"web-test-service 재시작\"")));
+    mvc.perform(post("/services/restart").param("service", "web-test-service").with(ALLOWED))
         .andExpect(status().isForbidden());
     // 테스트 Pod 는 Deployment 의 것이 아니다
     mvc.perform(
-            post("/refresh/restart")
+            post("/services/restart")
                 .param("service", "web-test-service")
                 .with(ALLOWED)
                 .with(csrf()))

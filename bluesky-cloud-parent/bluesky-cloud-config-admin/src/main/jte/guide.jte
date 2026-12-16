@@ -41,7 +41,7 @@
 					<ul>
 						<li><code>refresh</code>: 설정 전체를 다시 읽습니다. Environment 와 <code>@ConfigurationProperties</code> · <code>@RefreshScope</code> 빈이 새 값을 씁니다. 뜰 때 <code>@Value</code> 로 넣은 값은 <code>@RefreshScope</code> 빈이 아니면 그대로입니다.</li>
 						<li><code>blueskyRefresh</code>: bluesky-boot 모듈 설정(<code>bluesky-boot.*</code>)만 다시 읽고 바뀐 키를 돌려줍니다. bluesky-boot 값만 바꿨으면 이것을 씁니다.</li>
-						<li>뜰 때 한 번만 읽는 값(DB 연결 등)은 refresh 로 바뀌지 않습니다. Pod 화면 맨 아래 <b>앱 재시작</b>으로 앱을 다시 띄웁니다.</li>
+						<li>뜰 때 한 번만 읽는 값(DB 연결 등)은 refresh 로 바뀌지 않습니다. <b>서비스 현황</b>의 재시작 단추로 앱을 다시 띄웁니다.</li>
 					</ul>
 				</li>
 			</ol>
