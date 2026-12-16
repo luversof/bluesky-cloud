@@ -75,6 +75,62 @@
 	};
 	// 고른 인스턴스가 바뀌면 잠깐 뒤(칩을 잇달아 고르는 동안은 한 번만) 설정 조회 칸만 새로 받아 바꾼다
 	const area = document.querySelector("[data-read-area]");
+	// 앱 재시작: 요청한 뒤 끝날 때까지 묻는다. 상태는 서비스별로 들고 있어, 고른 인스턴스가 바뀌어 칸을 새로 받아도 남는다
+	const restartArea = document.querySelector("[data-restart-area]");
+	const restarts = new Map();
+	const paintRestarts = () =>
+		restartArea.querySelectorAll("[data-restart]").forEach((row) => {
+			const state = restarts.get(row.dataset.restart);
+			if (!state) return;
+			const running = !state.done && !state.error;
+			const button = row.querySelector("button");
+			button.disabled = running;
+			if (running) button.setAttribute("aria-busy", "true");
+			else button.removeAttribute("aria-busy");
+			const status = row.querySelector("[data-restart-status]");
+			status.classList.toggle("text-error", Boolean(state.error));
+			status.textContent = state.error ?? state.text;
+			if (state.done) {
+				// 주소의 옛 인스턴스는 서버가 같은 서비스의 새 인스턴스로 바꿔 준다
+				const link = document.createElement("a");
+				link.className = "link ml-2";
+				link.href = location.href;
+				link.textContent = "새 Pod 설정 조회";
+				status.append(link);
+			}
+		});
+	const askRestart = async (service, options) => {
+		const response = await fetch(options ? "/refresh/restart" : `/refresh/restart?${new URLSearchParams({ service })}`, { headers: { Accept: "application/json" }, ...options });
+		if (response.redirected || !response.ok) throw new Error(response.status);
+		const state = await response.json();
+		restarts.set(service, state);
+		paintRestarts();
+		return state;
+	};
+	restartArea.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const service = event.target.dataset.restart;
+		const body = new URLSearchParams(new FormData(event.target));
+		restarts.set(service, { text: "재시작을 요청하는 중입니다." });
+		paintRestarts();
+		let failures = 0;
+		try {
+			let state = await askRestart(service, { method: "POST", body });
+			while (!state.done && !state.error) {
+				await new Promise((resolve) => setTimeout(resolve, 2000));
+				try {
+					state = await askRestart(service);
+					failures = 0;
+				} catch (error) {
+					// 잠깐 끊긴 것은 넘긴다. Config Admin 자신을 재시작하면 로그인이 풀려 계속 실패한다
+					if (++failures >= 5) throw error;
+				}
+			}
+		} catch {
+			restarts.set(service, { error: failures ? "재시작은 요청했지만 진행 상태를 읽지 못했습니다. 화면을 새로 고쳐 확인하세요." : "재시작을 요청하지 못했습니다. 화면을 새로 고친 뒤 다시 해 보세요." });
+			paintRestarts();
+		}
+	});
 	const setOf = (keys) => [...keys].sort().join("\n");
 	let requested = setOf(form.dataset.readKeys ? form.dataset.readKeys.split("\n") : []);
 	let reading = false;
@@ -99,6 +155,8 @@
 				const page = new DOMParser().parseFromString(await response.text(), "text/html");
 				if (seq !== readSeq) return;
 				area.replaceChildren(...page.querySelector("[data-read-area]").childNodes);
+				restartArea.replaceChildren(...page.querySelector("[data-restart-area]").childNodes);
+				paintRestarts();
 				form.dataset.readKeys = page.querySelector("[data-instance-picker]").dataset.readKeys;
 				// 앞서 보낸 refresh 결과는 이제 고른 인스턴스와 맞지 않는다
 				document.querySelector("[data-refresh-result]")?.remove();

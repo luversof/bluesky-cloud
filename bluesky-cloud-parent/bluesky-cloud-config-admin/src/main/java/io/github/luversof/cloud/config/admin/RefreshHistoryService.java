@@ -7,7 +7,7 @@ import java.util.TreeSet;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
-/** refresh 요청 결과를 인스턴스마다 한 줄씩 남기고 최근 것부터 보인다. */
+/** refresh 요청 결과를 인스턴스마다, 재시작 요청을 서비스마다 한 줄씩 남기고 최근 것부터 보인다. */
 @Service
 public class RefreshHistoryService {
 
@@ -27,20 +27,43 @@ public class RefreshHistoryService {
       result.changes().stream()
           .filter(RefreshService.Change::changed)
           .forEach(change -> keys.add(change.key()));
-      jdbc.sql(
-              "INSERT INTO config_refresh_history (requested_at, requested_by, endpoint, service_id,"
-                  + " instance_uri, ok, changed_keys, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-          .params(
-              now,
-              by,
-              mode.endpoint(),
-              result.instance().serviceId(),
-              result.instance().uri(),
-              result.ok(),
-              cut(String.join("\n", keys), 8000),
-              cut(result.error(), 1000))
-          .update();
+      insert(
+          now,
+          by,
+          mode.endpoint(),
+          result.instance().serviceId(),
+          result.instance().uri(),
+          String.join("\n", keys),
+          result.error());
     }
+  }
+
+  /** 재시작 요청 하나(요청이 받아들여졌는지까지. 새 Pod 가 떴는지는 남기지 않는다). */
+  public void recordRestart(String serviceId, RestartService.Progress progress, String by) {
+    insert(
+        OffsetDateTime.now(),
+        by,
+        RefreshHistoryEntry.RESTART,
+        serviceId,
+        "deployment/" + progress.deployment(),
+        "",
+        progress.error());
+  }
+
+  private void insert(
+      OffsetDateTime at,
+      String by,
+      String endpoint,
+      String serviceId,
+      String instance,
+      String keys,
+      String error) {
+    jdbc.sql(
+            "INSERT INTO config_refresh_history (requested_at, requested_by, endpoint, service_id,"
+                + " instance_uri, ok, changed_keys, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .params(
+            at, by, endpoint, serviceId, instance, error == null, cut(keys, 8000), cut(error, 1000))
+        .update();
   }
 
   public List<RefreshHistoryEntry> recent() {

@@ -642,6 +642,36 @@ class ConfigAdminWebTests {
   }
 
   @Test
+  void podScreenOffersRestartOfTheChosenService() throws Exception {
+    mvc.perform(get("/refresh?instance=web-test-service&read=true").with(ALLOWED))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-restart=\"web-test-service\"")));
+    mvc.perform(post("/refresh/restart").param("service", "web-test-service").with(ALLOWED))
+        .andExpect(status().isForbidden());
+    // 테스트 Pod 는 Deployment 의 것이 아니다
+    mvc.perform(
+            post("/refresh/restart")
+                .param("service", "web-test-service")
+                .with(ALLOWED)
+                .with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("Deployment 를 찾지 못했습니다")));
+  }
+
+  @Test
+  void restartShowsUpInTheRefreshHistory(@Autowired RefreshHistoryService history)
+      throws Exception {
+    history.recordRestart(
+        "web-test-service",
+        new RestartService.Progress("web-test-deployment", false, "", null),
+        "allowed-user");
+
+    mvc.perform(get("/refresh/history").with(ALLOWED))
+        .andExpect(content().string(containsString("deployment/web-test-deployment")))
+        .andExpect(content().string(containsString("재시작 요청함")));
+  }
+
+  @Test
   void previewWithoutRunnerSaysSo() throws Exception {
     mvc.perform(get("/preview?" + TARGET).with(ALLOWED))
         .andExpect(status().isOk())

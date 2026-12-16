@@ -13,3 +13,5 @@ RabbitMQ 가 이미 떠 있지만 Bus 를 쓰지 않는다. Config Admin 이 `Di
 ## 2026-12-14 Eureka 대신 k8s API
 
 인스턴스는 Eureka(`DiscoveryClient`)가 아니라 fabric8 `kubernetes-client` 로 k8s API 의 Pod 를 직접 읽어 찾는다(`PodLookup`). 서비스는 라벨 `app`, 주소는 pod IP 와 이름이 `http` 인 containerPort, 상태는 Pod Ready. spring-cloud-kubernetes 의 `DiscoveryClient` 구현체는 쓰지 않는다: 그것도 kubernetes-client 위에 얹힌 것이고, pod 이름 · 노드처럼 `ServiceInstance` 에 없는 값은 어차피 kubernetes-client 로 따로 읽어야 한다. k8s 밖에서 띄워 Eureka 에 등록하던 앱은 목록에 나오지 않는다.
+
+refresh 로 바뀌지 않는 설정(앱이 뜰 때 한 번만 읽는 값)은 Pod 화면의 앱 재시작으로 반영한다. Config Admin 이 Deployment 의 Pod 템플릿에 `kubectl.kubernetes.io/restartedAt` 을 patch 한다(`kubectl rollout restart` 와 같다). Pod 를 지우지 않는 까닭은 앱이 모두 replica 1개라 지우면 새 Pod 가 뜰 때까지 끊기기 때문이다. 권한(deployments get · patch)은 Config Admin 의 namespace 에만 준다.

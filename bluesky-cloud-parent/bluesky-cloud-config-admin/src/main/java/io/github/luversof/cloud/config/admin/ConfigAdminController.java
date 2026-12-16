@@ -53,6 +53,8 @@ public class ConfigAdminController {
 
   private final RefreshHistoryService refreshHistory;
 
+  private final RestartService restartService;
+
   /** 편집 제목 옆 호출 링크의 Config Server 주소(사람이 브라우저로 연다). */
   private final String configServerUrl;
 
@@ -64,6 +66,7 @@ public class ConfigAdminController {
       CipherService cipherService,
       ConfigDirectory directory,
       RefreshHistoryService refreshHistory,
+      RestartService restartService,
       @Value("${config-admin.config-server-url:http://localhost:30101}") String configServerUrl) {
     this.service = service;
     this.refreshService = refreshService;
@@ -72,6 +75,7 @@ public class ConfigAdminController {
     this.cipherService = cipherService;
     this.directory = directory;
     this.refreshHistory = refreshHistory;
+    this.restartService = restartService;
     this.configServerUrl = configServerUrl;
   }
 
@@ -306,6 +310,24 @@ public class ConfigAdminController {
       @AuthenticationPrincipal OAuth2User user,
       Model model) {
     return sendOrRead(instances, sendTo, mode, action, user, model);
+  }
+
+  /** 서비스를 rolling restart 한다. 요청만 하고 바로 답하고, 화면(js/refresh.js)이 아래 GET 으로 끝났는지 묻는다. */
+  @PostMapping("/refresh/restart")
+  @ResponseBody
+  public RestartService.Progress restart(
+      @RequestParam String service, @AuthenticationPrincipal OAuth2User user) {
+    var progress = restartService.restart(service);
+    if (progress.deployment() != null) {
+      refreshHistory.recordRestart(service, progress, SecurityConfig.loginOf(user));
+    }
+    return progress;
+  }
+
+  @GetMapping("/refresh/restart")
+  @ResponseBody
+  public RestartService.Progress restartProgress(@RequestParam String service) {
+    return restartService.progress(service);
   }
 
   /** 서비스 현황: 서비스마다 인스턴스 수 · 상태 · 빌드 · refresh 할 곳을 한 줄로. 줄을 누르면 그 서비스를 고른 Pod 화면으로 간다. */

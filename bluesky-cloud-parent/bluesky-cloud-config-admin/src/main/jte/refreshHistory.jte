@@ -2,7 +2,7 @@
 @import java.util.List
 @param List<RefreshHistoryEntry> history
 @template._components.ui.layout(title = "refresh 이력", content = @`
-	@template._components.pageHeader(title = "refresh 이력", description = "Pod 화면에서 요청한 refresh 의 결과입니다. 인스턴스마다 한 줄이고, 최근 것이 위에 옵니다.", actions = @`
+	@template._components.pageHeader(title = "refresh 이력", description = "Pod 화면에서 요청한 refresh 와 재시작의 결과입니다. refresh 는 인스턴스마다, 재시작은 서비스마다 한 줄이고, 최근 것이 위에 옵니다.", actions = @`
 		<a class="btn btn-sm" href="/refresh">@template._components.btnIcon(name = "arrow-left")Pod 로</a>
 	`)
 	@template._components.card(cssClass = "mb-4", body = @`
@@ -21,6 +21,7 @@
 					<td class="align-top">@if(entry.ok())<span class="badge badge-sm badge-success"><span>성공</span></span>@else<span class="badge badge-sm badge-error"><span>실패</span></span>@endif</td>
 					<td class="align-top">
 						@if(!entry.ok())<span class="text-error text-sm break-all">${entry.error()}</span>
+						@elseif(entry.restart())<span class="hint">재시작 요청함</span>
 						@elseif(entry.changedKeys().isEmpty())<span class="hint">바뀐 키 없음</span>
 						@else<details><summary class="cursor-pointer text-sm">${entry.changedKeys().size()}개</summary><code class="mono text-xs whitespace-pre-line break-all">${String.join("\n", entry.changedKeys())}</code></details>@endif
 					</td>

@@ -25,7 +25,7 @@ public interface PodLookup {
 
   /**
    * Running 이고 pod IP · 라벨 {@code app} · {@code http} 포트가 있는 Pod. 끝난 Pod 는 IP 를 새 Pod 에 넘겨줄 수 있어
-   * 뺀다.
+   * 뺀다. 내려가는 중인 Pod(재시작 · 배포로 바뀐 옛 Pod)도 뺀다.
    */
   static PodLookup of(KubernetesClient client) {
     return () -> {
@@ -33,6 +33,7 @@ public interface PodLookup {
         return client.pods().inAnyNamespace().withLabel(APP_LABEL).list().getItems().stream()
             .filter(pod ->
                 pod.getStatus() != null
+                    && pod.getMetadata().getDeletionTimestamp() == null
                     && "Running".equals(pod.getStatus().getPhase())
                     && pod.getStatus().getPodIP() != null
                     && httpPort(pod) != null)
@@ -47,6 +48,19 @@ public interface PodLookup {
 
   static String app(Pod pod) {
     return pod.getMetadata().getLabels().get(APP_LABEL);
+  }
+
+  /**
+   * 이 Pod 를 만든 Deployment 이름, Deployment 의 Pod 가 아니면 null. ReplicaSet 이름이 {@code
+   * {deployment}-{pod-template-hash}} 라 k8s 에 더 묻지 않는다.
+   */
+  static String deployment(Pod pod) {
+    var suffix = "-" + pod.getMetadata().getLabels().get("pod-template-hash");
+    return pod.getMetadata().getOwnerReferences().stream()
+        .filter(owner -> "ReplicaSet".equals(owner.getKind()) && owner.getName().endsWith(suffix))
+        .map(owner -> owner.getName().substring(0, owner.getName().length() - suffix.length()))
+        .findFirst()
+        .orElse(null);
   }
 
   /** 이름이 {@code http} 인 containerPort, 없으면 null. */
