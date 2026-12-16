@@ -15,7 +15,7 @@
 	@template._components.ui.rowFilter(table = "#service-summary", label = "서비스 검색", placeholder = "서비스 이름, 빌드 검색")
 	<div class="overflow-x-auto">
 		<table class="table table-sm" aria-label="서비스 현황" id="service-summary">
-			<thead class="whitespace-nowrap"><tr><th>서비스</th><th class="text-right">인스턴스</th><th>상태</th><th>빌드</th><th title="가장 최근에 뜬 인스턴스가 떠 있는 시간">가장 최근 시작</th><th>refresh</th><th title="새 Pod 를 먼저 띄우고 준비되면 옛 Pod 를 내립니다(kubectl rollout restart 와 같음)">재시작</th></tr></thead>
+			<thead class="whitespace-nowrap"><tr><th>서비스</th><th class="text-right">인스턴스</th><th>상태</th><th>빌드</th><th title="가장 최근에 뜬 인스턴스가 떠 있는 시간">최근 시작</th><th>refresh</th><th title="새 Pod 를 먼저 띄우고 준비되면 옛 Pod 를 내립니다(kubectl rollout restart 와 같음)">재시작</th></tr></thead>
 			<tbody>
 			@for(var summary : summaries)
 				!{var podUrl = "/refresh?" + String.join("&", summary.keys().stream().map(key -> "instance=" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8)).toList()) + "&read=true";}
@@ -31,7 +31,7 @@
 					<td class="align-top whitespace-nowrap">
 						@if(summary.pending() > 0)<span class="badge badge-sm badge-warning"><span>바뀔 값 있음 ${summary.pending()}곳</span></span>@endif
 						@if(summary.unknown() > 0)<span class="hint" title="설정이나 config server 를 읽지 못한 인스턴스">확인 못 함 ${summary.unknown()}곳</span>@endif
-						@if(summary.noConfigServer() == summary.keys().size())<span class="hint" title="refresh 해도 config server 값은 들어오지 않습니다">config server 안 씀</span>
+						@if(summary.noConfigServer() == summary.keys().size())<span class="hint" title="config server 를 쓰지 않는 서비스라 refresh 해도 config server 값은 들어오지 않습니다">안 씀</span>
 						@elseif(summary.pending() == 0 && summary.unknown() == 0)<span class="hint">최신</span>@endif
 					</td>
 					<td class="align-top">
