@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,8 @@ class PreviewServiceTests {
   private HttpServer runner;
 
   private final List<String> requests = new CopyOnWriteArrayList<>();
+
+  private final AtomicInteger metadataReads = new AtomicInteger();
 
   private PreviewService service;
 
@@ -80,6 +83,7 @@ class PreviewServiceTests {
     runner.createContext(
         "/metadata",
         exchange -> {
+          metadataReads.incrementAndGet();
           var body =
               "[{\"name\":\"bluesky-boot.core.module-names\",\"type\":\"x\",\"description\":null,\"values\":[]}]"
                   .getBytes(StandardCharsets.UTF_8);
@@ -126,18 +130,14 @@ class PreviewServiceTests {
   @Test
   void runnersRankByVersionNumberAndPutUnreadableLast() throws Exception {
     var newer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    newer.createContext(
-        "/actuator/env/preview.bluesky-boot-version",
-        exchange -> {
-          var body = "{\"property\":{\"value\":\"9.10.0\"}}".getBytes(StandardCharsets.UTF_8);
-          exchange.getResponseHeaders().add("Content-Type", "application/json");
-          exchange.sendResponseHeaders(200, body.length);
-          exchange.getResponseBody().write(body);
-          exchange.close();
-        });
+    var candidate = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var versionPath = "/actuator/env/preview.bluesky-boot-version";
+    json(newer, versionPath, "{\"property\":{\"value\":\"9.10.0\"}}");
+    json(candidate, versionPath, "{\"property\":{\"value\":\"9.10.0-RC1\"}}");
     // a pod that is Running but whose app is not up yet: the version cannot be read
     var starting = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     newer.start();
+    candidate.start();
     starting.start();
     try {
       var runners =
@@ -159,6 +159,12 @@ class PreviewServiceTests {
                               runner.getAddress().getPort(),
                               true),
                           RefreshServiceTests.pod(
+                              "bluesky-boot-preview-d",
+                              "candidate",
+                              "127.0.0.1",
+                              candidate.getAddress().getPort(),
+                              true),
+                          RefreshServiceTests.pod(
                               "bluesky-boot-preview-c",
                               "new",
                               "127.0.0.1",
@@ -170,11 +176,12 @@ class PreviewServiceTests {
               .runners();
 
       assertThat(runners)
-          .as("버전은 숫자로 견주고(9.10.0 > 9.9.9), 버전을 못 읽은 Runner 는 맨 뒤라 기본으로 고르지 않는다")
+          .as("9.10.0 > 9.10.0-RC1 > 9.9.9, 버전을 못 읽은 Runner 는 맨 뒤라 기본으로 고르지 않는다")
           .extracting(PreviewService.Runner::instanceId)
-          .containsExactly("new", "old", "starting");
+          .containsExactly("new", "candidate", "old", "starting");
     } finally {
       newer.stop(0);
+      candidate.stop(0);
       starting.stop(0);
     }
   }
@@ -193,6 +200,33 @@ class PreviewServiceTests {
         .isEqualTo(
             "bluesky-boot.core.module-names=board\nbluesky-boot.core.module-names[0]=blog\n");
     assertThat(loaded.profiles()).isEqualTo("k8sdev");
+  }
+
+  /** 화면이 열리며 서비스마다 부르므로, 요청 하나가 Runner 를 여러 번 읽으면 서비스 수만큼 불어난다. */
+  @Test
+  void moduleServiceReadsRunnerMetadataOnce() {
+    json(
+        runner,
+        "/actuator/env",
+        """
+        {"propertySources": [{"name": "app", "properties": {
+          "bluesky-boot.core.module-names": {"value": "board"},
+          "bluesky-boot.connection-info.url": {"value": "other library"}
+        }}]}
+        """);
+    var pod =
+        RefreshServiceTests.pod(
+            "my-service", "my-1", "127.0.0.1", runner.getAddress().getPort(), true);
+    var refreshService = new RefreshService(() -> List.of(pod), "", "http://127.0.0.1:1");
+
+    var loaded =
+        new ModuleController(service, refreshService, editService)
+            .service("my-service", null, null);
+
+    assertThat(loaded.error()).isNull();
+    assertThat(loaded.text()).isEqualTo("bluesky-boot.core.module-names=board\n");
+    assertThat(loaded.original()).isEqualTo(loaded.text());
+    assertThat(metadataReads).hasValue(1);
   }
 
   @Test
@@ -295,6 +329,18 @@ class PreviewServiceTests {
             "");
 
     assertThat(none.preview(APP_K8S, null, Map.of())).isNull();
+  }
+
+  private static void json(HttpServer server, String path, String json) {
+    server.createContext(
+        path,
+        exchange -> {
+          var body = json.getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
   }
 
   private void live(String application, String profile, String key, String value) {

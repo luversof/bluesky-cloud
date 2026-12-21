@@ -1,5 +1,6 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.lang.module.ModuleDescriptor.Version;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -191,26 +192,19 @@ public class PreviewService {
     return found.stream()
         .map(runner -> new Runner(runner.getKey(), runner.getValue(), version(runner.getValue())))
         .sorted(
-            Comparator.comparing((Runner runner) -> runner.version().equals("?"))
-                .thenComparing(Runner::version, (a, b) -> compareVersions(b, a)))
+            Comparator.comparing(
+                PreviewService::order,
+                Comparator.nullsFirst(Comparator.<Version>naturalOrder()).reversed()))
         .toList();
   }
 
-  /** 숫자 자리끼리 견준다(4.10 &gt; 4.9). 숫자 뒤 글자(-SNAPSHOT 등)는 보지 않는다. */
-  static int compareVersions(String a, String b) {
-    var left = a.split("\\D+");
-    var right = b.split("\\D+");
-    for (var i = 0; i < Math.max(left.length, right.length); i++) {
-      var compared = Long.compare(number(left, i), number(right, i));
-      if (compared != 0) {
-        return compared;
-      }
+  /** 견줄 버전(4.10 &gt; 4.9, 4.10 &gt; 4.10-RC1). 버전으로 읽을 수 없으면(? 등) null. */
+  private static Version order(Runner runner) {
+    try {
+      return Version.parse(runner.version());
+    } catch (IllegalArgumentException exception) {
+      return null;
     }
-    return 0;
-  }
-
-  private static long number(String[] parts, int index) {
-    return index < parts.length && !parts[index].isEmpty() ? Long.parseLong(parts[index]) : 0;
   }
 
   /** Runner 가 올린 bluesky-boot 버전({@code preview.bluesky-boot-version}). 못 읽으면 ?. */

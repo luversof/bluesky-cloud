@@ -470,8 +470,8 @@ public class ModuleController {
                           choice.application(), choice.displayName(), choice.equals(selected)))
                   .toList();
       return new Loaded(
-          text(values.withDrafts(), runner),
-          text(values.now(), runner),
+          ConfigEditService.lines(values.withDrafts()),
+          ConfigEditService.lines(values.now()),
           String.join(",", environment.profiles()),
           targets,
           note,
@@ -496,16 +496,13 @@ public class ModuleController {
     try {
       var merged = previewService.merged(target, editService.live(target));
       return new Loaded(
-          text(merged, runner),
+          ConfigEditService.lines(live(merged, moduleKey(runner))),
           null,
           target.profile() == null ? "" : target.profile(),
           List.of(),
           null,
           null,
-          new TreeMap<>(merged)
-              .entrySet().stream()
-                  .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
-                  .collect(Collectors.joining()),
+          ConfigEditService.lines(merged),
           List.of(),
           null,
           null);
@@ -567,21 +564,9 @@ public class ModuleController {
   }
 
   /**
-   * bluesky-boot 의 설정만 {@code key=value} 한 줄씩. connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 Runner 의
-   * metadata 에 없는 갈래라 빠진다(metadata 를 못 읽으면 {@code bluesky-boot.*} 전부).
-   */
-  private String text(Map<String, String> values, String runner) {
-    var isModule = moduleKey(runner);
-    return new TreeMap<>(values)
-        .entrySet().stream()
-            .filter(entry -> isModule.test(entry.getKey()))
-            .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
-            .collect(Collectors.joining());
-  }
-
-  /**
    * Pod 모듈 편집이 다루는 키: Runner 의 metadata 에 있는 bluesky-boot 갈래(metadata 를 못 읽으면 {@code
-   * bluesky-boot.*} 전부).
+   * bluesky-boot.*} 전부). connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 metadata 에 없는 갈래라 빠진다. 부를 때마다
+   * Runner 를 찾고 metadata 를 읽으니 요청마다 한 번만 부른다.
    */
   private java.util.function.Predicate<String> moduleKey(String runner) {
     var branches =

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -93,12 +94,14 @@ public class ConfigEditService {
    * <p>shortcut: 줄바꿈이 든 값은 한 줄로 못 담아 그대로 두면 다음 저장 때 잘린다. 그런 값이 생기면 이스케이프를 넣는다.
    */
   public String text(ConfigTarget target) {
+    return lines(afterPublish(target));
+  }
+
+  /** 편집기 글: {@code key=value} 한 줄씩, 키 순. {@link #parse} 가 되읽는다. */
+  static String lines(Map<String, String> values) {
     var text = new StringBuilder();
-    for (var entry : entries(target)) {
-      if (entry.change() != Change.DELETED) {
-        text.append(entry.key()).append('=').append(entry.newValue()).append('\n');
-      }
-    }
+    new TreeMap<>(values)
+        .forEach((key, value) -> text.append(key).append('=').append(value).append('\n'));
     return text.toString();
   }
 

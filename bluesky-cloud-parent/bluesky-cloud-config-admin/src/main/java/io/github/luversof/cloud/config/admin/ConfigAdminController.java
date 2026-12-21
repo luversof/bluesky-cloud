@@ -499,12 +499,7 @@ public class ConfigAdminController {
     model.addAttribute("target", target);
     model.addAttribute("text", text);
     // 편집기가 이 운영 값과 다른 줄(새로 쓰거나 고친 줄)을 칠한다(js/editor-lines.js)
-    model.addAttribute(
-        "original",
-        new java.util.TreeMap<>(service.live(target))
-            .entrySet().stream()
-                .map(entry -> entry.getKey() + "=" + entry.getValue() + "\n")
-                .collect(java.util.stream.Collectors.joining()));
+    model.addAttribute("original", ConfigEditService.lines(service.live(target)));
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("configServerUrl", configServerUrl);
