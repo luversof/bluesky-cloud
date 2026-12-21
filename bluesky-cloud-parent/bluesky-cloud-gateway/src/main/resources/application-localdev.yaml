@@ -2,10 +2,6 @@ spring:
   cloud:
     gateway:
       server.webflux.routes:
-      - id: bluesky-api-blog
-        uri: https://blog.api.bluesky.local
-        predicates:
-        - Host=blog.api.bluesky.local
       - id: bluesky-api-board
         uri: https://board.api.bluesky.local
         predicates:

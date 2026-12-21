@@ -29,10 +29,6 @@ spring:
             factor: 2
             basedOnPreviousValue: false
       server.webflux.routes:
-      - id: bluesky-api-blog
-        uri: lb://bluesky-api-blog-service
-        predicates:
-        - Host=blog.api.bluesky.local
       - id: bluesky-api-board
         uri: lb://bluesky-api-board-service
         predicates:
