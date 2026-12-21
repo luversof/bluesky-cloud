@@ -176,7 +176,7 @@ public class PreviewService {
     this.restClient = RestClient.builder().requestFactory(factory).build();
   }
 
-  /** 버전 높은 순. */
+  /** 버전 높은 순. 버전을 못 읽은 Runner(아직 뜨는 중인 Pod 등)는 맨 뒤라 기본으로 고르지 않는다. */
   public List<Runner> runners() {
     var found =
         runnerUrl.isEmpty()
@@ -190,8 +190,27 @@ public class PreviewService {
             : List.of(Map.entry("local", runnerUrl));
     return found.stream()
         .map(runner -> new Runner(runner.getKey(), runner.getValue(), version(runner.getValue())))
-        .sorted(Comparator.comparing(Runner::version, Comparator.reverseOrder()))
+        .sorted(
+            Comparator.comparing((Runner runner) -> runner.version().equals("?"))
+                .thenComparing(Runner::version, (a, b) -> compareVersions(b, a)))
         .toList();
+  }
+
+  /** 숫자 자리끼리 견준다(4.10 &gt; 4.9). 숫자 뒤 글자(-SNAPSHOT 등)는 보지 않는다. */
+  static int compareVersions(String a, String b) {
+    var left = a.split("\\D+");
+    var right = b.split("\\D+");
+    for (var i = 0; i < Math.max(left.length, right.length); i++) {
+      var compared = Long.compare(number(left, i), number(right, i));
+      if (compared != 0) {
+        return compared;
+      }
+    }
+    return 0;
+  }
+
+  private static long number(String[] parts, int index) {
+    return index < parts.length && !parts[index].isEmpty() ? Long.parseLong(parts[index]) : 0;
   }
 
   /** Runner 가 올린 bluesky-boot 버전({@code preview.bluesky-boot-version}). 못 읽으면 ?. */

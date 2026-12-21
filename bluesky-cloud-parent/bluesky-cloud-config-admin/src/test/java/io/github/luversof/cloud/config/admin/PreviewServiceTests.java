@@ -124,6 +124,62 @@ class PreviewServiceTests {
   }
 
   @Test
+  void runnersRankByVersionNumberAndPutUnreadableLast() throws Exception {
+    var newer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    newer.createContext(
+        "/actuator/env/preview.bluesky-boot-version",
+        exchange -> {
+          var body = "{\"property\":{\"value\":\"9.10.0\"}}".getBytes(StandardCharsets.UTF_8);
+          exchange.getResponseHeaders().add("Content-Type", "application/json");
+          exchange.sendResponseHeaders(200, body.length);
+          exchange.getResponseBody().write(body);
+          exchange.close();
+        });
+    // a pod that is Running but whose app is not up yet: the version cannot be read
+    var starting = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    newer.start();
+    starting.start();
+    try {
+      var runners =
+          new PreviewService(
+                  editService,
+                  new BundleService(jdbc),
+                  () ->
+                      List.of(
+                          RefreshServiceTests.pod(
+                              "bluesky-boot-preview-a",
+                              "starting",
+                              "127.0.0.1",
+                              starting.getAddress().getPort(),
+                              true),
+                          RefreshServiceTests.pod(
+                              "bluesky-boot-preview-b",
+                              "old",
+                              "127.0.0.1",
+                              runner.getAddress().getPort(),
+                              true),
+                          RefreshServiceTests.pod(
+                              "bluesky-boot-preview-c",
+                              "new",
+                              "127.0.0.1",
+                              newer.getAddress().getPort(),
+                              true)),
+                  JsonMapper.builder().build(),
+                  "bluesky-boot-preview",
+                  "")
+              .runners();
+
+      assertThat(runners)
+          .as("버전은 숫자로 견주고(9.10.0 > 9.9.9), 버전을 못 읽은 Runner 는 맨 뒤라 기본으로 고르지 않는다")
+          .extracting(PreviewService.Runner::instanceId)
+          .containsExactly("new", "old", "starting");
+    } finally {
+      newer.stop(0);
+      starting.stop(0);
+    }
+  }
+
+  @Test
   void modulePreviewLoadsOnlyTheSettingsBlueskyBootKnows() {
     live("bundle-a", null, "bluesky-boot.core.module-names", "board");
     live("my-app", "k8sdev", "bluesky-boot.core.module-names[0]", "blog");
