@@ -34,15 +34,20 @@ window.editorLines = (textarea, { gutter = false } = {}) => {
 	textarea.addEventListener("scroll", sync);
 
 	let original = textarea.dataset.original ?? textarea.value;
+	// ConfigEditService.parse 와 같은 규칙으로 견준다: 키 앞뒤 · 값 앞 공백은 지우고 값 끝 공백은 둔다(서버는 끝 공백도 바뀐 값으로 담는다)
+	const normal = (line) => {
+		const at = line.indexOf("=");
+		return at < 0 ? line.trim() : `${line.slice(0, at).trim()}=${line.slice(at + 1).trimStart()}`;
+	};
 	// 원래 글에 있는 줄은 그 수만큼만 '그대로' 로 친다(같은 줄을 하나 더 쓰면 그 줄은 새 줄)
 	const editedLines = (lines) => {
 		const left = new Map();
 		for (const line of original.split("\n")) {
-			const text = line.trim();
+			const text = normal(line);
 			if (text) left.set(text, (left.get(text) ?? 0) + 1);
 		}
 		return lines.map((line) => {
-			const text = line.trim();
+			const text = normal(line);
 			if (!text || text.startsWith("#")) return false;
 			const count = left.get(text) ?? 0;
 			if (count > 0) left.set(text, count - 1);

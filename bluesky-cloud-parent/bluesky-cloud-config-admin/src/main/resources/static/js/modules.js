@@ -203,14 +203,15 @@ document.addEventListener("DOMContentLoaded", () => {
 	let loadedValues = new Map();
 	// 초안 위치 번호: 우선순위 높은 곳이 1
 	let originNumbers = new Map();
-	// key=value 줄만(주석 · 빈 줄 빼고) 키 → 값
+	// key=value 줄만(주석 · 빈 줄 빼고) 키 → 값. 값은 서버(ConfigEditService.parse)처럼 앞 공백만 지운다 - 끝 공백도 바뀐 값이다
+	const valueOf = (line) => line.slice(line.indexOf("=") + 1).trimStart();
 	const entries = (text) =>
 		new Map(
 			text
 				.split("\n")
-				.map((line) => line.trim())
+				.map((line) => line.trimStart())
 				.filter((line) => line.includes("=") && !line.startsWith("#") && !line.startsWith("!"))
-				.map((line) => [line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim()]),
+				.map((line) => [line.slice(0, line.indexOf("=")).trim(), valueOf(line)]),
 		);
 	// 줄 앞 표식(아래 범례가 풀이): 여기서 고친 줄은 ✎(담을 곳에 담김), 반영 안 한 초안 줄은 그 초안 위치 번호, 앞선 출처가 쥔 키는 ! 를 붙인다
 	const draftTag = (key, value) => {
@@ -221,7 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 	lines.paint((line) => {
 		if (line.trimStart().startsWith("#") || !line.includes("=")) return null;
-		const tag = draftTag(line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim());
+		const tag = draftTag(line.slice(0, line.indexOf("=")).trim(), valueOf(line));
 		return tag ? { className: "", tag } : null;
 	});
 	const legend = form.querySelector("[data-module-draft-legend]");
