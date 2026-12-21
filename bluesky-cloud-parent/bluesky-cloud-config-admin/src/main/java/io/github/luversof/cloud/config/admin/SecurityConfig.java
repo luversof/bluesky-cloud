@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 /**
  * GitHub 로그인 + 허용 목록. 로그인했어도 {@code config-admin.allowed-github-logins} 에 없는 계정은 403.
  *
- * <p>설정을 바꾸고 복호화까지 하는 화면이라 정적 파일 · health 말고는 전부 막는다(actuator 포함).
+ * <p>설정을 바꾸고 복호화까지 하는 화면이라 정적 파일 · health · 지표(prometheus) 말고는 전부 막는다(다른 actuator 포함).
  */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
@@ -39,7 +39,7 @@ public class SecurityConfig {
     var allowedLogins = Set.copyOf(allowed);
     http.authorizeHttpRequests(requests ->
             requests
-                .requestMatchers("/css/**", "/js/**", "/actuator/health/**")
+                .requestMatchers("/css/**", "/js/**", "/actuator/health/**", "/actuator/prometheus")
                 .permitAll()
                 .anyRequest()
                 .access((authentication, context) ->

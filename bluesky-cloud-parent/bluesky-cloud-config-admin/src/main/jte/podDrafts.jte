@@ -34,7 +34,7 @@
 	</div>`)
 	@if(error == null)
 		@if(targets.isEmpty())
-			@template._components.alert(tone = "success", message = "이 서비스가 받는 초안을 모두 반영했습니다. Pod 가 새 값을 읽게 refresh 하세요.", action = @`<a class="btn btn-sm btn-primary" href="${refreshHref}">@template._components.btnIcon(name = "send")Pod refresh 로</a>`)
+			@template._components.alert(tone = "info", message = "남은 초안이 없습니다. 반영한 값이 있으면 Pod 가 새 값을 읽게 refresh 하세요.", action = @`<a class="btn btn-sm btn-primary" href="${refreshHref}">@template._components.btnIcon(name = "send")Pod refresh 로</a>`)
 		@else
 			<p class="hint">남은 초안을 모두 반영한 뒤 <a class="link" href="${refreshHref}">Pod refresh</a> 로 넘어갑니다. 반영하지 않은 초안은 refresh 해도 Pod 에 들어가지 않습니다.</p>
 		@endif

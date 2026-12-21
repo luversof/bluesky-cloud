@@ -54,6 +54,12 @@ class PreviewControllerTests {
         .andExpect(jsonPath("$.propertySources").isNotEmpty());
   }
 
+  /** 클러스터의 Prometheus 가 지표를 읽는다. */
+  @Test
+  void prometheusMetricsAreOpen() throws Exception {
+    mvc.perform(get("/actuator/prometheus")).andExpect(status().isOk());
+  }
+
   @Test
   void blueskyRefreshIsOpen() throws Exception {
     mvc.perform(post("/actuator/blueskyRefresh"))

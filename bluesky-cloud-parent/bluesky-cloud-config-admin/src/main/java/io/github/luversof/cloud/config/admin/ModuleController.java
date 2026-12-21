@@ -554,10 +554,6 @@ public class ModuleController {
     return "modulesResult";
   }
 
-  /**
-   * bluesky-boot 의 설정만 {@code key=value} 한 줄씩. connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 Runner 의
-   * metadata 에 없는 갈래라 빠진다(metadata 를 못 읽으면 {@code bluesky-boot.*} 전부).
-   */
   /** 모듈 설정만(키 이름 순). */
   private static TreeMap<String, String> live(
       Map<String, String> values, java.util.function.Predicate<String> isModule) {
@@ -570,6 +566,10 @@ public class ModuleController {
     return result;
   }
 
+  /**
+   * bluesky-boot 의 설정만 {@code key=value} 한 줄씩. connection-info 처럼 같은 접두어를 쓰는 다른 라이브러리 설정은 Runner 의
+   * metadata 에 없는 갈래라 빠진다(metadata 를 못 읽으면 {@code bluesky-boot.*} 전부).
+   */
   private String text(Map<String, String> values, String runner) {
     var isModule = moduleKey(runner);
     return new TreeMap<>(values)

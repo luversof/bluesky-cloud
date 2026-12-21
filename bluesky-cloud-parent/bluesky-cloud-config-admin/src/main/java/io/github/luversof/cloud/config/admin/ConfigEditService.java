@@ -114,8 +114,8 @@ public class ConfigEditService {
 
   /**
    * Pod 모듈 편집: 서비스가 실제로 쓰는 값(live, 앱 jar · 공통 설정 포함)에서 시작해 고친 글을 그 서비스 전용 대상(target)의 초안으로 둔다. 대상에는
-   * live 와 다른 줄과 이미 대상에 있던 줄만 넣는다(나머지는 원래 출처의 값을 그대로 받는다). 글에서 지운 줄은 대상에서 빼서 원래 출처의 값으로 돌아간다. 모듈
-   * 설정이 아닌 대상의 키는 그대로 둔다.
+   * live 와 다른 줄만 넣고, 같은 줄은 대상에 있던 값을 그대로 둔다(없던 줄은 원래 출처의 값을 그대로 받는다). 글에서 지운 줄은 대상에서 빼서 원래 출처의 값으로
+   * 돌아간다. 모듈 설정이 아닌 대상의 키는 그대로 둔다.
    *
    * @throws IllegalArgumentException 글을 읽을 수 없거나, 모듈 설정이 아닌 키가 있거나, 다른 출처에서만 오는 값을 지웠을 때. 초안은 그대로다.
    */
@@ -148,8 +148,11 @@ public class ConfigEditService {
       }
     });
     written.forEach((key, value) -> {
-      if (current.containsKey(key) || !value.equals(live.get(key))) {
+      if (!value.equals(live.get(key))) {
         desired.put(key, value);
+      } else if (current.containsKey(key)) {
+        // 고치지 않은 줄: 화면 값은 앞선 출처의 값 · 푼 암호값 · 치환된 ${...} 일 수 있어 대상의 원래 값을 둔다
+        desired.put(key, current.get(key));
       }
     });
     stage(target, desired);

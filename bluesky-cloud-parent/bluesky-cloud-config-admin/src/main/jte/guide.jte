@@ -49,7 +49,7 @@
 		@template._components.card(title = "6. 비밀값", body = @`
 			<ul>
 				<li><code>{cipher}…</code>: Config Server 가 풀어 평문으로 내려줍니다(옛 방식).</li>
-				<li><code>{text}…</code>: Config Server 는 그대로 내려주고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 편집 화면의 "값 암호화" 로 만듭니다. 앱과 이 화면이 같은 <code>BLUESKY_BOOT_CRYPTO_PASSWORD</code> · <code>SALT</code> 를 써야 풉니다.</li>
+				<li><code>{text}…</code>: Config Server 는 그대로 내려주고 앱의 bluesky-boot-crypto 가 풉니다. 새 비밀값은 편집 화면의 "값 암호화" 로 만듭니다. 앱과 이 화면의 <code>BLUESKY_BOOT_CRYPTO_CONFIG</code> 가 같은 키 설정을 가리켜야 풉니다.</li>
 				<li>편집 글에는 늘 암호문을 둡니다. "복호화해서 보기" 는 화면에서만 풀어 보입니다.</li>
 			</ul>
 		`)

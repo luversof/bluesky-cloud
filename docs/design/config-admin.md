@@ -35,7 +35,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - `{cipher}` 값은 지금처럼 Config Server 가 푼다(`encrypt.keyStore` 설정 → 응답은 평문).
 - 새 방향(2026-12-10): 비밀값은 bluesky-boot-crypto 형식(`{text}…`)으로 저장한다. Config Server 는 `{cipher}` 만 풀므로 이 값은 그대로 내려가고, 앱의 bluesky-boot-crypto(`DecryptEnvironmentPostProcessor`)가 푼다. 이미 connection-info 계정이 이 형식이다.
   - Config Admin 의 "복호화해서 보기" 는 두 형식을 모두 풀고, 편집 화면 "값 암호화" 가 평문을 `{text}` 값으로 만든다(평문은 저장하지 않는다).
-  - 키는 `BLUESKY_BOOT_CRYPTO_PASSWORD` · `BLUESKY_BOOT_CRYPTO_SALT`(JVM 속성 `bluesky-boot.crypto.password` · `.salt`). Environment 보다 먼저 읽으므로 config server 로 줄 수 없다. 주지 않으면 공개된 기본값이라 가리기일 뿐 암호화가 아니다.
+  - 키는 환경변수 `BLUESKY_BOOT_CRYPTO_CONFIG`(JVM 속성 `bluesky-boot.crypto.config`)가 가리키는 설정에 둔다. Environment 보다 먼저 읽으므로 config server 로 줄 수 없다. 코드에 기본 키가 없어, 주지 않으면 암호화도 복호화도 실패한다.
 
 ## 2. Bundle
 
