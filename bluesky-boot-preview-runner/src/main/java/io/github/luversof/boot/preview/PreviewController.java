@@ -69,8 +69,8 @@ public class PreviewController {
   private static final Set<String> NOT_SETTINGS = Set.of("beanName", "parent", "modules", "groups");
 
   /**
-   * 앱처럼 auto-configuration 전부(조건 평가 포함). Spring Cloud 것과 bluesky 의 refresh endpoint 는 뺀다 - 미리보기가
-   * Eureka 에 등록되면 안 되고, refresh 는 계산과 상관없다.
+   * 앱처럼 auto-configuration 전부(조건 평가 포함). Spring Cloud 것과 bluesky 의 refresh endpoint 는 뺀다 - refresh
+   * 는 계산과 상관없다.
    */
   @EnableAutoConfiguration
   static class PreviewApplication {}

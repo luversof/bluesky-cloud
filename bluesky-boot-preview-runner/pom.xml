@@ -54,10 +54,10 @@
 			<groupId>org.assertj</groupId>
 			<artifactId>assertj-core</artifactId>
 		</dependency>
-		<!-- registers as bluesky-boot-preview so Config Admin finds it (k8sdev profile only) -->
+		<!-- ContextRefresher, for BlueskyRefreshEndpoint -->
 		<dependency>
 			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+			<artifactId>spring-cloud-context</artifactId>
 		</dependency>
 
 		<dependency>
