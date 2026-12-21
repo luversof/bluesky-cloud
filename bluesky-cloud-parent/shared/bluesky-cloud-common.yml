@@ -1,0 +1,79 @@
+# Common settings of every bluesky-cloud module, packed into each jar (bluesky-cloud-parent/pom.xml).
+# Not read from GitHub at startup: a pod must restart even when GitHub is unreachable.
+management:
+  info:
+    env:
+      enabled: true
+    java:
+      enabled: true
+    os:
+      enabled: true
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    env:
+      show-values: always
+    configprops.show-values: always
+  endpoints.web.exposure.include: '*'
+  tracing:
+    export.enabled: true
+    sampling.probability: 0.1
+
+logging:
+  pattern.correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+  include-application-name: false
+
+---
+spring:
+  config.activate.on-profile: localdev | opdev
+  cloud:
+    config:
+      uri: http://config.cloud.bluesky.local/
+  boot:
+    admin:
+      client:
+        enabled: false
+        url: http://admin.cloud.bluesky.local/
+eureka:
+  client:
+    registerWithEureka: false
+    serviceUrl:
+      defaultZone: http://eureka1.cloud.bluesky.local/eureka/
+
+management.opentelemetry:
+  tracing.export.otlp.endpoint: http://opentelemetry-collector.bluesky.local/v1/traces
+  logging.export.otlp.endpoint: http://opentelemetry-collector.bluesky.local/v1/logs
+
+---
+spring:
+  config.activate.on-profile: k8sdev
+  cloud:
+    config:
+      uri: http://bluesky-cloud-config-server-service.default.svc.cluster.local:30101
+    kubernetes:
+      loadbalancer:
+        mode: SERVICE
+      discovery:
+        all-namespaces: true
+        service-labels:
+          spring-boot: true
+  boot:
+    admin:
+      client:
+        url: http://bluesky-cloud-admin-server-service.default.svc.cluster.local:30102
+        instance:
+          name: ${spring.application.name}-service
+          service-host-type: ip
+eureka:
+  instance:
+    prefer-ip-address: true
+    appname: ${spring.application.name}-service
+  client:
+    service-url:
+      defaultZone: http://bluesky-cloud-netflix-eureka-server-1-service.default.svc.cluster.local:30100/eureka/,http://bluesky-cloud-netflix-eureka-server-2-service.default.svc.cluster.local:30100/eureka/
+
+management.opentelemetry:
+  tracing.export.otlp.endpoint: http://opentelemetry-collector-service.opensource.svc.cluster.local:4318/v1/traces
+  logging.export.otlp.endpoint: http://opentelemetry-collector-service.opensource.svc.cluster.local:4318/v1/logs
