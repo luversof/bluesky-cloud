@@ -20,3 +20,6 @@ jobs:
         distribution: 'microsoft'
     - name: Build with Maven
       run: mvn -B -U package --file bluesky-cloud-parent/pom.xml
+    # Outside the parent (docs/adr/0002), and the image build skips tests: this is the only place they run
+    - name: Build Preview Runner with Maven
+      run: mvn -B -U package --file bluesky-boot-preview-runner/pom.xml
