@@ -17,7 +17,7 @@ import io.github.luversof.boot.security.crypto.factory.TextEncryptorFactories;
  * <ul>
  *   <li>{@code {cipher}...}: Config Server 가 keystore 로 풀어 평문으로 내려준다(옛 방식).
  *   <li>{@code {text}...} 등 bluesky-boot-crypto 형식: Config Server 는 그대로 내려주고 앱이 푼다. 키는 {@code
- *       BLUESKY_BOOT_CRYPTO_PASSWORD} · {@code _SALT}(앱과 같아야 한다).
+ *       BLUESKY_BOOT_CRYPTO_CONFIG} 가 가리키는 설정에 있다(앱과 같아야 한다).
  * </ul>
  */
 @Service

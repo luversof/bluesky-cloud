@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -52,10 +51,8 @@ class ConnectionRetryTest {
           exchange.close();
         });
     alive.start();
-    int deadPort;
-    try (var socket = new ServerSocket(0, 1, loopback)) {
-      deadPort = socket.getLocalPort();
-    }
+    // 임시 포트 범위 밖이라야 한다: 닫은 임시 포트는 gateway 자신의 연결이 다시 받아 자기 요청이 되돌아올 수 있다
+    int deadPort = 1;
     int alivePort = alive.getAddress().getPort();
 
     try (var context =

@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
@@ -77,7 +79,11 @@ class ConfigEditServiceTests {
         "bluesky-boot.web.domain.modules.x.web=https://a.example.com\n"
             + "bluesky-boot.locale.default-locale=ko\n"
             + "bluesky-boot.core.module-names=x\n",
-        live,
+        // 다시 불러온 값에는 앞에서 담은 초안이 얹혀 있다
+        java.util.Map.of(
+            "bluesky-boot.core.module-names", "x,y",
+            "bluesky-boot.web.domain.modules.x.web", "https://a.example.com",
+            "bluesky-boot.locale.default-locale", "ko"),
         isModule);
     assertThat(service.text(PROJECT))
         .isEqualTo(
@@ -95,6 +101,24 @@ class ConfigEditServiceTests {
                 live,
                 isModule))
         .hasMessageContaining("모듈 설정만");
+  }
+
+  /** 서비스가 쓰는 값이 대상에 적힌 글과 다를 때: 앞선 출처가 이긴 값, 푼 암호값, 치환된 자리표시자. */
+  @ParameterizedTest
+  @CsvSource({"mine,from-env", "{text}0a1b,plain", "${HOST}/x,resolved/x"})
+  void stageOverridesLeavesUntouchedLinesAsStored(String stored, String used) {
+    service.stageText(PROJECT, "bluesky-boot.a.key=" + stored + "\n");
+    service.publish(PROJECT, "tester");
+
+    service.stageOverrides(
+        PROJECT,
+        "bluesky-boot.a.key=" + used + "\nbluesky-boot.b.key=2\n",
+        java.util.Map.of("bluesky-boot.a.key", used, "bluesky-boot.b.key", "1"),
+        key -> true);
+
+    assertThat(service.changes(PROJECT))
+        .extracting(PropertyEntry::key)
+        .containsExactly("bluesky-boot.b.key");
   }
 
   @Test
