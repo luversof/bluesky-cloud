@@ -558,6 +558,14 @@ class ConfigAdminWebTests {
         .andExpect(status().isOk());
   }
 
+  /** 클러스터의 Prometheus 는 로그인하지 않고 지표를 읽는다. */
+  @Test
+  void prometheusReadsMetricsWithoutLogin() throws Exception {
+    mvc.perform(get("/actuator/prometheus"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("jvm_memory_used_bytes")));
+  }
+
   @Test
   void refreshGoesOnlyToTheCheckedInstances() throws Exception {
     mvc.perform(
