@@ -13,8 +13,6 @@
 	body { background-color: var(--color-base-100); color: var(--color-base-content); }
 	html[data-theme="dark"] body { background-color: var(--color-base-200); }
 	:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
-	/* dynamiccrud2 main.css 와 같은 줄바꿈: 한글은 어절 단위, 표 안은 그대로 */
-	:where(p, h1, h2, h3, li, label, .btn, .badge):not(:where(table *)) { word-break: keep-all; overflow-wrap: anywhere; }
 }
 
 /* 이 앱에만 있는 것 */
