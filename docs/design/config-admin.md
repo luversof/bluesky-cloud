@@ -18,7 +18,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 테이블: 운영 값 `config_property`(Config Server 가 읽는다), 초안 `config_property_draft`, 반영 이력 `config_property_history`. 이름은 소문자 snake_case, 키 · 값 컬럼은 `property_key` · `property_value`(H2 예약어 `KEY` · `VALUE` 를 피한다).
   - 2026-12-09 옛 `"PROPERTIES"`(대문자 · 따옴표)에서 이름을 바꿨다. 아직 옛 SQL 로 도는 Config Server 를 위해 같은 이름의 view `"PROPERTIES"` 를 남겨 두었다 - 새 Config Server 가 k8s 에 배포되면 `DROP VIEW "PROPERTIES";` 로 지운다.
 - 편집은 초안으로 저장한다. 반영 전에 바뀐 설정(diff)을 보여 주고 반영할지 묻는다. 반영할 때 이력을 남긴다.
-- 편집 화면은 대상의 전체 설정을 `key=value` 한 줄씩 textarea 하나로 고친다. 줄을 지우면 삭제다. 제출하면 운영 값과 다른 키만 초안에 남기고 바뀐 점 화면으로 간다. `{cipher}` · 역슬래시는 그대로 둔다(properties 이스케이프를 쓰지 않는다).
+- 편집 화면은 대상의 전체 설정을 `key=value` 한 줄씩 textarea 하나로 고친다. 줄을 지우면 삭제다. 제출하면 운영 값과 다른 키만 초안에 남기고 바뀐 점 화면으로 간다. 화면을 연 뒤 운영 값 · 초안이 바뀌었으면 고치지 않은 줄까지 되돌리게 되므로 거절한다(열 때 준 글의 지문 `opened` 로 견준다, Pod 모듈 편집도 같다). `{cipher}` · 역슬래시는 그대로 둔다(properties 이스케이프를 쓰지 않는다).
 - 편집 화면 구성(2026-12-10):
   - 제목 `[application ▾] / [profile ▾] / [label ▾]` 이 곧 대상 고르기다. application 셀렉트는 공통 설정 · Bundle · Application 으로 묶는다. 셋 다 맨 아래 "+ 새 …" 를 고르면 이름 입력 대화상자(영문 · 숫자 · `._-`, 이미 있는 이름은 알린다)로 받아 연다(키를 저장하기 전엔 DB 에 없다). profile · label 옵션에는 그 대상의 키 수 · 초안 수를 붙인다.
   - 그 아래 위가 우선인 순서로(2026-12-14, 가이드 우선순위 표 · Pod refresh 설정 조회와 같게) 편집 대상 카드를 맨 위에, 그 밑에 대상 밑에 깔리는 출처(`PreviewService.layers` 를 거꾸로)를 접고 펼치는 읽기 전용 목록으로 보인다. 위 출처나 편집 중인 글이 덮은 줄은 지우고 "가려짐 ← 출처" 를 단다. textarea 에서 아래 값을 덮는 줄은 색과 출처를 단다.

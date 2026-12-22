@@ -29,6 +29,7 @@ public class ModuleController {
    * 불러온 설정. error 가 있으면 나머지는 비어 있다.
    *
    * @param text 편집기 글: 서비스는 지금 값에 받는 출처의 반영 안 한 초안을 모두 얹은 값
+   * @param opened text 의 지문. 초안에 담을 때 그대로 돌려보낸다
    * @param original 고친 줄(초록 띠)을 가를 기준: 앱이 지금 쓰는 값. null 이면 text
    * @param targets 초안에 담을 수 있는 곳(서비스가 묻는 application 마다, 우선순위 높은 것부터)과 고른 곳. 담을 수 없으면 빈 목록
    * @param note 담을 수 없는 까닭(서비스일 때만)
@@ -39,6 +40,7 @@ public class ModuleController {
    */
   public record Loaded(
       String text,
+      String opened,
       String original,
       String profiles,
       List<SaveTarget> targets,
@@ -49,7 +51,8 @@ public class ModuleController {
       String draftsHref,
       String error) {
     static Loaded failed(String error) {
-      return new Loaded(null, null, null, List.of(), null, null, null, List.of(), null, error);
+      return new Loaded(
+          null, null, null, null, List.of(), null, null, null, List.of(), null, error);
     }
   }
 
@@ -272,6 +275,7 @@ public class ModuleController {
   public String stage(
       @RequestParam String service,
       @RequestParam String text,
+      @RequestParam(required = false) String opened,
       @RequestParam(required = false) String runner,
       @RequestParam(required = false) String target,
       Model model,
@@ -281,11 +285,14 @@ public class ModuleController {
       var chosen = saveTarget(environment, target);
       var isModule = moduleKey(runner);
       var loaded = podValues(environment, isModule, service).withDrafts();
+      // Runner 가 그 사이 죽으면 편집기에 없던 키까지 모듈 설정으로 쳐 지운 줄로 보이므로 그때도 여기서 막힌다
+      ConfigEditService.checkOpened(ConfigEditService.lines(loaded), opened);
       checkNotShadowed(saveTargets(environment), chosen, text, loaded, editService::afterPublish);
       editService.stageOverrides(chosen, text, loaded, isModule);
     } catch (IllegalArgumentException | IllegalStateException exception) {
       response.setStatus(org.springframework.http.HttpStatus.BAD_REQUEST.value());
       model.addAttribute("saveTarget", target);
+      model.addAttribute("opened", opened);
       return modulesView("service:" + service, text, exception.getMessage(), model);
     }
     return "redirect:" + draftsHref(service);
@@ -461,6 +468,7 @@ public class ModuleController {
         note = exception.getMessage();
       }
       var selected = chosen;
+      var text = ConfigEditService.lines(values.withDrafts());
       var targets =
           selected == null
               ? List.<SaveTarget>of()
@@ -470,7 +478,8 @@ public class ModuleController {
                           choice.application(), choice.displayName(), choice.equals(selected)))
                   .toList();
       return new Loaded(
-          ConfigEditService.lines(values.withDrafts()),
+          text,
+          ConfigEditService.fingerprint(text),
           ConfigEditService.lines(values.now()),
           String.join(",", environment.profiles()),
           targets,
@@ -497,6 +506,7 @@ public class ModuleController {
       var merged = previewService.merged(target, editService.live(target));
       return new Loaded(
           ConfigEditService.lines(live(merged, moduleKey(runner))),
+          null,
           null,
           target.profile() == null ? "" : target.profile(),
           List.of(),

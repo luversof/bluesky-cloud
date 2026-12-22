@@ -48,6 +48,8 @@ class ConfigAdminWebTests {
 
   @Autowired private PreviewService previewService;
 
+  @Autowired private ConfigEditService editService;
+
   @Autowired
   @Qualifier("textEncryptor")
   private TextEncryptor textEncryptor;
@@ -126,6 +128,38 @@ class ConfigAdminWebTests {
     mvc.perform(get("/modules/history").with(ALLOWED))
         .andExpect(content().string(containsString("Pod 모듈 편집 반영 이력")))
         .andExpect(content().string(containsString("반영 이력이 없습니다.")));
+  }
+
+  /** 저장은 글 전체로 초안을 새로 만들어, 연 뒤에 바뀐 값을 알아채지 못하면 고치지 않은 줄까지 되돌린다. */
+  @Test
+  void stageRefusesWhenValuesChangedAfterTheScreenWasOpened() throws Exception {
+    var target = new ConfigTarget("two-tabs", null, null);
+    mvc.perform(stageTo("two-tabs", "a=1\nb=1\n")).andExpect(status().is3xxRedirection());
+    editService.publish(target, "x");
+    var opened = opened("two-tabs");
+    mvc.perform(get("/edit?application=two-tabs").with(ALLOWED))
+        .andExpect(content().string(containsString("name=\"opened\" value=\"" + opened + "\"")));
+    // 다른 탭에서 b 를 바꾸고 c 를 더해 반영했다
+    mvc.perform(stageTo("two-tabs", "a=1\nb=2\nc=3\n")).andExpect(status().is3xxRedirection());
+    editService.publish(target, "x");
+
+    for (var stale : new String[] {opened, ""}) {
+      mvc.perform(
+              post("/stage")
+                  .param("application", "two-tabs")
+                  .param("profile", "")
+                  .param("label", "master")
+                  .param("opened", stale)
+                  .param("text", "a=9\nb=1\n")
+                  .with(ALLOWED)
+                  .with(csrf()))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().string(containsString("화면을 연 뒤 불러온 값이 바뀌어")))
+          .andExpect(content().string(containsString("a=9\nb=1\n</textarea>")))
+          // 다시 눌러도 막히게 처음 지문을 그대로 둔다
+          .andExpect(content().string(containsString("name=\"opened\" value=\"" + stale + "\"")));
+    }
+    assertThat(editService.changes(target)).isEmpty();
   }
 
   @Test
@@ -336,6 +370,7 @@ class ConfigAdminWebTests {
                 .param("application", "shared-one")
                 .param("profile", "")
                 .param("label", "master")
+                .param("opened", opened("shared-one"))
                 .param("text", "bundle.pending=1")
                 .with(ALLOWED)
                 .with(csrf()))
@@ -429,12 +464,19 @@ class ConfigAdminWebTests {
         .containsExactly(app);
   }
 
+  /** 지금 편집 화면을 열면 받는 지문(profile 없음, master). */
+  private String opened(String application) {
+    return ConfigEditService.fingerprint(
+        editService.text(new ConfigTarget(application, null, null)));
+  }
+
   /** 대상(profile 없음, master)에 초안을 둔다. */
-  private static MockHttpServletRequestBuilder stageTo(String application, String text) {
+  private MockHttpServletRequestBuilder stageTo(String application, String text) {
     return post("/stage")
         .param("application", application)
         .param("profile", "")
         .param("label", "master")
+        .param("opened", opened(application))
         .param("text", text)
         .with(ALLOWED)
         .with(csrf());
@@ -730,11 +772,12 @@ class ConfigAdminWebTests {
   }
 
   /** 대상 + 편집한 전체 설정을 보낸다. */
-  private static MockHttpServletRequestBuilder stage(String text) {
+  private MockHttpServletRequestBuilder stage(String text) {
     return post("/stage")
         .param("application", "web-test")
         .param("profile", "")
         .param("label", "master")
+        .param("opened", opened("web-test"))
         .param("text", text);
   }
 

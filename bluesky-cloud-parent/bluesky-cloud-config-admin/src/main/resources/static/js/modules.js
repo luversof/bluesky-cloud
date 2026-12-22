@@ -417,6 +417,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			lines.setOriginal(originalText);
 			if (!keepText) {
 				area.value = loadedText;
+				form.elements.opened.value = loaded.opened ?? "";
 				area.scrollTop = area.scrollLeft = 0;
 			}
 			showAllText(loaded.all);
@@ -526,7 +527,9 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 	runner.addEventListener("change", () => {
 		loadMetadata();
-		preview();
+		// 불러오는 키는 버전이 아는 것뿐이라, 아직 고치지 않았으면 그 버전으로 다시 불러온다
+		if (picked !== "" && area.value === loadedText) load();
+		else preview();
 	});
 
 	// 지금 줄: 줄 앞부터 커서까지

@@ -2,6 +2,7 @@
 @param ConfigTarget target
 @param String text
 @param String original
+@param String opened
 @param String error
 @param int changeCount
 @param java.util.List<String> bundles
@@ -54,7 +55,7 @@
 		<a class="btn btn-sm" href="/history?${target.query()}">@template._components.btnIcon(name = "history")반영 이력</a>
 	`)
 	@if(error != null)
-		@template._components.alert(message = error)
+		@template._components.alert(message = error, action = @`<a class="btn btn-sm" href="/edit?${target.query()}" target="_blank" rel="noopener">지금 값을 새 탭에서 열기</a>`)
 	@endif
 	@if(bundlesSaved)
 		@template._components.alert(message = "Bundle 을 바꿨습니다. 앱이 바로 쓰려면 refresh 를 요청하세요.", tone = "info", action = @`<a class="btn btn-sm" href="/refresh?${target.query()}">@template._components.btnIcon(name = "send")refresh 요청</a>`)
@@ -132,9 +133,11 @@
 			<span class="hint">- 이 화면에서 고치는 출처입니다. 아래 모든 출처보다 우선하며, 아래 값을 덮어쓰는 줄은 색으로 표시합니다.</span>
 			<span class="badge badge-sm badge-primary ml-auto">편집 중</span>
 		</summary>
-		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3">
+		<%-- autocomplete=off: 뒤로 왔을 때 브라우저가 옛 글을 새 지문(opened) 옆에 되살리면 바뀐 값을 알아채지 못한다 --%>
+		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3" autocomplete="off">
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
+			<input type="hidden" name="opened" value="${opened}">
 			<div class="relative">
 				<pre class="config-backdrop" aria-hidden="true" data-target-backdrop></pre>
 				<textarea class="textarea mono w-full leading-relaxed relative" name="text" rows="${Math.min(Math.max(lineCount + 2, 12), 40)}"

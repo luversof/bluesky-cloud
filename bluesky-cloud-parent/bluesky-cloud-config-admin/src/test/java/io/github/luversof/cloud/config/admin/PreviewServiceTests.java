@@ -229,6 +229,61 @@ class PreviewServiceTests {
     assertThat(metadataReads).hasValue(1);
   }
 
+  /** Runner 가 모르는 갈래(connection-info)는 편집기에 없다. 담을 때 Runner 가 죽어 있어도 지운 줄로 보면 안 된다. */
+  @Test
+  void moduleStageRefusesWhenTheRunnerWentAwayAfterLoading() {
+    live("my-app", "k8sdev", "bluesky-boot.core.module-names", "board");
+    live("my-app", "k8sdev", "bluesky-boot.connection-info.url", "db");
+    json(
+        runner,
+        "/actuator/env",
+        """
+        {"activeProfiles": ["k8sdev"], "propertySources": [
+          {"name": "configserver:my-app-k8sdev", "properties": {
+            "bluesky-boot.core.module-names": {"value": "board"},
+            "bluesky-boot.connection-info.url": {"value": "db"}
+          }},
+          {"name": "app", "properties": {"spring.application.name": {"value": "my-app"}}}
+        ]}
+        """);
+    var pod =
+        RefreshServiceTests.pod(
+            "my-service", "my-1", "127.0.0.1", runner.getAddress().getPort(), true);
+    var refreshService = new RefreshService(() -> List.of(pod), "", "http://127.0.0.1:1");
+    var controller = new ModuleController(service, refreshService, editService);
+    var loaded = controller.service("my-service", null, null);
+    assertThat(loaded.text()).isEqualTo("bluesky-boot.core.module-names=board\n");
+    var text = "bluesky-boot.core.module-names=board,blog\n";
+
+    var noRunner =
+        new PreviewService(
+            editService,
+            new BundleService(jdbc),
+            List::of,
+            JsonMapper.builder().build(),
+            "bluesky-boot-preview",
+            "");
+    var model = new org.springframework.ui.ExtendedModelMap();
+    var response = new org.springframework.mock.web.MockHttpServletResponse();
+    var view =
+        new ModuleController(noRunner, refreshService, editService)
+            .stage("my-service", text, loaded.opened(), null, null, model, response);
+    assertThat(response.getStatus()).isEqualTo(400);
+    assertThat(view).isEqualTo("modules");
+    assertThat(model)
+        .containsEntry("text", text)
+        .containsEntry("opened", loaded.opened())
+        .hasEntrySatisfying(
+            "error", error -> assertThat(error).asString().contains("화면을 연 뒤 불러온 값이 바뀌어"));
+    assertThat(editService.changes(APP_K8S)).isEmpty();
+
+    assertThat(controller.stage("my-service", text, loaded.opened(), null, null, model, response))
+        .isEqualTo("redirect:/modules/drafts?service=my-service");
+    assertThat(editService.changes(APP_K8S))
+        .extracting(PropertyEntry::key)
+        .containsExactly("bluesky-boot.core.module-names");
+  }
+
   @Test
   void mergesInConfigServerOrderWithTheDraftInTheTargetsPlace() {
     var merged = service.merged(APP_K8S, Map.of("who.k8s", "draft"));

@@ -8,6 +8,7 @@
 @param List<String> services
 @param List<ConfigTarget> targets
 @param String saveTarget = null
+@param String opened = null
 @param org.springframework.security.web.csrf.CsrfToken csrf
 <%-- Pod 모듈 편집(1 Config Properties 변경의 다른 입구): 떠 있는 서비스가 실제로 쓰는 bluesky-boot 설정(앱 jar · 공통 설정 포함)에 그 서비스가 받는 출처의
      반영 안 한 초안을 모두 얹어 불러와 고치고 모듈 구성을 본다. 저장소가 아니다: 고친 줄은 고른 곳(서비스가 묻는 application 가운데,
@@ -20,10 +21,12 @@
 	`)
 	@template._components.alert(tone = "info", message = "bluesky-boot 모듈 설정(core · web · locale 같은 bluesky-boot 모듈 키)만 고칩니다. connection-info · dev-check 같은 별도 라이브러리 키, DB 연결 · 서버 · 앱 고유 설정은 여기서 고치지 못하니 Config Properties 에서 고치세요.", action = @`<a class="btn btn-sm" href="/">@template._components.btnIcon(name = "edit")Config Properties 로</a>`)
 	@template._components.guide(title = "Config Properties 와 Pod 모듈 편집의 차이", rememberKey = "properties-kinds", content = @`@template._components.propertiesKinds()`)
-	@if(error != null)@template._components.alert(message = error)@endif
-	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage">
+	@if(error != null)@template._components.alert(message = error, action = @`<a class="btn btn-sm" href="/modules?source=${java.net.URLEncoder.encode(source, java.nio.charset.StandardCharsets.UTF_8)}" target="_blank" rel="noopener">지금 값을 새 탭에서 열기</a>`)@endif
+	<%-- autocomplete=off · opened: 편집 화면(edit.jte)과 같은 까닭 --%>
+	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage" autocomplete="off">
 		@template._components.ui.csrf(csrf = csrf)
 		<input type="hidden" name="service" data-module-service>
+		<input type="hidden" name="opened" value="${opened}">
 		<div class="flex flex-wrap items-end gap-3">
 			<label class="flex flex-col gap-1 text-sm"><span>편집 기준 @template._components.help(text = "무엇을 기준으로 고칠지 고릅니다. 떠 있는 Pod 는 그 서비스가 지금 쓰는 값(앱 jar · 공통 설정 포함)에 반영 안 한 초안을 얹어 불러오고, 고친 줄을 초안에 담을 수 있습니다. Config Properties 대상은 그 대상의 값을 보기만 합니다. 직접 쓰기는 빈 편집기에서 계산만 해 봅니다.", label = "편집 기준 도움말")</span>
 				<select class="input input-sm w-80 max-w-full" data-module-source>

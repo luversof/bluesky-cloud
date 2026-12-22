@@ -1,5 +1,6 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -103,6 +105,25 @@ public class ConfigEditService {
     new TreeMap<>(values)
         .forEach((key, value) -> text.append(key).append('=').append(value).append('\n'));
     return text.toString();
+  }
+
+  /** 편집 화면을 열 때 글과 함께 보내는 지문. 저장할 때 {@link #checkOpened} 가 견준다. */
+  static String fingerprint(String text) {
+    return UUID.nameUUIDFromBytes(text.getBytes(StandardCharsets.UTF_8)).toString();
+  }
+
+  /**
+   * 저장은 화면의 글 전체로 초안을 새로 만든다. 화면을 연 뒤 바탕 글이 바뀌었으면 고치지 않은 줄까지 옛값으로 되돌리므로 막는다.
+   *
+   * @param current 지금 다시 열면 보일 글
+   * @param opened 화면을 열 때 보낸 지문
+   * @throws IllegalArgumentException 지문이 다르거나 없을 때
+   */
+  static void checkOpened(String current, String opened) {
+    if (!fingerprint(current).equals(opened)) {
+      throw new IllegalArgumentException(
+          "화면을 연 뒤 불러온 값이 바뀌어 저장하지 않았습니다. 그대로 저장하면 그 변경이 되돌아갑니다." + " 지금 값을 새 탭에서 열어 고친 줄을 옮기세요.");
+    }
   }
 
   /**

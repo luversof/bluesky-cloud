@@ -205,13 +205,18 @@ public class ConfigAdminController {
   public String stage(
       @ModelAttribute ConfigTarget target,
       @RequestParam String text,
+      @RequestParam(required = false) String opened,
       Model model,
       HttpServletResponse response) {
     try {
+      ConfigEditService.checkOpened(service.text(target), opened);
       service.stageText(target, text);
     } catch (IllegalArgumentException exception) {
       response.setStatus(HttpStatus.BAD_REQUEST.value());
-      return editView(target, text, exception.getMessage(), model);
+      var view = editView(target, text, exception.getMessage(), model);
+      // 글이 처음 연 화면의 것이므로 지문도 그대로 둔다(새 지문을 주면 다시 누를 때 막히지 않는다)
+      model.addAttribute("opened", opened);
+      return view;
     }
     return redirect("/diff", target);
   }
@@ -500,6 +505,7 @@ public class ConfigAdminController {
     model.addAttribute("text", text);
     // 편집기가 이 운영 값과 다른 줄(새로 쓰거나 고친 줄)을 칠한다(js/editor-lines.js)
     model.addAttribute("original", ConfigEditService.lines(service.live(target)));
+    model.addAttribute("opened", ConfigEditService.fingerprint(service.text(target)));
     model.addAttribute("error", error);
     model.addAttribute("changeCount", service.changes(target).size());
     model.addAttribute("configServerUrl", configServerUrl);
