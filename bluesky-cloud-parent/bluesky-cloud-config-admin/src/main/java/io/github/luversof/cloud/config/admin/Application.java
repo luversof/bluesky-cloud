@@ -2,7 +2,9 @@ package io.github.luversof.cloud.config.admin;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.servlet.ModelAndView;
 
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -29,5 +31,15 @@ public class Application {
   @Bean
   PodLookup podLookup(KubernetesClient kubernetesClient) {
     return PodLookup.of(kubernetesClient);
+  }
+
+  /**
+   * 브라우저에 오류 JSON 대신 화면을 보인다. jte 는 Spring Boot 가 error/4xx 뷰를 찾는 길(TemplateAvailabilityProvider)이
+   * 없다.
+   */
+  @Bean
+  ErrorViewResolver errorViewResolver() {
+    return (request, status, model) ->
+        new ModelAndView(status.is4xxClientError() ? "error/4xx" : "error/5xx", status);
   }
 }

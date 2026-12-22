@@ -525,6 +525,14 @@ class ConfigAdminWebTests {
         .isEqualTo("plain-s3cret");
   }
 
+  /** 브라우저로 없는 주소를 열면 JSON 원문이 아니라 404 오류 화면이 나온다. */
+  @Test
+  void unknownAddressShowsAnErrorPage() throws Exception {
+    mvc.perform(get("/no-such-page").with(ALLOWED).accept("text/html"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("주소가 없거나 바뀌었습니다.")));
+  }
+
   @Test
   void podMenuListsInstancesWithoutATarget() throws Exception {
     mvc.perform(get("/refresh").with(ALLOWED))
