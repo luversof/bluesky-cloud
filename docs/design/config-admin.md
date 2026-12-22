@@ -22,7 +22,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 편집 화면 구성(2026-12-10):
   - 제목 `[application ▾] / [profile ▾] / [label ▾]` 이 곧 대상 고르기다. application 셀렉트는 공통 설정 · Bundle · Application 으로 묶는다. 셋 다 맨 아래 "+ 새 …" 를 고르면 이름 입력 대화상자(영문 · 숫자 · `._-`, 이미 있는 이름은 알린다)로 받아 연다(키를 저장하기 전엔 DB 에 없다). profile · label 옵션에는 그 대상의 키 수 · 초안 수를 붙인다.
   - 그 아래 위가 우선인 순서로(2026-12-14, 가이드 우선순위 표 · Pod refresh 설정 조회와 같게) 편집 대상 카드를 맨 위에, 그 밑에 대상 밑에 깔리는 출처(`PreviewService.layers` 를 거꾸로)를 접고 펼치는 읽기 전용 목록으로 보인다. 위 출처나 편집 중인 글이 덮은 줄은 지우고 "가려짐 ← 출처" 를 단다. textarea 에서 아래 값을 덮는 줄은 색과 출처를 단다.
-  - 맨 아래 최종 값 표(키 · 값 · 출처 · 덮어쓴 값)는 출처(운영 값)와 편집 중인 글로 브라우저에서 계산한다. 찾기, 긴 값 접기.
+  - 맨 아래 최종 값 표(키 · 값 · 출처 · 덮어쓴 값)는 출처(운영 값)와 편집 중인 글로 브라우저에서 계산한다. 그 application 이름 하나로 물었을 때의 값이고, 앱이 여러 이름을 함께 물어 받는 값은 Pod refresh 설정 조회가 보인다. 찾기, 긴 값 접기.
   - 읽기 전용 출처 카드는 점선 · 엷은 바탕에 "읽기 전용" 과 오른쪽 "편집하러 가기" 단추(2026-12-14 이름 링크는 뺐다 - 누르다 편집 위치를 잃었다), 편집 대상 카드는 왼쪽 primary 선에 "편집 중". 둘 다 앞 화살표로 접고 편다. textarea 는 "알파벳순 정렬"(주석 줄은 아래 키와 함께 움직이고, Ctrl+Z 로 되돌린다).
   - 왼쪽 메뉴는 Properties · Pod(2026-12-10 Bundle 메뉴는 Properties 목록에 합쳤다). 가이드는 dynamiccrud2 처럼 헤더 오른쪽 위 링크.
   - 설명은 dynamiccrud2 와 같은 두 가지로 둔다: 항목 옆 물음표 도움말(`_components/help`, 올리거나 초점을 주면 뜬다)과 화면 위 접는 안내 상자(`_components/guide`, 처음엔 접힘, 접고 편 상태는 브라우저에 기억).
@@ -39,7 +39,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 
 ## 2. Bundle
 
-- 클라이언트는 `spring.cloud.config.name=bluesky-project` 하나만 선언한다. 앱이 어떤 Bundle 을 쓰는지는 Config Server(DB)에서 관리한다.
+- 클라이언트는 `spring.cloud.config.name=bluesky-project,${spring.application.name}` 을 선언한다(자기 이름의 전용 대상은 "Pod 모듈 편집" 참고). 앱이 어떤 Bundle 을 쓰는지는 Config Server(DB)에서 관리한다.
 - 한 앱은 Bundle 을 여러 개, 순서 있게 가진다. Bundle 은 다른 Bundle 을 포함하지 못한다.
 - Bundle 도 profile 별 값을 가질 수 있다. 우선순위는 Spring 규칙(profile 붙은 값 먼저)을 따른다. 위가 이긴다.
 

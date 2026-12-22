@@ -4,7 +4,7 @@
 	<div class="grid gap-4 guide-body">
 		@template._components.card(title = "1. 앱이 값을 받는 길", body = @`
 			<ol>
-				<li>앱이 뜰 때 Config Server 에 <code>name</code> · <code>profile</code> · <code>label</code> 로 설정을 묻습니다. bluesky 앱은 <code>spring.cloud.config.name=bluesky-project</code>, profile 은 <code>spring.profiles.active</code>(예: <code>k8sdev</code>), label 은 따로 정하지 않으면 <code>master</code> 입니다.</li>
+				<li>앱이 뜰 때 Config Server 에 <code>name</code> · <code>profile</code> · <code>label</code> 로 설정을 묻습니다. bluesky 앱은 <code>spring.cloud.config.name=bluesky-project,${"${spring.application.name}"}</code> 로 공통 대상과 자기 이름을 함께 묻고(profile 조건이 같으면 자기 이름의 값이 우선), profile 은 <code>spring.profiles.active</code>(예: <code>k8sdev</code>), label 은 따로 정하지 않으면 <code>master</code> 입니다.</li>
 				<li>Config Server 는 이 화면이 쓰는 DB(<code>config_property</code>)에서 <b>공통 설정</b>(<code>application</code>), 그 앱이 포함한 <b>Bundle</b>, <b>앱 자신</b>의 값을 profile 없는 것 · 그 profile 것 모두 모아 내려줍니다.</li>
 				<li>앱은 받은 값을 자기 <code>application.properties</code> 보다 우선해 씁니다. 같은 키가 여러 곳에 있으면 아래 표에서 위에 있는 값이 적용됩니다.</li>
 			</ol>
@@ -57,7 +57,7 @@
 			<ul>
 				<li>맨 위가 편집 대상 카드(왼쪽 파란 선)이고, 그 아래 카드(점선, 읽기 전용)는 이 대상 아래에 깔리는 출처를 우선순위가 높은 것부터 보입니다. 위 출처가 덮은 줄은 줄을 긋고 "가려짐 ← 출처" 를 답니다.</li>
 				<li>편집 대상 카드에서 아래 값을 덮는 줄은 색으로 칠하고 어느 출처를 덮는지 답니다.</li>
-				<li>맨 아래 <b>최종 값</b> 은 이 대상 · profile 로 앱이 받을 값입니다(편집 중인 글 포함). 덮어쓴 값 칸에 진 값들이 남습니다. Bundle 이나 공통 설정을 열면 그 출처까지만 합친 값이므로, 앱이 받는 값은 앱을 열어 봅니다.</li>
+				<li>맨 아래 <b>최종 값</b> 은 이 application 이름 하나 · profile 로 물었을 때의 값입니다(편집 중인 글 포함). 덮어쓴 값 칸에 진 값들이 남습니다. 앱은 <code>bluesky-project</code> 와 자기 이름을 함께 물으므로, 앱이 실제로 받는 값은 Pod refresh 의 설정 조회에서 봅니다.</li>
 			</ul>
 		`)
 	</div>
