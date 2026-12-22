@@ -960,6 +960,8 @@ public class RefreshService {
     var instance =
         instances().stream()
             .filter(candidate -> candidate.serviceId().equals(serviceId))
+            // 재시작 중에는 아직 안 뜬 새 Pod 가 앞에 올 수 있다
+            .sorted(Comparator.comparing(Instance::ready).reversed())
             .findFirst()
             .orElseThrow(() -> new IllegalStateException(serviceId + " 가 떠 있지 않습니다."));
     try {

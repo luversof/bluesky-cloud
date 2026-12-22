@@ -450,6 +450,27 @@ class RefreshServiceTests {
         .hasMessageContaining("떠 있지 않습니다");
   }
 
+  /** 재시작 중에는 아직 안 뜬 새 Pod 가 목록 앞에 올 수 있다. */
+  @Test
+  void environmentReadsAReadyPodFirst() throws IOException {
+    var board = appWithEnv("board", "bluesky-project,board", "\"k8sdev\"");
+    var services =
+        new RefreshService(
+            () ->
+                List.of(
+                    pod("board-service", "a-starting", "127.0.0.1", 1, false),
+                    pod(
+                        "board-service",
+                        "b-ready",
+                        "127.0.0.1",
+                        board.getAddress().getPort(),
+                        true)),
+            "",
+            "http://127.0.0.1:1");
+
+    assertThat(services.environment("board-service").instance()).isEqualTo("board-service/b-ready");
+  }
+
   /** config server 를 쓰는 앱 하나의 /actuator/env: 앱 이름 · config 이름 · 켠 profile(JSON 배열 안쪽). */
   private HttpServer appWithEnv(String application, String configName, String profiles)
       throws IOException {
