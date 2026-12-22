@@ -12,7 +12,7 @@
 	<form method="${method}" action="${action}" class="flex flex-col gap-3">
 		@if(csrf != null)@template._components.ui.csrf(csrf = csrf)@endif
 		<h2 class="font-semibold" id="${id}-title" data-new-title>${title}</h2>
-		<input class="input mono w-full" name="${inputName}" required maxlength="50" pattern="[A-Za-z0-9._\-]+" autocomplete="off" aria-describedby="${id}-hint">
+		<input class="input mono w-full" name="${inputName}" required maxlength="50" pattern="[A-Za-z0-9._\-]+" autocomplete="off" aria-labelledby="${id}-title" aria-describedby="${id}-hint">
 		<p class="hint" id="${id}-hint" data-new-hint>${hint}</p>
 		<div class="flex justify-end gap-2">
 			<button type="submit" class="btn btn-sm btn-ghost" formmethod="dialog" formnovalidate value="cancel">@template._components.btnIcon(name = "x")취소</button>
