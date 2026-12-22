@@ -35,7 +35,7 @@
 	.side-link[aria-current] > .side-step { background-color: var(--color-primary); color: var(--color-primary-content); }
 	.side-sub { margin-left: 1.125rem; font-size: 0.8125rem; }
 	/* 왼쪽 메뉴 묶음 제목(layout.jte). 첫 묶음 말고는 위에 틈을 둔다 */
-	.side-group { padding: 0 0.625rem 0.25rem; font-size: 0.75rem; font-weight: 600; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+	.side-group { padding: 0 0.625rem 0.25rem; font-size: 0.75rem; font-weight: 600; color: color-mix(in oklab, var(--color-base-content) 65%, transparent); }
 	.side-group:not(:first-child) { margin-top: 0.75rem; }
 	/* 편집 화면의 위 출처: 한 줄에 키 하나, 아래 출처가 덮은 줄은 지우고 누가 덮었는지 단다 */
 	.config-lines { display: grid; overflow-x: auto; white-space: pre; }
