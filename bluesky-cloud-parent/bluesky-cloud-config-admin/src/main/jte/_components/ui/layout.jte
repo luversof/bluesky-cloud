@@ -22,7 +22,7 @@
 	<script src="/js/theme.js"></script>
 	<script src="/js/ui.js" defer></script>
 	<link rel="stylesheet" href="/css/main.css">
-	<link rel="icon" href="data:,">
+	<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237c3aed'/%3E%3Ctext x='16' y='23' font-family='Arial,sans-serif' font-size='20' font-weight='700' text-anchor='middle' fill='white'%3EC%3C/text%3E%3C/svg%3E">
 </head>
 <%-- data-msg-*: js/ui.js(combobox) 가 쓰는 글자(dynamiccrud2 layout 과 같은 자리) --%>
 <body class="min-h-screen flex flex-col" data-msg-pick="목록에서 고르세요." data-msg-no-candidates="후보가 없습니다">
