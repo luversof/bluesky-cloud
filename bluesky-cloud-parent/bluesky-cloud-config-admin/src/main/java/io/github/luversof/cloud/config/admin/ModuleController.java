@@ -160,7 +160,10 @@ public class ModuleController {
   /** 전체 설정에서 비밀값 대신 쓰는 글. */
   static final String HIDDEN = "(값 숨김)";
 
-  /** bluesky-boot 가 {cipher} 값을 풀어 앞에 얹는 출처. 암호문이던 값이라 키 이름과 상관없이 가린다. */
+  /**
+   * bluesky-boot-crypto 가 암호문을 풀어 앞에 얹는 출처의 앞머리(환경변수를 푼 것은 뒤에 {@code -systemEnvironment} 가 붙는다).
+   * 암호문이던 값이라 키 이름과 상관없이 가린다.
+   */
   private static final String DECRYPTED_SOURCE = "blueskyDecrypted";
 
   /** 서비스가 쓰는 모든 값: 이긴 출처마다 {@code # 출처} 아래 키 이름 순(출처는 우선순위 높은 것부터). */
@@ -168,7 +171,7 @@ public class ModuleController {
     var bySource = new java.util.LinkedHashMap<String, StringBuilder>();
     environment.sources().forEach(name -> bySource.put(name, new StringBuilder()));
     for (var property : environment.properties()) {
-      var hidden = property.masked() || DECRYPTED_SOURCE.equals(property.source());
+      var hidden = property.masked() || property.source().startsWith(DECRYPTED_SOURCE);
       bySource
           .computeIfAbsent(property.source(), name -> new StringBuilder())
           .append(property.key())

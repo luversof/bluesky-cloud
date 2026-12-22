@@ -59,8 +59,13 @@ public class CipherService {
     return blueskyEncryptor.encrypt(plain);
   }
 
+  /** 키 설정을 읽지 못하면 암호값으로 본다. 그 까닭은 풀 때 다시 나서 {@link Decrypted#error} 에 남는다. */
   private boolean isEncrypted(String value) {
-    return value.startsWith(PREFIX) || blueskyEncryptor.isEncrypted(value);
+    try {
+      return value.startsWith(PREFIX) || blueskyEncryptor.isEncrypted(value);
+    } catch (RuntimeException _) {
+      return true;
+    }
   }
 
   private String decrypt(String value) {

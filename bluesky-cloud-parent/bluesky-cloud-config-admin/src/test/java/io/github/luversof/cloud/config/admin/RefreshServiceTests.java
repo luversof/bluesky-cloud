@@ -403,15 +403,22 @@ class RefreshServiceTests {
                     null,
                     false,
                     null,
-                    List.of("blueskyDecrypted", "app"),
+                    List.of("blueskyDecrypted-systemEnvironment", "blueskyDecrypted", "app"),
                     List.of(
+                        new RefreshService.Property(
+                            "APP_URL",
+                            "plain-after-decrypt",
+                            "blueskyDecrypted-systemEnvironment",
+                            false),
                         new RefreshService.Property(
                             "db.url", "plain-after-decrypt", "blueskyDecrypted", false),
                         new RefreshService.Property("db.password", "secret", "app", false).shown(),
                         new RefreshService.Property("name", "board", "app", false)),
                     "board-service/1")))
         .as("풀어 둔 암호문 출처와 비밀 키 이름은 값을 가린다")
-        .isEqualTo("# blueskyDecrypted\ndb.url=(값 숨김)\n\n# app\ndb.password=(값 숨김)\nname=board\n");
+        .isEqualTo(
+            "# blueskyDecrypted-systemEnvironment\nAPP_URL=(값 숨김)\n\n"
+                + "# blueskyDecrypted\ndb.url=(값 숨김)\n\n# app\ndb.password=(값 숨김)\nname=board\n");
     assertThat(ModuleController.saveTargets(boardEnv))
         .as("저장할 수 있는 곳: 서비스가 묻는 application 마다, 우선순위 높은 것(뒤에 묻는 것)부터")
         .containsExactly(
