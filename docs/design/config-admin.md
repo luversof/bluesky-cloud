@@ -56,7 +56,7 @@ Config Server 와 Config Admin 은 같은 DB(`spring_config`)를 쓴다. 새 con
 - 테이블 `config_bundle(application, bundle, position)`. Bundle 의 값은 application 이 Bundle 이름인 `config_property` 행이라 편집·초안·반영은 앱과 똑같다. Bundle 포함 관계는 profile · label 과 상관없이 앱 단위다.
 - Bundle 은 Config Admin 의 Properties 목록 "+ Bundle" 로 이름부터 정의한다(`config_bundle_definition`, Config Admin 테이블 - config server 는 읽지 않는다). 아직 아무 앱도 포함하지 않은 Bundle 도 남고, 이름 목록이 Application 과 Bundle 로 나뉜다.
 - 앱에 넣는 것은 그 앱 편집 화면의 Bundle 태그(‹ › 순서, × 빼기, "+ Bundle 추가")에서 한다(앱 단위). 저장하면 곧바로 쓰인다(초안 없음) - 편집 화면으로 돌아와 refresh 보내기를 안내한다. 바꿀 때마다 전 · 후 · 바꾼 사람을 `config_bundle_history` 에 남기고 편집 화면에서 "전으로 되돌리기" 를 둔다.
-- Bundle 정의는 쓰는 앱이 없고 값(운영 · 초안)이 없을 때만 지운다. 값까지 함께 지우는 되돌릴 수 없는 삭제는 하지 않는다 - 값은 편집 화면에서 비우고 반영하면 이력이 남는다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름은 Bundle 로 정의하지 못한다.
+- Bundle 정의는 쓰는 앱이 없고 값(운영 · 초안)이 없을 때만 지운다. 값까지 함께 지우는 되돌릴 수 없는 삭제는 하지 않는다 - 값은 편집 화면에서 비우고 반영하면 이력이 남는다. 정의하지 않은 이름 · 자기 자신 · `application` · 중복 · Bundle 에 Bundle 넣기는 거절하고, Bundle 을 가진 앱 이름 · 이미 값(초안 포함)이 있는 이름은 Bundle 로 정의하지 못한다.
 - 클라이언트 쪽 우선순위(Config Server 값이 앱 로컬 설정보다 우선)는 바꾸지 않는다.
 
 ## 3. Refresh

@@ -87,6 +87,26 @@ class BundleServiceTests {
     assertThatThrownBy(() -> service.define("shared")).hasMessageContaining("이미 있는");
   }
 
+  /** 값이 있는 이름을 Bundle 로 정하면 {@link BundleService#remove} 가 거절해 되돌릴 수 없다. */
+  @Test
+  void defineRejectsANameThatHasValues() {
+    var jdbc = JdbcClient.create(database);
+    for (var table : List.of("config_property", "config_property_draft")) {
+      jdbc.sql(
+              "INSERT INTO "
+                  + table
+                  + " (application, label, property_key, property_value)"
+                  + " VALUES ('app', 'master', 'k', 'v')")
+          .update();
+      assertThatThrownBy(() -> service.define("app"))
+          .as(table)
+          .hasMessageContaining("app 는 값(초안 포함)이 있는 application");
+      jdbc.sql("DELETE FROM " + table).update();
+    }
+    service.define("app");
+    assertThat(service.definitions()).containsExactly("app");
+  }
+
   @Test
   void historyKeepsEachRealChangeNewestFirst() {
     service.define("a");

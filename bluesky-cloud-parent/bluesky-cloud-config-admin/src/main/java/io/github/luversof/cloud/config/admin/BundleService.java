@@ -93,6 +93,10 @@ public class BundleService {
     if (!bundles(bundle).isEmpty()) {
       throw new IllegalArgumentException(bundle + " 는 Bundle 을 포함하고 있어 Bundle 로 정할 수 없습니다.");
     }
+    if (hasValues(bundle)) {
+      throw new IllegalArgumentException(
+          bundle + " 는 값(초안 포함)이 있는 application 이라 Bundle 로 정할 수 없습니다. 다른 이름을 쓰세요.");
+    }
     jdbc.sql("INSERT INTO config_bundle_definition (bundle) VALUES (:bundle)")
         .param("bundle", bundle)
         .update();
@@ -118,20 +122,25 @@ public class BundleService {
       throw new IllegalArgumentException(
           name + " 를 쓰는 앱이 있습니다(" + String.join(", ", users) + "). 그 앱 편집 화면에서 먼저 빼세요.");
     }
-    var values =
-        jdbc.sql(
-                "SELECT (SELECT COUNT(*) FROM config_property WHERE application = :bundle)"
-                    + " + (SELECT COUNT(*) FROM config_property_draft WHERE application = :bundle)")
-            .param("bundle", name)
-            .query(Long.class)
-            .single();
-    if (values > 0) {
+    if (hasValues(name)) {
       throw new IllegalArgumentException(
           name + " 에 값(초안 포함)이 남아 있습니다. 편집 화면에서 값을 모두 지우고 반영한 뒤 지우세요.");
     }
     jdbc.sql("DELETE FROM config_bundle_definition WHERE bundle = :bundle")
         .param("bundle", name)
         .update();
+  }
+
+  /** 이 이름의 값이 운영이나 초안에 있는가. */
+  private boolean hasValues(String application) {
+    return jdbc.sql(
+                "SELECT (SELECT COUNT(*) FROM config_property WHERE application = :application)"
+                    + " + (SELECT COUNT(*) FROM config_property_draft"
+                    + " WHERE application = :application)")
+            .param("application", application)
+            .query(Long.class)
+            .single()
+        > 0;
   }
 
   /** 앱의 Bundle 목록을 바꾼 이력, 최근 것부터. */
