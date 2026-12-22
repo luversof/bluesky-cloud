@@ -14,8 +14,8 @@
 	@template._components.card(cssClass = "mb-4", body = @`
 	@template._components.ui.rowFilter(table = "#publish-history", label = title + " 검색", placeholder = "반영한 사람, 대상, 키, 전 · 후 값 검색")
 	<div class="overflow-x-auto">
-		<table class="table table-sm table-fixed min-w-[64rem]" aria-label="${title}" id="publish-history">
-			<colgroup><col class="w-40"><col class="w-28"><col class="w-96"><col class="w-1/5"><col><col></colgroup>
+		<table class="table table-sm table-fixed min-w-[60rem]" aria-label="${title}" id="publish-history">
+			<colgroup><col class="w-36"><col class="w-24"><col class="w-52"><col class="w-1/5"><col><col></colgroup>
 			<thead><tr><th>반영 시각</th><th>반영한 사람</th><th>대상</th><th>키</th><th>전</th><th>후</th></tr></thead>
 			<tbody>
 			@for(var loop : gg.jte.support.ForSupport.of(history))
@@ -23,7 +23,7 @@
 				<tr data-row data-publish-cont="${loop.getIndex() > 0 && entry.samePublish(history.get(loop.getIndex() - 1))}">
 					<td class="whitespace-nowrap tabular-nums" data-publish-meta>${entry.publishedAtText()}</td>
 					<td data-publish-meta>@if(entry.publishedBy() == null)<span class="hint">(없음)</span>@else${entry.publishedBy()}@endif</td>
-					<td class="whitespace-nowrap" data-publish-meta><a class="link mono" href="/history?${entry.target().query()}">${entry.target().displayName()}</a></td>
+					<td data-publish-meta><a class="link mono" href="/history?${entry.target().query()}">${entry.target().displayName()}</a></td>
 					<td><code class="mono font-medium">${entry.key()}</code></td>
 					<td>@template._components.ui.value(value = entry.beforeValue())</td>
 					<td>@template._components.ui.value(value = entry.afterValue())</td>
