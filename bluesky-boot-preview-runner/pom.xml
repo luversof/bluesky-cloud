@@ -153,7 +153,7 @@
 								<creationTime>USE_CURRENT_TIMESTAMP</creationTime>
 							</container>
 							<from>
-								<image>eclipse-temurin:25-jre-alpine</image>
+								<image>zot-service:5000/library/eclipse-temurin:25-jre-alpine</image>
 							</from>
 							<to>
 								<image>${build.image}/${project.artifactId}</image>
