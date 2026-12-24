@@ -16,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -43,6 +45,11 @@ class ConfigAdminWebTests {
       oauth2Login().attributes(attributes -> attributes.put("login", "allowed-user"));
 
   @Autowired private MockMvc mvc;
+
+  @Autowired private gg.jte.TemplateEngine templateEngine;
+
+  @Autowired
+  private org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver errorViewResolver;
 
   @Autowired private JdbcClient jdbc;
 
@@ -533,6 +540,18 @@ class ConfigAdminWebTests {
         .andExpect(content().string(containsString("주소가 없거나 바뀌었습니다.")));
   }
 
+  /** 글을 쓰는 두 화면은 보내기 전에 로그인을 확인해 글을 잃지 않는다(js/keep-text.js). */
+  @ParameterizedTest
+  @ValueSource(strings = {"/edit?application=web-test", "/modules"})
+  void textFormsCheckTheLoginBeforeSending(String url) throws Exception {
+    mvc.perform(get(url).with(ALLOWED))
+        .andExpect(content().string(containsString("data-keep-text")))
+        .andExpect(content().string(containsString("data-alert=\"login-lost\"")))
+        .andExpect(content().string(containsString("/js/keep-text.js")));
+    mvc.perform(get("/").with(ALLOWED))
+        .andExpect(content().string(containsString("name=\"_csrf\"")));
+  }
+
   @Test
   void podMenuListsInstancesWithoutATarget() throws Exception {
     mvc.perform(get("/refresh").with(ALLOWED))
@@ -765,6 +784,17 @@ class ConfigAdminWebTests {
   @Test
   void postWithoutCsrfIsForbidden() throws Exception {
     mvc.perform(stage("k=v").with(ALLOWED)).andExpect(status().isForbidden());
+  }
+
+  /** MockMvc 는 403 을 오류 화면으로 넘기지 않아 화면을 바로 그려 본다. */
+  @Test
+  void forbiddenPageDoesNotBlameTheAddress() {
+    var view =
+        errorViewResolver.resolveErrorView(
+            null, org.springframework.http.HttpStatus.FORBIDDEN, java.util.Map.of());
+    var page = new gg.jte.output.StringOutput();
+    templateEngine.render("error/4xx.jte", view.getModel(), page);
+    assertThat(page.toString()).contains("로그인이 바뀌었거나 권한이 없는 계정입니다.").doesNotContain("주소가 없거나");
   }
 
   @Test

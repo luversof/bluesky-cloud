@@ -119,7 +119,7 @@ public class RefreshService {
   public record Property(String key, String value, String source, boolean masked) {
 
     Property shown() {
-      return SECRET_KEY.matcher(key).matches() ? new Property(key, null, source, true) : this;
+      return secret(key, source) ? new Property(key, null, source, true) : this;
     }
   }
 
@@ -132,9 +132,7 @@ public class RefreshService {
   public record Shadowed(String key, String value, String source, String winner, boolean masked) {
 
     Shadowed shown() {
-      return SECRET_KEY.matcher(key).matches()
-          ? new Shadowed(key, null, source, winner, true)
-          : this;
+      return secret(key, source) ? new Shadowed(key, null, source, winner, true) : this;
     }
   }
 
@@ -271,8 +269,12 @@ public class RefreshService {
   public record Change(String key, String before, String after, boolean masked, boolean changed) {
 
     static Change of(String key, String before, String after) {
+      return of(key, before, after, secret(key));
+    }
+
+    static Change of(String key, String before, String after, boolean secret) {
       var changed = !java.util.Objects.equals(before, after);
-      return SECRET_KEY.matcher(key).matches()
+      return secret
           ? new Change(key, null, null, true, changed)
           : new Change(key, before, after, false, changed);
     }
@@ -286,6 +288,16 @@ public class RefreshService {
   /** 화면에서 값을 가리는 키(비밀번호 · 토큰 따위). */
   static boolean secret(String key) {
     return SECRET_KEY.matcher(key).matches();
+  }
+
+  /**
+   * bluesky-boot-crypto 가 암호문을 풀어 앞에 얹는 출처의 앞머리(환경변수를 푼 것은 뒤에 {@code -systemEnvironment} 가 붙는다).
+   */
+  private static final String DECRYPTED_SOURCE = "blueskyDecrypted";
+
+  /** 화면에서 값을 가리는 키이거나, 암호문을 푼 출처의 값(암호문이던 값이라 키 이름과 상관없이 가린다). */
+  private static boolean secret(String key, String source) {
+    return secret(key) || source.startsWith(DECRYPTED_SOURCE);
   }
 
   private final PodLookup pods;
@@ -636,13 +648,25 @@ public class RefreshService {
 
   private static Object mask(Object node) {
     if (node instanceof Map<?, ?> map) {
+      var decrypted = String.valueOf(map.get("name")).startsWith(DECRYPTED_SOURCE);
       var masked = new java.util.LinkedHashMap<Object, Object>();
       map.forEach((key, value) ->
           masked.put(
-              key, SECRET_KEY.matcher(String.valueOf(key)).matches() ? "******" : mask(value)));
+              key,
+              secret(String.valueOf(key))
+                  ? "******"
+                  : decrypted && value instanceof Map<?, ?> properties
+                      ? hidden(properties)
+                      : mask(value)));
       return masked;
     }
     return node instanceof List<?> list ? list.stream().map(RefreshService::mask).toList() : node;
+  }
+
+  private static Map<Object, Object> hidden(Map<?, ?> properties) {
+    var hidden = new java.util.LinkedHashMap<Object, Object>();
+    properties.keySet().forEach(key -> hidden.put(key, "******"));
+    return hidden;
   }
 
   private Snapshot read(Instance instance) {
@@ -771,7 +795,7 @@ public class RefreshService {
       var overriddenBy =
           winner == null
                   || winner.source().startsWith(CONFIG_SERVER_SOURCE)
-                  || winner.source().equals("blueskyDecrypted")
+                  || winner.source().equals(DECRYPTED_SOURCE)
               ? null
               : winner.source();
       pending.add(new Pending(key, change.before(), change.after(), change.masked(), overriddenBy));
@@ -854,8 +878,17 @@ public class RefreshService {
         .filter(key -> !java.util.Objects.equals(value(old, key), value(now, key)))
         .forEach(keys::add);
     var changes =
-        keys.stream().map(key -> Change.of(key, value(old, key), value(now, key))).toList();
+        keys.stream()
+            .map(key ->
+                Change.of(
+                    key, value(old, key), value(now, key), secret(old, key) || secret(now, key)))
+            .toList();
     return new Result(instance, changed, changes, envError, null);
+  }
+
+  private static boolean secret(Map<String, Property> env, String key) {
+    var property = env.get(key);
+    return property == null ? secret(key) : secret(key, property.source());
   }
 
   private static String value(Map<String, Property> env, String key) {

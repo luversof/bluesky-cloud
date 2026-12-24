@@ -134,7 +134,7 @@
 			<span class="badge badge-sm badge-primary ml-auto">편집 중</span>
 		</summary>
 		<%-- autocomplete=off: 뒤로 왔을 때 브라우저가 옛 글을 새 지문(opened) 옆에 되살리면 바뀐 값을 알아채지 못한다 --%>
-		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3" autocomplete="off">
+		<form method="post" action="/stage" class="flex flex-col gap-3 px-3 pb-3" autocomplete="off" data-keep-text>
 			@template._components.ui.targetFields(target = target)
 			@template._components.ui.csrf(csrf = csrf)
 			<input type="hidden" name="opened" value="${opened}">
@@ -148,6 +148,7 @@
 				<button type="button" class="btn btn-sm ml-auto" data-sort-lines title="키 알파벳순으로 줄을 정렬합니다. 주석 줄은 바로 아래 키와 함께 움직입니다.">@template._components.btnIcon(name = "sort")알파벳순 정렬</button>
 				<button type="submit" class="btn btn-sm btn-primary">@template._components.btnIcon(name = "check")바뀐 점 미리보기</button>
 			</div>
+			@template._components.alert(hook = "login-lost", hidden = true, cssClass = "", message = "로그인이 풀렸거나 서버에 닿지 않아 보내지 않았습니다. 쓰던 글은 그대로 있습니다. 새 탭에서 로그인한 뒤 다시 누르세요.", action = @`<a class="btn btn-sm" href="/" target="_blank" rel="noopener">새 탭에서 로그인</a>`)
 		</form>
 	</details>
 	<div class="grid gap-2 mb-4" data-layers>
@@ -178,6 +179,7 @@
 	<script src="/js/editor-lines.js" defer></script>
 	<script src="/js/reorder.js" defer></script>
 	<script src="/js/config-layers.js" defer></script>
+	<script src="/js/keep-text.js" defer></script>
 	@template._components.card(title = "값 암호화", cssClass = "mt-4", help = "{cipher} 값은 config server 가 복호화해 평문으로 내려줍니다(예전 방식). {text} 값은 암호문 그대로 내려가고 앱의 bluesky-boot-crypto 가 복호화합니다. 새 비밀값은 {text} 로 넣으세요.", body = @`<p class="hint mb-3">${"비밀값은 앱이 직접 복호화하는 {text} 형식으로 넣습니다. 평문을 입력하면 위 글에 붙여 넣을 암호문을 만들어 줍니다. 평문은 저장하지 않습니다. BLUESKY_BOOT_CRYPTO_CONFIG 가 앱과 같은 키 설정을 가리켜야 앱이 복호화할 수 있습니다."}</p>
 		<form method="post" action="/encrypt" class="flex flex-wrap items-center gap-2">
 			@template._components.ui.targetFields(target = target)

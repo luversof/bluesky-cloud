@@ -34,6 +34,17 @@ class RefreshServiceTests {
 
   private RefreshService service;
 
+  /** 켜면 앱이 암호문을 푼 출처를 맨 앞에 내준다. */
+  private volatile boolean decrypts;
+
+  private String decrypted(boolean refreshed) {
+    return decrypts
+        ? "{\"name\":\"blueskyDecrypted\",\"properties\":{\"db.url\":{\"value\":\"plain-"
+            + (refreshed ? "new" : "old")
+            + "\"}}},"
+        : "";
+  }
+
   @BeforeEach
   void setUp() throws Exception {
     app = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -48,7 +59,9 @@ class RefreshServiceTests {
               path.equals("/actuator")
                   ? "{\"_links\":{\"self\":{},\"env\":{},\"refresh\":{}}}"
                   : path.endsWith("/env")
-                      ? "{\"propertySources\":[{\"name\":\"top\",\"properties\":{\"a.key\":{\"value\":\""
+                      ? "{\"propertySources\":["
+                          + decrypted(refreshed)
+                          + "{\"name\":\"top\",\"properties\":{\"a.key\":{\"value\":\""
                           + (refreshed ? "new" : "old")
                           + "\"},\"db.password\":{\"value\":\""
                           + (refreshed ? "p2" : "p1")
@@ -180,6 +193,20 @@ class RefreshServiceTests {
     assertThat(board.ready()).isTrue();
     assertThat(board.node()).isEqualTo("node-1");
     assertThat(instances.get(2).ready()).isFalse();
+  }
+
+  /** 암호문을 푼 값은 키 이름이 평범해도 설정 조회 · 원본 · refresh 전후 어디에도 나오지 않는다. */
+  @Test
+  void decryptedValuesAreHiddenEverywhere() {
+    decrypts = true;
+    var key = java.util.Set.of("board-service/board-1");
+    assertThat(service.read(key).toString()).contains("db.url").doesNotContain("plain-");
+    assertThat(
+            service.raw("board-service/board-1", RefreshService.Raw.ENV).orElseThrow().toString())
+        .contains("db.url=******", "cfg-a")
+        .doesNotContain("plain-");
+    assertThat(service.send(key, RefreshService.Mode.REFRESH).get(0).changes())
+        .contains(new RefreshService.Change("db.url", null, null, true, true));
   }
 
   @Test
@@ -406,12 +433,14 @@ class RefreshServiceTests {
                     List.of("blueskyDecrypted-systemEnvironment", "blueskyDecrypted", "app"),
                     List.of(
                         new RefreshService.Property(
-                            "APP_URL",
-                            "plain-after-decrypt",
-                            "blueskyDecrypted-systemEnvironment",
-                            false),
+                                "APP_URL",
+                                "plain-after-decrypt",
+                                "blueskyDecrypted-systemEnvironment",
+                                false)
+                            .shown(),
                         new RefreshService.Property(
-                            "db.url", "plain-after-decrypt", "blueskyDecrypted", false),
+                                "db.url", "plain-after-decrypt", "blueskyDecrypted", false)
+                            .shown(),
                         new RefreshService.Property("db.password", "secret", "app", false).shown(),
                         new RefreshService.Property("name", "board", "app", false)),
                     "board-service/1")))

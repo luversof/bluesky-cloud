@@ -1,9 +1,12 @@
 package io.github.luversof.cloud.config.admin;
 
+import java.util.Map;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.servlet.ModelAndView;
 
 import io.fabric8.kubernetes.client.Config;
@@ -40,6 +43,9 @@ public class Application {
   @Bean
   ErrorViewResolver errorViewResolver() {
     return (request, status, model) ->
-        new ModelAndView(status.is4xxClientError() ? "error/4xx" : "error/5xx", status);
+        status.is4xxClientError()
+            ? new ModelAndView(
+                "error/4xx", Map.of("forbidden", status == HttpStatus.FORBIDDEN), status)
+            : new ModelAndView("error/5xx", status);
   }
 }

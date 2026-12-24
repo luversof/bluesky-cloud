@@ -23,7 +23,7 @@
 	@template._components.guide(title = "Config Properties 와 Pod 모듈 편집의 차이", rememberKey = "properties-kinds", content = @`@template._components.propertiesKinds()`)
 	@if(error != null)@template._components.alert(message = error, action = @`<a class="btn btn-sm" href="/modules?source=${java.net.URLEncoder.encode(source, java.nio.charset.StandardCharsets.UTF_8)}" target="_blank" rel="noopener">지금 값을 새 탭에서 열기</a>`)@endif
 	<%-- autocomplete=off · opened: 편집 화면(edit.jte)과 같은 까닭 --%>
-	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage" autocomplete="off">
+	<form data-module-form class="flex flex-col gap-4" method="post" action="/modules/stage" autocomplete="off" data-keep-text>
 		@template._components.ui.csrf(csrf = csrf)
 		<input type="hidden" name="service" data-module-service>
 		<input type="hidden" name="opened" value="${opened}">
@@ -112,9 +112,11 @@
 				<span class="hint basis-full order-last">여기서 고친 줄만 담고(다른 대상의 초안은 그대로), 지운 줄은 원래 출처의 값으로 돌아갑니다. 담은 뒤 반영 목록에서 초안이 있는 대상마다 반영하고 Pod refresh 해야 앱이 씁니다.</span>
 				<button type="submit" class="btn btn-sm btn-primary" data-module-save>@template._components.btnIcon(name = "check")초안에 담기</button>
 				<a class="btn btn-sm" data-module-drafts-link>@template._components.btnIcon(name = "arrow-right")반영 목록</a>
-			</div>`)
+			</div>
+			@template._components.alert(hook = "login-lost", hidden = true, cssClass = "mt-3", message = "로그인이 풀렸거나 서버에 닿지 않아 보내지 않았습니다. 쓰던 글은 그대로 있습니다. 새 탭에서 로그인한 뒤 다시 누르세요.", action = @`<a class="btn btn-sm" href="/" target="_blank" rel="noopener">새 탭에서 로그인</a>`)`)
 		</div>
 	</form>
 	<script src="/js/editor-lines.js" defer></script>
 	<script src="/js/modules.js" defer></script>
+	<script src="/js/keep-text.js" defer></script>
 `)
